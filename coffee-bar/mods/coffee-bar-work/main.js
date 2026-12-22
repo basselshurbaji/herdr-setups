@@ -1,6 +1,6 @@
 // The agent's files and changes in full, in place of its terminal. Props: { view: "files" | "changes" | "comments" | "helper" } for a view,
 // { part: "bar" } for the same Claude / Files / Changes switch above the terminals, { part: "sync" } for an invisible copy that is always there: it swaps the terminal and the view, and takes the commands
-// coffee-bar-work.files, .changes, .comments and .terminal, to-comments and to-helper (stay there when the tab changes too), and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
+// coffee-bar-work.files, .changes, .comments and .terminal, to-comments, to-threads (its review comments) and to-helper (stay there when the tab changes too), and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, Editor, EditorState, TextView } from "gpui-base";
 import { spaces, panes, agents, focused, exec, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand, openOverlay, closeOverlay, shared, setShared, layoutOptions } from "herdr";
@@ -45,6 +45,7 @@ export default class CoffeeBarWork extends View {
   obey(c) {
     const l = layout(), now = find(l, "panel")?.hidden ? "terminal" : find(l, "panel-body")?.active;
     if (c === "open") { const x = shared("coffee-bar.open"); if (x?.file) { jump.file = x.file; jump.spot = x; go("files"); } return; }
+    if (c === "to-threads") { jump.threads = Date.now() + 1200; c = "to-comments"; }
     if (c.startsWith("to-")) { jump.stay = Date.now() + 1200; jump.to = c.slice(3); return go(jump.to); }
     if (!c.startsWith("find-")) return go(c === now ? "terminal" : c);
     const kind = c.slice(5), here = kind === "here" && now !== "terminal" ? jump.here : null, w = this.where();

@@ -113,15 +113,16 @@ Herdr's own Files and Changes buttons, at the end of the tab row, are hidden whi
 
 ## Pull Request
 
-**Pull Request**, in the same bar (ctrl-shift-m), has the unresolved review threads of the agent's PR. The ticket also says `3 comments` while there are some. It looks
-again every 20 seconds while open, or when you press **Refresh**. It shows each thread
-with the code it's about. Tick the ones you want, then:
+**Pull Request**, in the same bar (ctrl-shift-m), opens on an **Overview** of the agent's PR: its description, state, checks and size, and the comments on it as a whole, with what reviewers
+said when they approved or asked for changes. You can add a comment at the bottom. Pictures are links. It looks again every 20 seconds while open, or when you press **Refresh**.
+
+**Review comments** has the unresolved review threads, each with the code it's about. The ticket also says `3 comments` while there are some, and clicking that goes straight to them. Tick the ones you want, then:
 
 - **Send** them to the agent you're on, in the same session. With **One subagent per comment** it splits them over subagents of its own.
 - **Resolve** them on GitHub, with an undo. **Reply** answers the thread you're reading.
 
 The agent is told to change the code only, and not to commit, push or post: replying and resolving is yours. The comments go to it as quotes, without
-parts GitHub hides. General PR comments aren't listed, since GitHub can't resolve them. Your PRs in the pull requests list show how many are unresolved.
+parts GitHub hides. Your PRs in the pull requests list show how many are unresolved.
 Nothing is sent, posted or resolved by itself.
 
 Without a pull request, but with work for one, it shows the request to open it (your own words, if `ask.pr` is in the settings). Add something if you like, then **Ask**

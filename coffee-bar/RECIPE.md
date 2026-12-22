@@ -1,8 +1,9 @@
 # Coffee Bar
 
-An illustrated isometric café sits to the right of your terminals, and every coding agent is a barista in it. Where a barista stands and what
-they do with their hands is what the agent is doing: weighing beans is reading, grinding is running a command, the espresso machine is editing.
-Below the room, one ticket per agent says the same in words, with its pull request, task, tools and browser. It replaces the sidebar.
+An illustrated isometric café sits to the right of your terminals, and every coding agent is a barista in it. They move along one counter as
+the work does: Order, Grind, Brew, Taste, Serve. The sign above each station lights up while someone is there, and an agent that needs you
+holds up a ticket. Below the room, each agent's ticket shows the same five steps, with its pull request, task, tools and browser. It replaces
+the sidebar.
 
 ![Coffee Bar](preview.png)
 

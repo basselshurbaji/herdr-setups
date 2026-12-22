@@ -8,8 +8,8 @@ import { hire, assist, release, repoName, folderName } from "./names.js";
 import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting } from "./screen.js";
-import { told } from "./effort.js";
-import { aura } from "./effort-art.js";
+import { told, levelOf, shownEffort } from "./effort.js";
+import { aura, cup } from "./effort-art.js";
 import { TRACKERS, findTask, taskSays, request, unshared, wantsPr } from "./trackers.js";
 import { demoAgents } from "./demo.js";
 
@@ -101,7 +101,7 @@ export default class CoffeeBar extends View {
       if (layoutOptions().cost === true) try { const { usd } = JSON.parse(await readTextFile(`${dir}/${a.address}.cost.json`)); if (usd >= 0) costs[a.address] = usd; } catch { /* none noted */ }
     }));
     this.acts = next; this.costs = costs;
-    const efforts = Object.fromEntries(agents().map((a) => [a.address, told(this.act(a))]).filter(([, e]) => e)), was = shared("coffee-bar.efforts") ?? {}; // for the tab bar
+    const efforts = Object.fromEntries(agents().map((a) => [a.address, told(this.act(a))]).filter(([, e]) => e)), was = shared("coffee-bar.efforts") ?? {}; // for the picker
     if (JSON.stringify(efforts) !== JSON.stringify(was)) setShared("coffee-bar.efforts", efforts);
   }
 
@@ -334,7 +334,7 @@ export default class CoffeeBar extends View {
     this.shown = shown; this.places = places; this.spots = spots; this.stands = stands; this.walks = walks;
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, this.effort(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, this.effort(a), this.effortOf(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -553,6 +553,21 @@ export default class CoffeeBar extends View {
       .children([0, 1, 2].map(() => div().w(3).h(3).rounded_full().bg(t.muted)));
   }
 
+  /** The level to show: the one it told, or the one just chosen. Null for programs without such a setting. */
+  effortOf(a) {
+    if (a.demo) return { key: a.effort ?? null, pending: false };
+    return /claude/i.test(a.app ?? "") ? shownEffort(told(this.act(a)), shared("coffee-bar.effort-picks")?.[a.address], Date.now()) : null;
+  }
+  /** Its cup: how hard it thinks. Press to choose another level for this very agent. */
+  strength(a, t, word) {
+    const e = this.effortOf(a); if (!e || this.sure?.id === a.address) return null;
+    const l = levelOf(e.key), name = this.name(a);
+    return h_flex().id(`ef-${a.address}`).flex_none().h(24).px(5).gap(4).items_center().rounded(6).cursor_pointer().hover((x) => x.bg(t.raised)).active((x) => x.opacity(0.6))
+      .tooltip(!l ? `${name}'s effort. Known after its next step; click to choose` : e.pending ? `${l.name}, from ${name}'s next step` : `${l.name} effort. Click to change it for ${name}`)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); if (!a.demo) openOverlay({ mod: "coffee-bar-effort", kind: "popup", width: 470, props: { terminal: a.address, name } }); })
+      .child(cup(`ec-${a.address}`, e.key, 20, true).opacity(e.pending ? 0.5 : 1)).when(word && !!l, (el) => el.child(div().text_size(12).whitespace_nowrap().text_color(l.color).opacity(e.pending ? 0.6 : 1).child(l.name)));
+  }
+
   /** The three dots, or the question before a session closes. */
   corner(a, t) {
     const id = a.address, stop = (_e, cx) => cx.stop_propagation();
@@ -579,7 +594,7 @@ export default class CoffeeBar extends View {
           .child(div().font_semibold().flex_none().text_color(color).child(say))
           .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(what))
           .child(div().text_size(12).text_color(t.muted).flex_none().child(a.since ? ago(now - a.since) : "")))
-        .child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!kit, (el) => el.child(kit)).when(a.status !== "working" && this.sure?.id !== a.address, (el) => el.child(this.answer(a, t))).child(this.corner(a, t)))
+        .child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!kit, (el) => el.child(kit)).when(a.status !== "working" && this.sure?.id !== a.address, (el) => el.child(this.answer(a, t))).children([this.strength(a, t, true)].filter(Boolean)).child(this.corner(a, t)))
         .when(!!line, (el) => el.child(line))
         .when(!!row, (el) => el.child(row)).when(!!crew, (el) => el.child(crew)));
   }
@@ -615,7 +630,7 @@ export default class CoffeeBar extends View {
         .child(h_flex().w_full().gap(8).items_center()
           .child(div().text_size(13).text_color(t.muted).flex_none().child(this.name(a)))
           .child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!own, (el) => el.child(own))
-          .child(div().text_size(12).text_color(t.muted).flex_none().child(`${this.hobby(a) || ACT[this.shown[a.address].pose].say.toLowerCase()}${a.since ? ` ${ago(now - a.since)}` : ""}`)).child(this.corner(a, t)))
+          .child(div().text_size(12).text_color(t.muted).flex_none().child(`${this.hobby(a) || ACT[this.shown[a.address].pose].say.toLowerCase()}${a.since ? ` ${ago(now - a.since)}` : ""}`)).children([this.strength(a, t, false)].filter(Boolean)).child(this.corner(a, t)))
         .when(!!row, (el) => el.child(row)).when(!!crew, (el) => el.child(crew)));
   }
 

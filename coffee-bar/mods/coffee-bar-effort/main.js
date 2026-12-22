@@ -21,10 +21,11 @@ export default class CoffeeBarEffort extends View {
     if (this.now().key === key) return this.close();
     this.busy = true; this.error = ""; this.at = LEVELS.findIndex((l) => l.key === key); cx.notify();
     cx.spawn(async (cx) => {
-      const at = Date.now(); this.error = await choose(id, key, this.seen()?.ultra || this.pick()?.key === "ultra", hc);
+      // Noted before it is typed, as typing can wait for your draft: choosing again meanwhile must not type it twice.
+      const ultra = this.now().key === "ultra", old = this.pick(), note = (pick) => { const { [id]: _, ...rest } = shared("coffee-bar.effort-picks") ?? {}; setShared("coffee-bar.effort-picks", pick ? { ...rest, [id]: pick } : rest); };
+      note({ key, at: Date.now() }); this.error = await choose(id, key, ultra, hc);
       this.busy = false;
-      if (this.error) return cx.notify();
-      setShared("coffee-bar.effort-picks", { ...shared("coffee-bar.effort-picks"), [id]: { key, at } });
+      if (this.error) { note(old); return cx.notify(); }
       this.close();
     });
   }

@@ -316,7 +316,6 @@ strip(24, 30, 4, both(CUPS, (g, key, f) => {
   if (max) { bolt(g, 12, f ? 3.6 : 2.8, 1.25); for (const [x, y, r] of f ? [[4, 12, 2.4], [20.4, 8, 1.7], [21, 24, 1.8]] : [[4.6, 6, 1.7], [20, 12.6, 2.4], [2.8, 22, 1.8]]) spark(g, x, y, r); }
   if (ultra) { flame(g, 8.6, 18, f ? 8.5 : 11, 4.4, f ? 0.9 : -0.9); flame(g, 15.2, 18, f ? 11.5 : 8.5, 4.6, f ? -0.9 : 0.9); flame(g, 4.8, 29, f ? 8 : 6, 4.4, 0.4); flame(g, 19.4, 29, f ? 6 : 8, 4.4, -0.4); }
 })).save("effort-cups");
-strip(86, 16, 4, [0, 1].map((f) => (g) => { for (let i = 0; i < 15; i++) flame(g, i * 6.1 + 0.5, 17, 7 + ((i * 5 + f * 4) % 7), 7.4, ((i + f) % 2 ? 1 : -1) * 1.3); })).save("effort-fire");
 // The barista's cell sits in it 6 from the left and 12 from the top, its feet at 42.
 strip(36, 46, 5, both(AURAS, (g, key, f) => {
   if (key === "xhigh") for (const [x, y, h, m] of [[7, 21, 12, 0], [29, 21, 12, 1], [11.4, 13.4, 9, 1], [24.6, 13.4, 9, 0]]) wisp(g, x, y - (f ? 1 : 0), h, m ? f : 1 - f, 1.5, 0.75);

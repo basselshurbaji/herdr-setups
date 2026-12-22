@@ -49,7 +49,7 @@ The café column, top to bottom:
   file is 3, also through `sed -i`, `cat >` or a script; scratch folders don't count. Tests, linters and benchmarks after a change, or a review, are 4. Commit, push
   and PR commands are 5. Reading never moves back; a change after a check does and adds a round. The barista's place follows the phase, the ticket's word the activity.
 - **Effort:** the hook notes the `effort.level` it is given, and from the session's log whether `/effort ultracode` is on (a switch beside the level, shown as
-  Ultra). A level chosen here looks faint until the hook tells the same. Without the hook the pill only says Effort.
+  Ultra). A level chosen here looks faint until the hook tells the same. Without the hook the cup is grey. It sits by the three dots of each agent, and sets the level of that one.
 - **Names:** each agent gets an old Arabic name and a face, kept until its terminal closes. A setting writes them in Arabic script.
 - **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
   front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three
@@ -73,7 +73,7 @@ The café column, top to bottom:
 - **Mods:** `coffee-bar` (room, tickets, footer), `coffee-bar-menu`, `coffee-bar-effort`, `coffee-bar-new`, `coffee-bar-reply`, `coffee-bar-prs`, `coffee-bar-tidy`, `coffee-bar-work`, `coffee-bar-find`,
   `coffee-bar-toast`. Dialogs use `"place": "none"` and open with `openOverlay` or `mod.open`. Props: `coffee-bar` takes `{demo}`,
   `coffee-bar-reply` `{terminal, title, quick, text}`, `coffee-bar-tidy` `{items, command}`, `coffee-bar-effort` `{terminal, name}`.
-- **Inside `coffee-bar`:** `logic.js` (poses and places), `walk.js` (floor plan and ways through it), `hobbies.js`, `effort.js` and `effort-art.js` (copied into the two mods that also use them), `names.js`, `facts.js` (git, GitHub, Asana), `trackers.js` (task links and requests), `tools.js`
+- **Inside `coffee-bar`:** `logic.js` (poses and places), `walk.js` (floor plan and ways through it), `hobbies.js`, `effort.js` and `effort-art.js` (copied into `coffee-bar-effort`), `names.js`, `facts.js` (git, GitHub, Asana), `trackers.js` (task links and requests), `tools.js`
   (tools and browsers), `screen.js` (reads a question off a screen), `demo.js`, `main.js` (draws).
 - **Hook** `hooks/coffee-bar-activity.py`, registered in Claude Code's settings by `tools/install.py --hooks`. It writes one small JSON per terminal to
   `~/.local/state/coffee-bar/`: kind of activity, file name, kinds of tools, timings, PR and task links. Never prompts or code.

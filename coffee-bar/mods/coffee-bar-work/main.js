@@ -7,8 +7,6 @@ import { spaces, panes, agents, focused, exec, readTextFile, theme, settings, wi
 import { EMPTY, LINES, numstat, changed, grouped, diffRows, freshRows, tree, above, called, prose, linked } from "./work.js";
 import * as comments from "./comments.js";
 import * as helper from "./helper.js";
-import { levelOf, shownEffort } from "./effort.js";
-import { cup, fire } from "./effort-art.js";
 
 const MARK = { A: "#93b56e", D: "#e2694f", U: "#ff7a5c", M: "#e8b45a" }, SAY = { A: "Added", D: "Deleted", U: "Conflict", M: "Changed" };
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", py: "python", rs: "rust", sh: "bash", zsh: "bash", md: "markdown", markdown: "markdown" };
@@ -216,20 +214,8 @@ export default class CoffeeBarWork extends View {
         .when(id === "changes" && diff?.add > 0, (el) => el.child(div().pl(7).text_color(MARK.A).child(`+${diff.add}`))).when(id === "changes" && diff?.del > 0, (el) => el.child(div().pl(5).text_color(MARK.D).child(`−${diff.del}`))); });
   }
 
-  /** How hard the agent you're on thinks, and the way to change it. Claude Code only: others have no such setting we know of. */
-  effort(t) {
-    const p = this.pane(), a = agents().find((x) => x.address === p?.terminal); if (!a || !/claude/i.test(a.app ?? "")) return null;
-    const { key, pending } = shownEffort(shared("coffee-bar.efforts")?.[a.address], shared("coffee-bar.effort-picks")?.[a.address], Date.now()), l = levelOf(key), still = layoutOptions().animations === false, W = 86;
-    return h_flex().id("effort").relative().h(26).w(l ? (key === "xhigh" ? 104 : W) : 80).ml(4).pl(7).pr(9).gap(5).items_center().flex_none().rounded(13).border(1).overflow_hidden().text_size(12).cursor_pointer()
-      .border_color(l ? l.color + (pending ? "50" : "a0") : t.border).bg(l ? l.color + "1c" : t.background).text_color(l ? t.foreground : t.muted).hover((x) => x.bg(l ? l.color + "38" : t.hover))
-      .tooltip(!l ? "How hard it thinks. Known after its next step; click to choose" : pending ? `${l.name}, from its next step` : `${l.name} effort. Click to change`)
-      .on_click(() => openOverlay({ mod: "coffee-bar-effort", kind: "popup", width: 470, props: { terminal: a.address, name: this.called() } }))
-      .when(key === "ultra", (el) => el.child(div().absolute().left(0).top(9).w(W).h(16).opacity(pending ? 0.35 : 0.8).child(fire("burn", W, 16, still))))
-      .child(cup("effort-cup", key, 20, still || pending)).child(div().relative().whitespace_nowrap().when(pending, (el) => el.opacity(0.6)).when(key === "ultra", (el) => el.font_semibold()).child(l?.name ?? "Effort"));
-  }
-
   strip(t, note, more, last = more !== true) {
-    return h_flex().w_full().h(44).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border).bg(t.background).children(this.tabs(t)).children([this.effort(t)].filter(Boolean))
+    return h_flex().w_full().h(44).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border).bg(t.background).children(this.tabs(t))
       .child(div().flex_1().min_w(0).truncate().px(10).text_size(12).text_color(t.dim).child(note.filter(Boolean).join(" · ")))
       .child(h_flex().id("find").size(28).flex_none().items_center().justify_center().rounded(6).text_color(t.muted).cursor_pointer().tooltip("Search files and text").hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => run("coffee-bar-work.find-text")).child(svg("mods/workspace-chrome/search.svg").size(15))).when(!!more && more !== true, (el) => el.child(more)).when(last, (el) => el.child(this.fold(t)));
   }

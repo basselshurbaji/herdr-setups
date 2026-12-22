@@ -194,8 +194,8 @@ the button left of the tabs or cmd-b brings it back.
   They show the request in the Reply box; you can add to it, then send it, and the agent does it with the tools it has. Choose where your tasks are
   in Settings > Look > Tasks. It's off until you do.
 - **Preview** of the PR's branch. Click to open it.
-- **Effort**, beside the tabs over the terminal: how hard a Claude Code agent thinks, as a cup from calm to on fire. Click it to choose another; that
-  types `/effort` into the agent. It needs the hook to know the level. From Extra high up, steam, sparks or flames show around the barista too.
+- **Effort**, by the three dots: how hard a Claude Code agent thinks, as a cup from calm to on fire. Click it to choose another; that
+  types `/effort` into that agent. It needs the hook to know the level. From Extra high up, steam, sparks or flames show around the barista too.
 - The three dots open a menu: reply, the PR, the preview (without a PR, of the branch the folder is on, which it names). **Go home** closes the session: it asks once more, ends the program, and the barista is beamed up. Claude Code
   keeps the conversation, so `claude --resume` brings it back.
 

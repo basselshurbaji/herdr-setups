@@ -14,7 +14,5 @@ function moving(id, file, cols, col, w, h, period, still) {
 }
 /** The cup for a level, `h` high. */
 export const cup = (id, key, h, still) => moving(id, "effort-cups", CUPS.length, Math.max(0, CUPS.indexOf(key)), h * 0.8, h, PERIOD[key ?? "none"], still);
-/** Fire along the bottom of a box w wide. */
-export const fire = (id, w, h, still) => moving(id, "effort-fire", 1, 0, w, h, PERIOD.ultra, still);
 /** Steam, sparks or flames around a barista of scale k, to go behind it. Null below that. */
 export const aura = (id, key, k, still) => (AURAS.includes(key) ? div().absolute().left(-6 * k).top(-12 * k).w(36 * k).h(46 * k).child(moving(id, "effort-aura", AURAS.length, AURAS.indexOf(key), 36 * k, 46 * k, PERIOD[key], still)) : null);

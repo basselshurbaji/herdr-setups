@@ -26,4 +26,4 @@ test("what gets typed", async () => {
 test("the demo has levels we know", () => { for (const a of demoAgents(0)) assert.ok(LEVELS.some((l) => l.key === a.effort)); });
 test("the mods that draw effort have the same copy", async () => { // a mod can't import from another
   const { readFileSync } = await import("node:fs"), at = (m, f) => readFileSync(new URL(`../mods/${m}/${f}`, import.meta.url), "utf8");
-  for (const f of ["effort.js", "effort-art.js"]) for (const m of ["coffee-bar-work", "coffee-bar-effort"]) assert.equal(at(m, f), at("coffee-bar", f)); });
+  for (const f of ["effort.js", "effort-art.js"]) for (const m of ["coffee-bar-effort"]) assert.equal(at(m, f), at("coffee-bar", f)); });

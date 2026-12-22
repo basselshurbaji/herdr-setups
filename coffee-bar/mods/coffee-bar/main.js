@@ -424,7 +424,7 @@ export default class CoffeeBar extends View {
     const all = chips(this.facts(a)), more = this.shown[a.address].pose === "rest" ? [] : this.missing(a, true);
     return all.length || more.length ? h_flex().w_full().flex_wrap().gap(5).children(all.map((c) => h_flex().id(`k-${c.id}-${a.address}`).px(7).py(2).gap(5).items_center().rounded(5).bg(t.raised).text_size(11)
       .when(!!c.label, (el) => el.child(div().text_color(t.foreground).child(c.label))).child(div().text_color(c.color).child(c.text)).when(!!c.tip, (el) => el.tooltip(c.tip))
-      .when(!!c.view && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: a.address }); run("coffee-bar-work.to-comments"); }))
+      .when(!!c.view && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: a.address }); run("coffee-bar-work.to-threads"); }))
       .when(!!c.url && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_click((_e, cx) => { cx.stop_propagation(); this.open(c.url); }))))
       .children(more.map(({ what, label }) => h_flex().id(`m-${what}-${a.address}`).px(7).py(1).gap(4).items_center().rounded(5).border(1).border_color(t.input).text_size(11).text_color(t.muted).cursor_pointer().tooltip(`Ask ${this.name(a)} for it`)
         .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.request(a, what); }).child(div().child("+")).child(div().child(label)))) : null;

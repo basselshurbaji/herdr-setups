@@ -1,4 +1,4 @@
-// How hard Claude Code thinks, as a cup that gets hotter. Pure, so it can be tested. Drawn by effort-art.js.
+// How hard Claude Code thinks, as the hat a barista wears. Pure, so it can be tested. Drawn by effort-art.js.
 export const LEVELS = [
   { key: "low", name: "Low", say: "Quick answers. Good for small, clear jobs.", color: "#9fb7b0" },
   { key: "medium", name: "Medium", say: "Some thought, still quick.", color: "#d9c39a" },
@@ -7,9 +7,9 @@ export const LEVELS = [
   { key: "max", name: "Max", say: "As much thinking as it can. Slow, and uses the most.", color: "#ffd84d" },
   { key: "ultra", name: "Ultra", say: "Splits big jobs over many agents at once. Uses a lot.", color: "#ff6a3c" },
 ];
-/** The columns of effort-cups.svg: the unknown one first. */
-export const CUPS = ["none", ...LEVELS.map((l) => l.key)];
-/** The hats of effort-hats.svg, in its order, and how much higher than the head they need the name to be. */
+/** The columns of effort-hats.svg: the one for an unknown level first. */
+export const COLUMNS = ["none", ...LEVELS.map((l) => l.key)];
+/** The hats worn in the café, and how much higher than the head they need the name to be. */
 export const HATS = { low: 0, medium: 0, high: 2.5, xhigh: 6.5, max: 1.5, ultra: 6 };
 /** How far down a barista's cell the middle of the head is. In the sheet that is at 22. */
 export const HEAD = 10.2;

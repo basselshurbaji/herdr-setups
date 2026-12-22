@@ -1,10 +1,10 @@
-// Chooses how hard an agent thinks. Popup with props { terminal, name }. ←/→ move, Enter or a click sets it, Esc closes.
+// Chooses how hard an agent thinks. Popup with props { terminal, name, look }. ←/→ move, Enter or a click sets it, Esc closes.
 // It types /effort into that agent, only when you choose.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { hc, props, closeOverlay, theme, shared, setShared, layoutOptions } from "herdr";
 import { LEVELS, choose, shownEffort } from "./effort.js";
-import { cup } from "./effort-art.js";
+import { wearing } from "./effort-art.js";
 
 export default class CoffeeBarEffort extends View {
   init(_props, cx) {
@@ -41,7 +41,7 @@ export default class CoffeeBarEffort extends View {
       .child(h_flex().w_full().gap(8).items_center().child(div().text_size(13).font_semibold().child("Effort")).child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted).child(props()?.name ?? "")))
       .child(h_flex().w_full().gap(4).children(LEVELS.map((l, i) => v_flex().id("e-" + l.key).flex_1().min_w(0).pt(6).pb(7).gap(5).items_center().rounded(8).border(1).cursor_pointer()
         .border_color(l.key === now.key ? l.color : t.popover).bg(i === this.at ? t.selected : t.popover).on_hover((over, cx) => { if (over && this.at !== i) { this.at = i; cx.notify(); } }).on_click((_e, cx) => this.set(l.key, cx))
-        .child(cup("c-" + l.key, l.key, 50, still)).child(div().text_size(11.5).whitespace_nowrap().text_color(l.key === now.key ? l.color : i === this.at ? t.foreground : t.muted).child(l.name)))))
+        .child(wearing("c-" + l.key, l.key, props()?.look ?? 0, 2.3, still)).child(div().text_size(11.5).whitespace_nowrap().text_color(l.key === now.key ? l.color : i === this.at ? t.foreground : t.muted).child(l.name)))))
       .child(div().w_full().text_size(12.5).text_color(this.error ? t.blocked : t.foreground).child(this.error || (this.busy ? "Setting it…" : on.say)))
       .child(div().w_full().text_size(11).text_color(t.dim).child(on.key === "max" || on.key === "ultra" ? "For this session only." : "Claude Code also keeps this one for new sessions."));
   }

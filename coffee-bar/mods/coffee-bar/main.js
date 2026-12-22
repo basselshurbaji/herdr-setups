@@ -9,7 +9,7 @@ import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deplo
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting } from "./screen.js";
 import { told, levelOf, shownEffort, HATS, HEAD } from "./effort.js";
-import { cup, hat } from "./effort-art.js";
+import { hat, badge } from "./effort-art.js";
 import { TRACKERS, findTask, taskSays, request, unshared, wantsPr } from "./trackers.js";
 import { demoAgents } from "./demo.js";
 
@@ -582,14 +582,14 @@ export default class CoffeeBar extends View {
     if (a.demo) return { key: a.effort ?? null, pending: false };
     return /claude/i.test(a.app ?? "") ? shownEffort(told(this.act(a)), shared("coffee-bar.effort-picks")?.[a.address], Date.now()) : null;
   }
-  /** Its cup: how hard it thinks. Press to choose another level for this very agent. */
+  /** Its hat: how hard it thinks. Press to choose another level for this very agent. */
   strength(a, t, word) {
     const e = this.effortOf(a); if (!e || this.sure?.id === a.address) return null;
     const l = levelOf(e.key), name = this.name(a);
     return h_flex().id(`ef-${a.address}`).flex_none().h(24).px(5).gap(4).items_center().rounded(6).cursor_pointer().hover((x) => x.bg(t.raised)).active((x) => x.opacity(0.6))
       .tooltip(!l ? `${name}'s effort. Known after its next step; click to choose` : e.pending ? `${l.name}, from ${name}'s next step` : `${l.name} effort. Click to change it for ${name}`)
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); if (!a.demo) openOverlay({ mod: "coffee-bar-effort", kind: "popup", width: 470, props: { terminal: a.address, name } }); })
-      .child(cup(`ec-${a.address}`, e.key, 20, true).opacity(e.pending ? 0.5 : 1)).when(word && !!l, (el) => el.child(div().text_size(12).whitespace_nowrap().text_color(l.color).opacity(e.pending ? 0.6 : 1).child(l.name)));
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); if (!a.demo) openOverlay({ mod: "coffee-bar-effort", kind: "popup", width: 470, props: { terminal: a.address, name, look: this.who(a).look } }); })
+      .child(badge(`ec-${a.address}`, e.key).opacity(e.pending ? 0.5 : 1)).when(word && !!l, (el) => el.child(div().text_size(12).whitespace_nowrap().text_color(l.color).opacity(e.pending ? 0.6 : 1).child(l.name)));
   }
 
   /** The three dots, or the question before a session closes. */

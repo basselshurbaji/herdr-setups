@@ -49,7 +49,7 @@ The café column, top to bottom:
   file is 3, also through `sed -i`, `cat >` or a script; scratch folders don't count. Tests, linters and benchmarks after a change, or a review, are 4. Commit, push
   and PR commands are 5. Reading never moves back; a change after a check does and adds a round. The barista's place follows the phase, the ticket's word the activity.
 - **Effort:** the hook notes the `effort.level` it is given, and from the session's log whether `/effort ultracode` is on (a switch beside the level, shown as
-  Ultra). A level chosen here looks faint until the hook tells the same. Without the hook the cup is grey. It sits by the three dots of each agent, and sets the level of that one.
+  Ultra). A level chosen here looks faint until the hook tells the same. Without the hook the hat is grey. It sits by the three dots of each agent, and sets the level of that one.
 - **Names:** each agent gets an old Arabic name and a face, kept until its terminal closes. A setting writes them in Arabic script.
 - **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
   front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three

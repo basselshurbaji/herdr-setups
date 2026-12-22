@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LEVELS, told, shownEffort, commands, choose, GRACE } from "../mods/coffee-bar/effort.js";
@@ -28,3 +29,5 @@ test("the mods that draw effort have the same copy", async () => { // a mod can'
   const { readFileSync } = await import("node:fs"), at = (m, f) => readFileSync(new URL(`../mods/${m}/${f}`, import.meta.url), "utf8");
   for (const f of ["effort.js", "effort-art.js"]) for (const m of ["coffee-bar-effort"]) assert.equal(at(m, f), at("coffee-bar", f)); });
 test("every level has a hat", async () => { const { HATS, LEVELS } = await import("../mods/coffee-bar/effort.js"); assert.deepEqual(Object.keys(HATS), LEVELS.map((l) => l.key)); });
+test("the picker finds the right drawing", async () => { const { POSES } = await import("../mods/coffee-bar/logic.js"), art = readFileSync(new URL("../mods/coffee-bar/effort-art.js", import.meta.url), "utf8");
+  assert.ok(art.includes(`ORDER = ${POSES.indexOf("order") * 2}, SHEET = ${POSES.length * 2};`)); });

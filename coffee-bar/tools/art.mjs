@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { POSES, ROOM, CELL, LOOKS, OFF, SPOTS, STATIONS, signAt } from "../mods/coffee-bar/logic.js";
 import { HOBBIES } from "../mods/coffee-bar/hobbies.js";
-import { CUPS, HATS } from "../mods/coffee-bar/effort.js";
+import { COLUMNS } from "../mods/coffee-bar/effort.js";
 import { SOFA, PLANT, STOOLS } from "../mods/coffee-bar/walk.js";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -287,7 +287,7 @@ const sheet = (look, poses, off) => {
 };
 LOOKS.forEach((look, i) => { sheet(look, POSES, (p) => OFF.includes(p)).save("barista-" + i); sheet(look, HOBBIES.map((h) => h.key), () => true).save("hobby-" + i); });
 
-// ---------- effort: a cup that gets hotter ----------
+// ---------- effort: the hat a barista wears ----------
 /** One tongue of fire: outer, middle and core. x the middle, y the foot, `lean` where the tip goes. */
 const flame = (g, x, y, h, w, lean) => [["#e2432a", 1], ["#ff8a34", 0.72], ["#ffe07a", 0.4]].forEach(([c, k]) => { const a = w * k / 2, t = h * k;
   g.path(`M${n2(x - a)} ${n2(y - t * 0.22)}C${n2(x - a * 1.1)} ${n2(y - t * 0.55)} ${n2(x + lean * k - a * 0.2)} ${n2(y - t * 0.6)} ${n2(x + lean * k)} ${n2(y - t)}C${n2(x + lean * k + a * 0.5)} ${n2(y - t * 0.65)} ${n2(x + a * 1.2)} ${n2(y - t * 0.55)} ${n2(x + a)} ${n2(y - t * 0.22)}Q${n2(x + a * 0.8)} ${n2(y)} ${n2(x)} ${n2(y)}Q${n2(x - a * 0.8)} ${n2(y)} ${n2(x - a)} ${n2(y - t * 0.22)}Z`, c); });
@@ -297,27 +297,9 @@ const bolt = (g, x, y, k, m = 1) => g.path(`M${n2(x + 1.4 * k * m)} ${y}L${n2(x 
 /** Frames side by side, each clipped to its own cell. */
 const strip = (w, h, scale, frames) => { const g = new Art(w * frames.length, h, scale); frames.forEach((draw, i) => { const one = new Art(w, h, 1); draw(one); g.add(`<svg x="${i * w}" y="0" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${one.out.join("\n")}</svg>`); }); return g; };
 const both = (keys, draw) => keys.flatMap((key) => [0, 1].map((f) => (g) => draw(g, key, f)));
-strip(24, 30, 4, both(CUPS, (g, key, f) => {
-  const hot = CUPS.indexOf(key), ultra = key === "ultra", max = key === "max", k = key === "low" ? 0.84 : 1, y = 17, r = 6.6 * k; // y the rim
-  if (max) g.oval(12, 20, 11.5, 10, "url(#glow)");
-  if (ultra) { flame(g, 5.6, 28, f ? 19 : 23, 7.5, f ? -1.6 : 0.8); flame(g, 18.4, 28, f ? 23 : 19, 7.5, f ? -0.6 : 1.6); flame(g, 12, 25, f ? 24.4 : 22, 9.5, f ? 1.6 : -1.6); }
-  if (!ultra) g.oval(12, 27.4, 8.6 * k, 1.9, hot ? "#d8c7a6" : "#6d6468");
-  const body = hot ? (ultra ? "#4a2c26" : max ? "#fff3cf" : WHITE) : "#8b8287";
-  g.line(`M${n2(12 + r - 0.6)} ${y + 2.4}q${n2(4.2 * k)} .2 ${n2(3 * k)} ${n2(3.2 * k)}t-4.4 2.6`, body, 1.5);
-  g.path(`M${n2(12 - r)} ${y}Q${n2(12 - r * 0.95)} 27.2 12 27.2Q${n2(12 + r * 0.95)} 27.2 ${n2(12 + r)} ${y}Z`, body);
-  g.oval(12, y, n2(r), 2, hot ? (ultra ? "#6b3a2c" : "#f3e8d2") : "#a39a9f"); g.oval(12, y + 0.1, n2(r - 1.1), 1.35, ultra ? "#ffb347" : hot ? COFFEE : "#6d6468");
-  if (key === "medium") wisp(g, 12, 14.4, 7, f);
-  if (key === "high") { wisp(g, 9, 14.6, 8.5, f, 1.3); wisp(g, 12.2, 13.8, 11.5, 1 - f, 1.4, 0.95); wisp(g, 15.4, 14.6, 8.5, f, 1.3); }
-  if (key === "xhigh") { // over the rim and down the side
-    g.path(`M5.2 17.4Q4.8 13.6 8 14.2Q9 ${f ? 11.4 : 12.6} 11.6 13Q14 ${f ? 12.4 : 10.8} 15.6 13.6Q19.4 13.4 18.8 17.4L18.4 ${f ? 21.6 : 23.4}Q17.4 ${f ? 23 : 24.8} 16.8 ${f ? 21.4 : 23}L16.4 18.8Q12 20 8.4 18.8L8 ${f ? 23.8 : 22}Q7.2 ${f ? 25.2 : 23.4} 6.4 ${f ? 23.4 : 21.6}Z`, "#b9794a");
-    g.path("M6.4 16.6Q7 14.6 9 15.2Q11 13.4 13 14.8Q16 13.6 17.4 16.6Q12 18.4 6.4 16.6Z", "#e8c79a");
-    for (const [x, a, b, s] of [[8, 10.4, 8.6, 1.1], [15.4, 8.8, 10.6, 1.3], [11.6, 7.4, 9.4, 0.8]]) g.oval(x, f ? a : b, s, s, "#d9a36c");
-    wisp(g, 5.4, 11, 8, f, 1.3); wisp(g, 18.6, 11, 8, 1 - f, 1.3); }
-  if (max) { bolt(g, 12, f ? 3.6 : 2.8, 1.25); for (const [x, y, r] of f ? [[4, 12, 2.4], [20.4, 8, 1.7], [21, 24, 1.8]] : [[4.6, 6, 1.7], [20, 12.6, 2.4], [2.8, 22, 1.8]]) spark(g, x, y, r); }
-  if (ultra) { flame(g, 8.6, 18, f ? 8.5 : 11, 4.4, f ? 0.9 : -0.9); flame(g, 15.2, 18, f ? 11.5 : 8.5, 4.6, f ? -0.9 : 0.9); flame(g, 4.8, 29, f ? 8 : 6, 4.4, 0.4); flame(g, 19.4, 29, f ? 6 : 8, 4.4, -0.4); }
-})).save("effort-cups");
 // Hats, the same from behind. The middle of the head is at 12, 22: a hat rests on it at about 19 and is high enough for a bun.
-strip(24, 24, 5, both(Object.keys(HATS), (g, key, f) => {
+strip(24, 24, 5, both(COLUMNS, (g, key, f) => {
+  if (key === "none") { g.path("M6.2 19.2Q6 12.8 12 12.8T17.8 19.2Q12 17.2 6.2 19.2Z", "#8b8287"); g.line("M6.4 19.1Q12 17.1 17.6 19.1", "#6d6468", 1.5); }
   if (key === "low") { g.path("M6 19.4Q5.8 12.8 12 12.8T18 19.4Q12 17.4 6 19.4Z", "#8fb0a8"); g.line("M9.4 14.2Q8.6 16 8.7 17.6M12 13.4V17.4M14.6 14.2Q15.4 16 15.3 17.6", "#769990", 0.5); g.line("M6.3 19.2Q12 17.2 17.7 19.2", "#dfeae5", 1.9); g.oval(12, 12.6, 1.6, 1.5, "#dfeae5"); }
   if (key === "medium") { g.path("M6.6 19Q2.8 16.8 5.6 14.4Q8.6 12 14 12.4Q20.8 13 20.4 16.4Q20 18.6 17.4 19Q12 17 6.6 19Z", "#c9a36a"); g.path("M6.6 19Q2.8 16.8 5 15Q9 18 20.4 16.6Q19.8 18.6 17.4 19Q12 17 6.6 19Z", "#a9824c"); g.line("M6.7 19.1Q12 17.1 17.3 19.1", "#6b4a2a", 1.1); g.line("M12.6 12.4l.5 -1.3", "#a9824c", 0.9); }
   if (key === "high") { for (const [x, y, r] of [[7.6, 12.6, 3], [16.4, 12.6, 3], [12, 11.2, 3.9]]) g.oval(x, y, r, r, "#fffaf0"); g.path("M7 13.4H17L17.2 19.2Q12 17.2 6.8 19.2Z", "#fffaf0"); g.line("M9.6 13.2v3M12 12.6v3.2M14.4 13.2v3", "#dccfb8", 0.5); g.path("M6.6 16.8Q12 14.8 17.4 16.8V19.3Q12 17.3 6.6 19.3Z", "#e8b45a"); }

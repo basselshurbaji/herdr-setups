@@ -7,6 +7,8 @@
 <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b8068" stop-opacity=".34"/><stop offset="1" stop-color="#8b8068" stop-opacity=".03"/></linearGradient>
 <radialGradient id="tv"><stop offset="0" stop-color="#4b7b78" stop-opacity=".42"/><stop offset="1" stop-color="#4b7b78" stop-opacity="0"/></radialGradient>
 <radialGradient id="feed"><stop offset="0" stop-color="#596f94" stop-opacity=".45"/><stop offset="1" stop-color="#596f94" stop-opacity="0"/></radialGradient>
+<linearGradient id="round"><stop offset="0" stop-color="#8b8b94" stop-opacity=".1"/><stop offset=".28" stop-color="#8b8b94" stop-opacity=".3"/><stop offset=".55" stop-color="#0b0b14" stop-opacity="0"/><stop offset="1" stop-color="#0b0b14" stop-opacity=".34"/></linearGradient>
+<linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b8b94" stop-opacity=".16"/><stop offset=".5" stop-color="#8b8b94" stop-opacity="0"/><stop offset="1" stop-color="#0b0b14" stop-opacity=".2"/></linearGradient>
 </defs><polygon points="124,115.2 169.6,138 151.6,147 106,124.2" fill="#291b1d" stroke="#291b1d" stroke-width=".35" stroke-linejoin="round" opacity="0.16"/>
 <polygon points="106,124.2 124,133.2 96.4,147 78.4,138" fill="#291b1d" stroke="#291b1d" stroke-width=".35" stroke-linejoin="round" opacity="0.16"/>
 <polygon points="119.2,104.6 159.4,124.7 159.4,137.7 119.2,117.6" fill="#344560" stroke="#344560" stroke-width=".35" stroke-linejoin="round" />

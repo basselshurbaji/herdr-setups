@@ -17,8 +17,11 @@ const DEFS = `<defs>
 <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
 <radialGradient id="tv"><stop offset="0" stop-color="#7fe0c8" stop-opacity=".42"/><stop offset="1" stop-color="#7fe0c8" stop-opacity="0"/></radialGradient>
 <radialGradient id="feed"><stop offset="0" stop-color="#9cc8ff" stop-opacity=".45"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="round"><stop offset="0" stop-color="#ffffff" stop-opacity=".1"/><stop offset=".28" stop-color="#ffffff" stop-opacity=".3"/><stop offset=".55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".34"/></linearGradient>
+<linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".2"/></linearGradient>
 </defs>`;
 
+const DARKER = 0.5; // how dark a station is that nobody works at
 /** The same picture with the lights off: every color pulled toward night blue. */
 const dim = (svg, k) => svg.replace(/#([0-9a-f]{6})\b/gi, (_, h) => "#" + [0, 2, 4].map((i, n) => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - k) + [22, 22, 40][n] * k).toString(16).padStart(2, "0")).join(""));
 
@@ -50,27 +53,66 @@ const shade = (g, x, y, dx, dy, o = 0.16) => g.poly([P(x, y), P(x + dx, y), P(x 
 const drum = (g, x, y, z, r, h, side, top, extra = "") => {
   const [a, b] = P(x, y, z), k = r * 0.5;
   g.path(`M${n2(a - r)} ${n2(b - h)}V${n2(b)}A${r} ${k} 0 0 0 ${n2(a + r)} ${n2(b)}V${n2(b - h)}Z`, side, extra);
+  g.path(`M${n2(a - r)} ${n2(b - h)}V${n2(b)}A${r} ${k} 0 0 0 ${n2(a + r)} ${n2(b)}V${n2(b - h)}Z`, "url(#round)"); // light from the left
   g.oval(a, b - h, r, k, top, extra);
 };
+/** A box for the counter: its sides fall off into the dark, its near edges catch the light, and it darkens what it stands on. */
+const block = (g, x, y, z, dx, dy, dz, color, ground = false) => {
+  const X = x + dx, Y = y + dy, Z = z + dz, p = (...a) => P(...a).map(n2).join(" ");
+  if (ground) for (const [d, o] of [[0.16, 0.1], [0.07, 0.16]]) g.poly([P(x - d / 2, y - d / 2, z), P(X + d, y - d / 2, z), P(X + d, Y + d, z), P(x - d / 2, Y + d, z)], "#3b1f12", `opacity="${o}"`);
+  box(g, x, y, z, dx, dy, dz, color);
+  g.poly([P(x, Y, Z), P(X, Y, Z), P(X, Y, z), P(x, Y, z)], "url(#fall)"); g.poly([P(X, y, Z), P(X, Y, Z), P(X, Y, z), P(X, y, z)], "url(#fall)");
+  g.line(`M${p(x, Y, Z)}L${p(X, Y, Z)}L${p(X, y, Z)}`, "#ffffff", 0.3, 'opacity=".38"'); g.line(`M${p(X, Y, Z)}L${p(X, Y, z)}`, "#ffffff", 0.25, 'opacity=".16"');
+};
+const puddle = (g, a, b, r) => { g.oval(a + 0.5, b + 0.3, r + 0.9, (r + 0.9) / 2, "#3b1f12", 'opacity=".13"'); g.oval(a + 0.25, b + 0.15, r + 0.35, (r + 0.35) / 2, "#3b1f12", 'opacity=".18"'); }; // the shadow of a round thing
 const WOOD = ["#d19a64", "#a3683f", "#855232"], DARK = ["#8f5f3f", "#6a422b", "#543322"], STEEL = ["#eef1f2", "#bcc4ca", "#98a2aa"];
 const BLACK = ["#55545e", "#37363f", "#2a2931"], RED = ["#e87a5f", "#c9523a", "#a8412d"], CREAM = ["#fff6e3", "#ead9b8", "#d5c09a"];
 const WHITE = "#fffaf0", COFFEE = "#5b3320", INK = "#33211a";
 const cup = (g, x, y, z, k = 1) => {
   const [a, b] = P(x, y, z);
-  g.oval(a, b, 3.1 * k, 1.5 * k, "#d8c7a6"); g.oval(a, b - 0.3, 2.9 * k, 1.35 * k, WHITE);
+  puddle(g, a, b, 3 * k); g.oval(a, b, 3.1 * k, 1.5 * k, "#d8c7a6"); g.oval(a, b - 0.3, 2.9 * k, 1.35 * k, WHITE);
   g.path(`M${n2(a - 2 * k)} ${n2(b - 3 * k)}Q${n2(a - 1.8 * k)} ${n2(b)} ${n2(a)} ${n2(b)}Q${n2(a + 1.8 * k)} ${n2(b)} ${n2(a + 2 * k)} ${n2(b - 3 * k)}Z`, "#f3e8d2");
+  g.path(`M${n2(a - 2 * k)} ${n2(b - 3 * k)}Q${n2(a - 1.8 * k)} ${n2(b)} ${n2(a)} ${n2(b)}Q${n2(a + 1.8 * k)} ${n2(b)} ${n2(a + 2 * k)} ${n2(b - 3 * k)}Z`, "url(#round)", 'opacity=".7"');
   g.oval(a, b - 3 * k, 2 * k, 1 * k, WHITE); g.oval(a, b - 2.9 * k, 1.5 * k, 0.7 * k, COFFEE);
   g.line(`M${n2(a + 1.9 * k)} ${n2(b - 2.5 * k)}q${1.5 * k} .2 0 ${1.5 * k}`, WHITE, 0.6 * k);
 };
-const grinder = (g, x, y, z, body = BLACK) => {
-  box(g, x, y, z, 0.7, 0.7, 11, body);
-  const [a, b] = P(x + 0.35, y + 0.35, z + 11);
-  g.path(`M${n2(a - 3)} ${n2(b)}L${n2(a - 5)} ${n2(b - 7)}A5 2.5 0 0 0 ${n2(a + 5)} ${n2(b - 7)}L${n2(a + 3)} ${n2(b)}A3 1.5 0 0 1 ${n2(a - 3)} ${n2(b)}Z`, "#a8703f", 'opacity=".9"');
-  g.oval(a, b - 7, 5, 2.5, "#6b3f26"); g.oval(a - 1.2, b - 7.3, 1, 0.5, "#8d5a38"); g.oval(a + 1.6, b - 6.6, 1, 0.5, "#8d5a38");
-  const [c, d] = P(x + 0.35, y + 0.7, z + 6); g.oval(c, d, 1.4, 1.6, "#f2c14e");
+/** A cone cut off at both ends, r wide at its foot and R at its top, h high. */
+const funnel = (g, a, b, r, R, h, fill, extra = "") => g.path(`M${n2(a - r)} ${n2(b)}L${n2(a - R)} ${n2(b - h)}A${n2(R)} ${n2(R / 2)} 0 0 0 ${n2(a + R)} ${n2(b - h)}L${n2(a + r)} ${n2(b)}A${n2(r)} ${n2(r / 2)} 0 0 1 ${n2(a - r)} ${n2(b)}Z`, fill, extra);
+const beans = (g, a, b, r) => { g.oval(a, b, r, r / 2, "#5a3320"); for (const [u, v, t] of [[-0.55, -0.1, 20], [-0.1, -0.5, -30], [0.42, -0.25, 40], [0.1, 0.15, 0], [-0.3, 0.5, -20], [0.55, 0.35, 25]]) { const x = n2(a + u * r), y = n2(b + v * r / 2); g.oval(x, y, 0.2 * r, 0.12 * r, "#8d5a38", `transform="rotate(${t} ${x} ${y})"`); } };
+/** An espresso grinder: a glass hopper of beans on a head, that grinds into the portafilter held under it. */
+const grinder = (g, x, y, z) => {
+  block(g, x, y, z, 0.88, 0.8, 1.4, BLACK, true); block(g, x, y + 0.1, z + 1.4, 0.4, 0.6, 6.6, BLACK);
+  const [a, b] = P(x + 0.64, y + 0.4, z + 3.2); // the portafilter: its handle comes towards you
+  g.oval(a, b + 1.6, 2.6, 1.2, "#5b3320", 'opacity=".75"');
+  const [c, d] = P(x + 1.2, y + 0.46, z + 2.8); g.line(`M${n2(a + 1.6)} ${n2(b - 0.2)}L${n2(c)} ${n2(d)}`, "#1f1e24", 1.7); g.line(`M${n2(a + 2.2)} ${n2(b - 0.5)}L${n2(c - 0.3)} ${n2(d - 0.55)}`, "#6b6a75", 0.35);
+  g.path(`M${n2(a - 2)} ${n2(b - 1.3)}V${n2(b)}A2 1 0 0 0 ${n2(a + 2)} ${n2(b)}V${n2(b - 1.3)}Z`, "#bcc4ca"); g.path(`M${n2(a - 2)} ${n2(b - 1.3)}V${n2(b)}A2 1 0 0 0 ${n2(a + 2)} ${n2(b)}V${n2(b - 1.3)}Z`, "url(#round)"); g.oval(a, b - 1.3, 2, 1, "#eef1f2"); g.oval(a, b - 1.4, 1.5, 0.7, "#6b3f26");
+  g.path(`M${n2(a - 1.5)} ${n2(b - 5.4)}h3l-.8 2.4h-1.4Z`, "#98a2aa"); g.path(`M${n2(a - 1.5)} ${n2(b - 5.4)}h3l-.8 2.4h-1.4Z`, "url(#round)"); // the chute
+  block(g, x, y + 0.04, z + 8, 0.8, 0.72, 4.2, BLACK);
+  const [e, f] = P(x + 0.8, y + 0.52, z + 10.1), [m, n] = P(x + 0.8, y + 0.22, z + 10.1); g.oval(e, f, 1.15, 1.35, "#98a2aa"); g.oval(e, f, 0.8, 1, "#eef1f2"); g.line(`M${n2(e)} ${n2(f)}l.3 -.8`, "#c9523a", 0.35); g.oval(m, n, 0.45, 0.55, "#9df08a");
+  const [q, w] = P(x + 0.4, y + 0.4, z + 12.2); g.oval(q, w, 3, 1.5, "#1f1e24"); g.path(`M${n2(q - 3)} ${n2(w - 0.9)}V${n2(w)}A3 1.5 0 0 0 ${n2(q + 3)} ${n2(w)}V${n2(w - 0.9)}Z`, "#98a2aa"); g.path(`M${n2(q - 3)} ${n2(w - 0.9)}V${n2(w)}A3 1.5 0 0 0 ${n2(q + 3)} ${n2(w)}V${n2(w - 0.9)}Z`, "url(#round)");
+  funnel(g, q, w - 0.9, 2.7, 4.6, 5.2, "#dff1f0", 'opacity=".3"'); funnel(g, q, w - 0.9, 2.6, 4, 3.6, "#6b3f26"); beans(g, q, w - 4.5, 4); funnel(g, q, w - 0.9, 2.7, 4.6, 5.2, "url(#round)", 'opacity=".75"');
+  g.line(`M${n2(q - 3.5)} ${n2(w - 4.8)}L${n2(q - 2.3)} ${n2(w - 1.4)}`, "#ffffff", 0.6, 'opacity=".6"');
+  g.oval(q, w - 6, 4.9, 2.4, "#1f1e24"); g.oval(q, w - 6.5, 4.9, 2.4, "#46454f"); g.oval(q - 0.8, w - 6.8, 2.9, 1.05, "#6b6a75", 'opacity=".6"'); g.oval(q, w - 7.1, 0.9, 0.5, "#1f1e24"); g.oval(q, w - 7.6, 0.9, 0.5, "#6b6a75");
+};
+/** The till: a cash drawer, a touch screen leaning back on its foot, a printer for the receipts, and the order pad. */
+const till = (g, z) => {
+  block(g, 0.55, 6.84, z, 0.5, 0.42, 3, BLACK, true);
+  const q = (...pts) => pts.map((p) => P(...p)), line = (pts, color, w, extra) => g.line("M" + pts.map((p) => P(...p).map(n2).join(" ")).join("L"), color, w, extra);
+  line([[0.72, 6.92, z + 3], [0.72, 7.18, z + 3]], "#15141a", 0.5); line([[1.05, 6.95, z + 1.6], [1.05, 6.96, z + 1.6]], "#9df08a", 0.7);
+  block(g, 0.35, 7.5, z, 0.95, 1.1, 2.8, BLACK, true);
+  line([[1.3, 7.6, z + 2.2], [1.3, 8.5, z + 2.2], [1.3, 8.5, z + 0.5], [1.3, 7.6, z + 0.5], [1.3, 7.6, z + 2.2]], "#15141a", 0.3); line([[1.3, 7.9, z + 1.3], [1.3, 8.2, z + 1.3]], "#bcc4ca", 0.55);
+  block(g, 0.6, 7.9, z + 2.8, 0.3, 0.3, 1.8, STEEL);
+  const at = (y, t, back = 0) => [1.2 - 0.42 * t - back, y, z + 4 + 7.4 * t], y0 = 7.42, y1 = 8.68; // the screen leans: t from its foot to its top
+  g.poly(q(at(y0, 1), at(y1, 1), at(y1, 1, 0.16), at(y0, 1, 0.16)), "#6b6a75"); g.poly(q(at(y1, 0), at(y1, 1), at(y1, 1, 0.16), at(y1, 0, 0.16)), "#46454f"); g.poly(q(at(y0, 0), at(y1, 0), at(y1, 1), at(y0, 1)), "#24232a");
+  g.poly(q(at(y0 + 0.08, 0.1), at(y1 - 0.08, 0.1), at(y1 - 0.08, 0.93), at(y0 + 0.08, 0.93)), "#dff1ec"); g.poly(q(at(y0 + 0.08, 0.78), at(y1 - 0.08, 0.78), at(y1 - 0.08, 0.93), at(y0 + 0.08, 0.93)), "#3f8f80");
+  ["#e8b45a", "#d9775f", "#8fd0c4", "#a8703f", "#8fd0c4", "#e8b45a"].forEach((color, i) => { const a = y1 - 0.15 - (i % 3) * 0.33, t = i < 3 ? 0.48 : 0.18; g.poly(q(at(a, t), at(a - 0.25, t), at(a - 0.25, t + 0.23), at(a, t + 0.23)), color); });
+  g.poly(q(at(y0 + 0.08, 0.93), at(y0 + 0.5, 0.93), at(y0 + 0.2, 0.1), at(y0 + 0.08, 0.1)), "#ffffff", 'opacity=".28"'); line([at(y0, 1), at(y1, 1), at(y1, 0)], "#ffffff", 0.3, 'opacity=".45"');
+  // the order pad, with its pencil
+  block(g, 0.62, 8.92, z, 0.7, 0.5, 0.7, ["#fffaf0", "#d5c09a", "#ead9b8"], true); g.poly(q([0.62, 8.92, z + 0.72], [0.76, 8.92, z + 0.72], [0.76, 9.42, z + 0.72], [0.62, 9.42, z + 0.72]), "#c9523a");
+  for (const x of [0.88, 1, 1.12]) line([[x, 9, z + 0.72], [x, x > 1.1 ? 9.2 : 9.34, z + 0.72]], "#a59b92", 0.28); line([[0.95, 9.5, z + 0.9], [1.28, 9.12, z + 0.9]], "#3b1f12", 0.6, 'opacity=".25"'); line([[0.95, 9.5, z + 1.2], [1.28, 9.12, z + 1.2]], "#f2c14e", 0.7); line([[1.25, 9.155, z + 1.2], [1.28, 9.12, z + 1.2]], INK, 0.5);
 };
 const machine = (g, x, y, z, dx) => {
-  box(g, x, y, z, dx, 0.85, 3, STEEL); box(g, x + 0.05, y, z + 3, dx - 0.1, 0.4, 8, BLACK); box(g, x, y, z + 11, dx, 0.85, 5.5, RED);
+  block(g, x, y, z, dx, 0.85, 3, STEEL, true); block(g, x + 0.05, y, z + 3, dx - 0.1, 0.4, 8, BLACK); block(g, x, y, z + 11, dx, 0.85, 5.5, RED);
   g.line(`M${P(x + 0.1, y + 0.85, z + 13.7).map(n2).join(" ")}L${P(x + dx - 0.1, y + 0.85, z + 13.7).map(n2).join(" ")}`, "#f6b8a4", 0.6);
   for (let i = 0.45; i < dx; i += 0.65) {
     const [a, b] = P(x + i, y + 0.85, z + 11);
@@ -78,6 +120,18 @@ const machine = (g, x, y, z, dx) => {
     cup(g, x + i, y + 0.75, z + 3, 0.85);
   }
   for (let i = 0; i < 3; i++) cup(g, x + 0.4 + i * 0.6, y + 0.35, z + 16.5, 0.75);
+};
+/** For tasting: a gooseneck kettle on its heater, and a timer. */
+const tasting = (g, z) => {
+  const [a, b] = P(4.82, 0.86, z), d = b - 1.6, body = (fill, extra) => g.path(`M${n2(a - 3.7)} ${n2(d)}Q${n2(a - 3.5)} ${n2(d - 4.6)} ${n2(a - 2.4)} ${n2(d - 6.6)}H${n2(a + 2.4)}Q${n2(a + 3.5)} ${n2(d - 4.6)} ${n2(a + 3.7)} ${n2(d)}A3.7 1.85 0 0 1 ${n2(a - 3.7)} ${n2(d)}Z`, fill, extra);
+  puddle(g, a, b, 4.4); drum(g, 4.82, 0.86, z, 4.4, 1.3, BLACK[1], BLACK[0]); g.oval(a + 1.2, b + 1, 0.5, 0.35, "#9df08a");
+  for (const [color, w] of [["#7f8a92", 1.5], ["#dfe4e7", 0.7]]) g.line(`M${n2(a - 3)} ${n2(d - 1.6)}C${n2(a - 7)} ${n2(d - 1.6)} ${n2(a - 4.6)} ${n2(d - 7.6)} ${n2(a - 7.6)} ${n2(d - 8)}`, color, w);
+  g.line(`M${n2(a + 2.3)} ${n2(d - 6)}C${n2(a + 7.4)} ${n2(d - 7.6)} ${n2(a + 6.8)} ${n2(d - 3)} ${n2(a + 5)} ${n2(d - 1.2)}`, "#6a422b", 1.3); g.line(`M${n2(a + 3)} ${n2(d - 6.4)}C${n2(a + 6.6)} ${n2(d - 7.2)} ${n2(a + 6.4)} ${n2(d - 4.4)} ${n2(a + 5.6)} ${n2(d - 2.4)}`, "#d19a64", 0.35);
+  body("#bcc4ca"); body("url(#round)"); g.line(`M${n2(a - 2)} ${n2(d - 5.4)}Q${n2(a - 2.8)} ${n2(d - 3)} ${n2(a - 2.7)} ${n2(d - 0.4)}`, "#ffffff", 0.6, 'opacity=".7"');
+  g.oval(a, d - 6.6, 2.5, 1.2, "#98a2aa"); g.oval(a, d - 6.9, 2.3, 1.05, "#eef1f2"); g.oval(a, d - 7.6, 0.8, 0.45, "#33211a"); g.oval(a, d - 8, 0.8, 0.45, "#6a422b");
+  block(g, 5.36, 0.72, z, 0.46, 0.34, 5, BLACK, true); const [e, f] = P(5.59, 1.06, z + 2.6); // the dial leans with the side it's on
+  g.add(`<g transform="matrix(1 .5 0 1 ${n2(e)} ${n2(f)})">`); g.oval(0, 0, 2.15, 2.15, "#98a2aa"); g.oval(0, 0, 1.8, 1.8, "#fffaf0"); g.path("M0 0V-1.8A1.8 1.8 0 0 1 1.7 .6Z", "#f2c14e", 'opacity=".75"'); g.line("M0 -1.5v.3M1.5 0h-.3M0 1.5v-.3M-1.5 0h.3", "#6b6a75", 0.22); g.line("M0 0L1.05 .4", "#c9523a", 0.4); g.add("</g>");
+  const [m, n] = P(5.5, 0.88, z + 5); g.oval(m, n - 0.3, 0.7, 0.4, "#c9523a");
 };
 const N = ROOM.n, H = 46;
 const panes = (g, sky, hill, far) => { for (const [a, b] of [[7.2, 8.35], [8.5, 9.65]]) {
@@ -108,10 +162,11 @@ for (const [a, b] of [[6.2, 7.3], [7.5, 8.6]]) sun.poly([P(2.4, a), P(4.8, a + 0
 sun.save("sun");
 // shelf
 box(room, 7.6, 0, 26.5, 2.1, 0.4, 1.6, WOOD);
-[["#fff0d4", "#c9523a"], ["#c9523a", "#fff0d4"], ["#6f9f7a", "#fff0d4"]].forEach(([bag, label], i) => {
-  const [a, b] = P(8 + i * 0.68, 0.22, 28.1), h = 8 + (i % 3);
-  room.path(`M${n2(a - 2.6)} ${n2(b)}V${n2(b - h + 1.4)}Q${n2(a - 2.6)} ${n2(b - h)} ${n2(a - 1.4)} ${n2(b - h)}H${n2(a + 1.4)}Q${n2(a + 2.6)} ${n2(b - h)} ${n2(a + 2.6)} ${n2(b - h + 1.4)}V${n2(b)}Q${n2(a)} ${n2(b + 1.4)} ${n2(a - 2.6)} ${n2(b)}Z`, bag);
-  room.rect(a - 1.5, b - h * 0.6, 3, 2.8, 0.6, label);
+[["#fff0d4", "#c9523a"], ["#c9523a", "#fff0d4"], ["#6f9f7a", "#fff0d4"]].forEach(([bag, label], i) => { // bags of coffee, their tops rolled down
+  const [a, b] = P(7.95 + i * 0.62, 0.34, 28.1), h = 6.6 + (i % 3) * 0.8, front = `M-2.3 0Q-2.6 ${n2(-h / 2)} -2.3 ${-h}H2.3Q2.6 ${n2(-h / 2)} 2.3 0Z`, side = [[2.3, 0], [4.1, -1.8], [4.1, -h - 2.3], [2.3, -h]], roll = [[2.5, 0.3 - h], [4.2, -h - 1.4], [4.2, -h - 2.6], [2.5, -h - 1]];
+  room.add(`<g transform="matrix(1 .5 0 1 ${n2(a)} ${n2(b)})">`); room.poly(side, bag); room.poly(side, "#000000", 'opacity=".3"'); room.path(front, bag); room.path(front, "url(#round)");
+  room.poly(roll, bag); room.poly(roll, "#000000", 'opacity=".34"'); room.rect(-2.5, -h - 1, 5, 1.3, 0.25, bag); room.rect(-2.5, -h - 1, 5, 1.3, 0.25, "#000000", 'opacity=".1"'); room.line(`M-2.3 ${n2(-h - 0.8)}H2.3`, "#ffffff", 0.25, 'opacity=".5"');
+  room.rect(-1.5, -h * 0.66, 3, 2.9, 0.4, label); room.oval(0, -h * 0.66 + 1.45, 0.75, 0.95, bag); room.line(`M.15 ${n2(-h * 0.66 + 0.7)}q-.5 .75 0 1.5`, label, 0.25); room.add("</g>");
 });
 const bulbs = (g, lit) => { for (const side of [(i) => P(0, i, H - 3), (i) => P(i, 0, H - 3)]) for (let i = 0; i < N; i += 2.5) {
   const [ax, ay] = side(i), [bx, by] = side(i + 2.5), q = (t) => [ax + (bx - ax) * t, ay + (by - ay) * t + 8 * t * (1 - t) * 1.4];
@@ -124,15 +179,20 @@ shade(room, 0.8, 1.5, 9, 0.55); shade(room, 1.5, 1.5, 0.55, 8.4);
 /** A stretch of counter along the left wall (from y to Y) or the right one (from x to X): top and front only, so stretches join. */
 const left = (g, y, Y) => { g.poly([P(1.5, y, 14), P(1.5, Y, 14), P(1.5, Y), P(1.5, y)], WOOD[2]); g.poly([P(1.6, y, 15.8), P(1.6, Y, 15.8), P(1.6, Y, 14), P(1.6, y, 14)], CREAM[2]); g.poly([P(0.3, y, 15.8), P(1.6, y, 15.8), P(1.6, Y, 15.8), P(0.3, Y, 15.8)], CREAM[0]); };
 const right = (g, x, X) => { g.poly([P(x, 1.5, 14), P(X, 1.5, 14), P(X, 1.5), P(x, 1.5)], WOOD[1]); g.poly([P(x, 1.6, 15.8), P(X, 1.6, 15.8), P(X, 1.6, 14), P(x, 1.6, 14)], CREAM[1]); g.poly([P(x, 0.3, 15.8), P(X, 0.3, 15.8), P(X, 1.6, 15.8), P(x, 1.6, 15.8)], CREAM[0]); };
-const jar = (g, x, y) => { drum(g, x, y, 15.8, 3.2, 8, "#8a5735", "#5d3823"); drum(g, x, y, 23.8, 3.3, 1.4, "#cfc7b6", "#e8e2d4"); };
-const togo = (g, x, y) => { const [a, b] = P(x, y, 15.8); g.path(`M${n2(a - 2.3)} ${n2(b - 6.4)}L${n2(a - 1.6)} ${n2(b)}Q${n2(a)} ${n2(b + 1)} ${n2(a + 1.6)} ${n2(b)}L${n2(a + 2.3)} ${n2(b - 6.4)}Z`, WHITE); g.path(`M${n2(a - 2.1)} ${n2(b - 4.6)}L${n2(a - 1.8)} ${n2(b - 1.8)}Q${n2(a)} ${n2(b - 1)} ${n2(a + 1.8)} ${n2(b - 1.8)}L${n2(a + 2.1)} ${n2(b - 4.6)}Q${n2(a)} ${n2(b - 3.8)} ${n2(a - 2.1)} ${n2(b - 4.6)}Z`, "#d19a64"); g.oval(a, b - 6.6, 2.6, 1.2, INK); g.oval(a, b - 7.2, 2, 0.9, "#4a3a36"); };
+/** A glass jar of beans with a wooden lid. */
+const jar = (g, x, y) => { const [a, b] = P(x, y, 15.8), side = (r, h, up) => `M${n2(a - r)} ${n2(b - h)}V${n2(b - up)}A${r} ${r / 2} 0 0 0 ${n2(a + r)} ${n2(b - up)}V${n2(b - h)}Z`;
+  puddle(g, a, b, 3.2); g.path(side(3.2, 7.6, 0), "#dff1f0", 'opacity=".55"'); g.path(side(2.8, 5.8, 0.4), "#6b3f26"); for (const [u, v] of [[-1.7, 1.2], [0.4, 0.6], [1.8, 1.8], [-0.6, 2.6], [1.1, 3.6], [-1.9, 4], [0, 4.7]]) g.oval(a + u, b - v, 0.6, 0.38, "#8d5a38"); beans(g, a, b - 5.8, 2.8);
+  g.path(side(3.2, 7.6, 0), "url(#round)", 'opacity=".8"'); g.line(`M${n2(a - 2.2)} ${n2(b - 6.4)}V${n2(b - 0.6)}`, "#ffffff", 0.55, 'opacity=".6"');
+  drum(g, x, y, 23.2, 3.4, 1.5, "#a3683f", "#d19a64"); g.oval(a, b - 9, 2.2, 1.05, "#b97e4c"); };
+const togo = (g, x, y) => { const [a, b] = P(x, y, 15.8); puddle(g, a, b, 1.9); g.path(`M${n2(a - 2.3)} ${n2(b - 6.4)}L${n2(a - 1.6)} ${n2(b)}Q${n2(a)} ${n2(b + 1)} ${n2(a + 1.6)} ${n2(b)}L${n2(a + 2.3)} ${n2(b - 6.4)}Z`, WHITE); g.path(`M${n2(a - 2.1)} ${n2(b - 4.6)}L${n2(a - 1.8)} ${n2(b - 1.8)}Q${n2(a)} ${n2(b - 1)} ${n2(a + 1.8)} ${n2(b - 1.8)}L${n2(a + 2.1)} ${n2(b - 4.6)}Q${n2(a)} ${n2(b - 3.8)} ${n2(a - 2.1)} ${n2(b - 4.6)}Z`, "#d19a64"); g.path(`M${n2(a - 2.3)} ${n2(b - 6.4)}L${n2(a - 1.6)} ${n2(b)}Q${n2(a)} ${n2(b + 1)} ${n2(a + 1.6)} ${n2(b)}L${n2(a + 2.3)} ${n2(b - 6.4)}Z`, "url(#round)"); g.oval(a, b - 6.6, 2.6, 1.2, INK); g.oval(a, b - 7.2, 2, 0.9, "#4a3a36"); };
 // station: [its stretches of counter, what stands on it]; the furthest first
 const GEAR = {
   build: [(g) => { left(g, 0.3, 3.5); right(g, 1.5, 4.4); }, (g) => { machine(g, 0.95, 0.5, 15.8, 2.1); cup(g, 0.95, 2.6, 15.8); cup(g, 0.95, 3.1, 15.8); }],
-  gather: [(g) => left(g, 3.5, 6.7), (g) => { grinder(g, 0.6, 3.7, 15.8); box(g, 0.6, 4.75, 15.8, 0.75, 0.85, 1.6, BLACK); cup(g, 0.95, 5.15, 17.4); jar(g, 0.9, 5.95); jar(g, 0.9, 6.45); }],
-  order: [(g) => left(g, 6.7, 9.7), (g) => { box(g, 0.6, 7.6, 15.8, 0.6, 0.8, 6, BLACK); g.poly([P(1.21, 7.7, 21), P(1.21, 8.3, 21), P(1.21, 8.3, 17.4), P(1.21, 7.7, 17.4)], "#8fd0c4"); g.poly([P(0.7, 8.8, 15.9), P(1.3, 8.8, 15.9), P(1.3, 9.25, 15.9), P(0.7, 9.25, 15.9)], "#c9523a"); }],
-  check: [(g) => right(g, 4.4, 7.2), (g) => { box(g, 4.8, 0.65, 15.8, 0.7, 0.65, 7, STEEL); const [a, b] = P(5.15, 1.3, 19.6); g.oval(a, b, 1.9, 2.1, "#37363f"); g.line(`M${n2(a)} ${n2(b)}l.9 -1.1`, "#f2c14e", 0.6); for (let i = 0; i < 3; i++) cup(g, 5.95 + i * 0.5, 0.95, 15.8, 0.9); }],
-  serve: [(g) => right(g, 7.2, 9.7), (g) => { togo(g, 7.6, 0.8); togo(g, 8.05, 0.8); const [a, b] = P(8.95, 1, 15.8); g.oval(a, b, 4, 1.8, "#6a422b"); g.path(`M${n2(a - 3)} ${n2(b - 0.6)}a3 3.4 0 0 1 6 0Z`, "#f2c14e"); g.oval(a - 1.1, b - 2.2, 0.6, 0.9, "#ffe9a8"); g.oval(a, b - 4.3, 0.7, 0.7, "#c98a1f"); }],
+  gather: [(g) => left(g, 3.5, 6.7), (g) => { grinder(g, 0.45, 3.62, 15.8); block(g, 0.5, 4.72, 15.8, 0.85, 0.9, 1.3, BLACK, true); block(g, 0.57, 4.79, 17.1, 0.71, 0.76, 0.4, STEEL);
+    g.poly([P(1.35, 4.95, 16.9), P(1.35, 5.35, 16.9), P(1.35, 5.35, 16.1), P(1.35, 4.95, 16.1)], "#9df08a"); cup(g, 0.92, 5.17, 17.5); jar(g, 0.9, 5.95); jar(g, 0.9, 6.45); }],
+  order: [(g) => left(g, 6.7, 9.7), (g) => till(g, 15.8)],
+  check: [(g) => right(g, 4.4, 7.2), (g) => { tasting(g, 15.8); for (let i = 0; i < 3; i++) cup(g, 6.05 + i * 0.44, 0.95, 15.8, 0.9); }],
+  serve: [(g) => right(g, 7.2, 9.7), (g) => { togo(g, 7.6, 0.8); togo(g, 8.05, 0.8); const [a, b] = P(8.95, 1, 15.8); puddle(g, a, b, 3.9); g.oval(a, b, 4, 1.8, "#6a422b"); for (const f of ["#f2c14e", "url(#round)"]) g.path(`M${n2(a - 3)} ${n2(b - 0.6)}a3 3.4 0 0 1 6 0a3 1 0 0 1 -6 0Z`, f); g.oval(a - 1.1, b - 2.2, 0.6, 0.9, "#ffe9a8"); g.oval(a, b - 4.3, 0.7, 0.7, "#c98a1f"); }],
 };
 // The signs' lettering, one stroke per line: [path, width]. Drawn and not typed, so it needs no font and leans with the wall.
 const O = "M2.1 -1.35A1.05 1.35 0 1 1 0 -1.35A1.05 1.35 0 1 1 2.1 -1.35";
@@ -144,14 +204,27 @@ const GLYPHS = {
   l: ["M0 -4.2V0", 0], n: ["M0 0V-2.7M0 -1.5A1 1.2 0 0 1 2 -1.5V0", 2], r: ["M0 0V-2.7M0 -1.4Q.2 -2.7 1.3 -2.6", 1.3], s: ["M1.6 -2.3Q1.3 -2.7 .8 -2.7Q.05 -2.7 .05 -2.05Q.05 -1.5 .85 -1.4Q1.7 -1.25 1.7 -.65Q1.7 0 .85 0Q.2 0 0 -.5", 1.7], t: ["M.6 -3.7V-.7Q.6 0 1.4 0M0 -2.7H1.4", 1.4], u: ["M0 -2.7V-1.2A1 1.2 0 0 0 2 -1.2M2 -2.7V0", 2],
 };
 const GAP = 0.95, wide = (word) => [...word].reduce((n, c) => n + GLYPHS[c][1] + GAP, -GAP);
-/** A wooden board hanging from a nail, flat against its wall. */
+/** A thick wooden sign with raised letters, on two chains from a nail. In the wall's own slant, coming off the wall is `out` sideways and as much down. */
 const board = (g, { key, sign }, lit) => {
-  const [a, b] = signAt(key), K = 1.15, w = wide(sign) * K, h = w / 2 + 2.4, edge = lit ? "#c98a4a" : "#a3683f";
-  g.add(`<g transform="matrix(1 ${a < ROOM.ox ? -0.5 : 0.5} 0 1 ${n2(a)} ${n2(b)})">`);
-  g.rect(-h + 0.9, -3.5, 2 * h, 8.8, 1.1, "#14231d", 'opacity=".45"');
-  g.line(`M${n2(-h + 2)} -4L0 -8.4L${n2(h - 2)} -4`, "#e8dcc2", 0.45); g.oval(0, -8.5, 0.75, 0.75, "#f2c14e");
-  g.rect(-h, -4.4, 2 * h, 8.8, 1.1, edge); g.rect(-h + 0.75, -3.65, 2 * h - 1.5, 7.3, 0.6, lit ? "#fff1cf" : "#5d3823");
-  let x = -w / 2; for (const c of sign) { g.add(`<g transform="translate(${n2(x)} 2.4) scale(${K})">`); g.line(GLYPHS[c][0], lit ? INK : "#fff6e3", lit ? 0.72 : 0.62); g.add("</g>"); x += (GLYPHS[c][1] + GAP) * K; }
+  const [a, b] = signAt(key), K = 1.15, w = wide(sign) * K, h = w / 2 + 2.4, D = 2, out = a < ROOM.ox ? 1 : -1, end = -out * h; // `end` is the side you see
+  const wood = lit ? ["#f0bd7c", "#c98a4a", "#8f5a30"] : ["#c08a58", "#9a6239", "#5f3a22"], face = lit ? "#fff1cf" : "#54321f", box = (x, y, W, T, r, c, extra) => g.rect(x, y, W, T, r, c, extra);
+  g.add(`<g transform="matrix(1 ${-out / 2} 0 1 ${n2(a)} ${n2(b)})">`);
+  for (const [d, o] of [[2.2, 0.16], [1.5, 0.2], [0.8, 0.26]]) box(-h - out * D + 0.4 - d / 3, -4.4 - D + 1.2, 2 * h + d / 1.5, 8.8 + d, 1.4, "#0d1814", `opacity="${o}"`); // on the wall behind it
+  for (const x of [-h + 2.2, h - 2.2]) { g.line(`M${n2(x - out)} -5.4L${n2(-out * D)} -10.2`, "#2b2118", 0.9, 'opacity=".5"'); g.line(`M${n2(x - out)} -5.4L${n2(-out * D)} -10.2`, "#d9b25a", 0.6, 'stroke-dasharray=".7 .75"'); }
+  g.oval(-out * D + 0.3, -10, 1, 1, "#0d1814", 'opacity=".4"'); g.oval(-out * D, -10.3, 0.95, 0.95, "#b98a2e"); g.oval(-out * D - 0.2, -10.55, 0.45, 0.45, "#ffe9a8");
+  g.poly([[-h - out * D, -4.4 - D], [h - out * D, -4.4 - D], [h, -4.4], [-h, -4.4]], wood[0]); // its top
+  g.poly([[end, -4.4], [end - out * D, -4.4 - D], [end - out * D, 4.4 - D], [end, 4.4]], wood[2]); // and its end, with the rings of the wood
+  g.line(`M${n2(end - out * 0.7)} ${n2(-4.4 + 0.9)}V3M${n2(end - out * 1.3)} -4.4V2.4`, wood[1], 0.25, 'opacity=".7"');
+  box(-h, -4.4, 2 * h, 8.8, 0.35, wood[1]); g.line(`M${n2(-h + 0.2)} -4.3H${n2(h - 0.2)}`, "#ffffff", 0.3, 'opacity=".45"'); g.line(`M${n2(end)} -4.2V4.2`, "#ffffff", 0.25, 'opacity=".3"');
+  g.line(`M${n2(-h + 0.6)} -3.9H${n2(h * 0.3)}M${n2(-h * 0.2)} 4H${n2(h - 0.8)}M${n2(h - 0.45)} -3V1.6M${n2(-h + 0.45)} -1V3.2`, wood[2], 0.2, 'opacity=".55"');
+  box(-h + 0.95, -3.45, 2 * h - 1.9, 6.9, 0.25, face); g.path(`M${n2(-h + 0.95)} -3.45H${n2(h - 0.95)}V-2.75H${n2(-h + 0.95)}Z`, "#000000", `opacity="${lit ? 0.16 : 0.34}"`); // the panel lies deeper: the frame throws a shadow on it
+  g.path(`M${n2(-out * (h - 0.95))} -3.45h${n2(out * 0.6)}V3.45h${n2(-out * 0.6)}Z`, "#000000", `opacity="${lit ? 0.1 : 0.22}"`);
+  if (!lit) for (const y of [-1.5, 0.3, 2.1]) g.line(`M${n2(-h + 1.4)} ${y}q${n2(h * 0.5)} -.5 ${n2(h)} 0t${n2(h - 2.8)} .1`, "#6b4129", 0.25, 'opacity=".7"');
+  let x = -w / 2;
+  for (const c of sign) { // four strokes from the panel outwards make a letter thick
+    for (const [d, color, W] of lit ? [[0.75, "#a8703f", 0.95], [0.5, "#8d5a38", 0.85], [0.25, "#6a422b", 0.8], [0, "#33211a", 0.72]] : [[0.75, "#26150c", 1.05], [0.5, "#a8926c", 0.72], [0.25, "#bda780", 0.7], [0, "#fff6e3", 0.64]]) {
+      g.add(`<g transform="translate(${n2(x - out * d + (d === 0.75 ? out * 1.1 : 0))} ${n2(2.4 - d + (d === 0.75 ? 1.2 : 0))}) scale(${K})">`); g.line(GLYPHS[c][0], color, W, d === 0.75 ? 'opacity=".45"' : ""); g.add("</g>"); }
+    x += (GLYPHS[c][1] + GAP) * K; }
   g.add("</g>");
 };
 /** The light under a lit sign, down to the floor of its station. */
@@ -162,9 +235,19 @@ const light = (g, key) => {
 const END = (g) => { box(g, 0.4, 9.6, 0, 1.1, 0.1, 14, WOOD); box(g, 9.6, 0.4, 0, 0.1, 1.1, 14, WOOD); };
 for (const [counter] of Object.values(GEAR)) counter(room);
 END(room);
+const BESIDE = { build: [["gather", -1], ["check", 1]], gather: [["order", -1]], check: [["serve", 1]] }; // whose things stand in front of a station's counter, and on which side
+/** Things that aren't lit, drawn once more where the lit counter behind them would cover them. */
+const unlit = (g, counter, things, side) => {
+  const edge = new Art(0, 0, 1), dark = new Art(0, 0, 1), id = `edge${side + 1}`; counter(edge); things(dark);
+  const wider = edge.out.flatMap((shape) => [[side * 0.6, 0], [0, -0.35]].map(([x, y]) => shape.replace("<polygon", `<polygon transform="translate(${x} ${y})"`))); // or its rim still shows
+  g.add(`<clipPath id="${id}">${wider.join("")}</clipPath><g clip-path="url(#${id})">${dim(dark.out.join("\n"), DARKER).replace(/url\(#/g, "url(#off-")}</g>`);
+};
 for (const [name, [counter, gear]] of Object.entries(GEAR)) {
   gear(room);
-  const g = new Art(ROOM.w, ROOM.h, 3); counter(g); gear(g); light(g, name); board(g, STATIONS.find((x) => x.key === name), true); g.save("lit-" + name);
+  const g = new Art(ROOM.w, ROOM.h, 3); counter(g); light(g, name); gear(g);
+  if (BESIDE[name]) g.add(dim(DEFS, DARKER).replace(/ id="/g, ' id="off-')); // its shades
+  for (const [z, side] of BESIDE[name] ?? []) unlit(g, counter, GEAR[z][1], side);
+  board(g, STATIONS.find((x) => x.key === name), true); g.save("lit-" + name);
 }
 const signs = new Art(ROOM.w, ROOM.h, 3); // less dark than the room, so they can be read
 for (const x of STATIONS) board(signs, x, false);
@@ -195,12 +278,12 @@ STOOLS.forEach(({ x, y }, i) => { const g = stools[i], [a, b] = P(x, y); g.oval(
   const room = plant, [a, b] = P(PLANT.x, PLANT.y); room.oval(a, b + 0.5, 6, 2.8, "#3b1f12", 'opacity=".18"');
   for (const [dx, dy, r] of [[-5, -15, -50], [5, -15, 50], [-3, -20, -22], [3.4, -20, 24], [0, -22, 0], [-6, -11, -75], [6, -11, 75]])
     room.add(`<ellipse cx="${n2(a + dx)}" cy="${n2(b + dy)}" rx="2.1" ry="5" fill="${dx % 2 ? "#6fa071" : "#85b583"}" transform="rotate(${r} ${n2(a + dx)} ${n2(b + dy)})"/>`);
-  room.path(`M${n2(a - 4.6)} ${n2(b - 8)}L${n2(a - 3.4)} ${n2(b)}Q${n2(a)} ${n2(b + 2)} ${n2(a + 3.4)} ${n2(b)}L${n2(a + 4.6)} ${n2(b - 8)}Z`, "#c9523a"); room.oval(a, b - 8, 4.8, 2.2, "#e87a5f"); room.oval(a, b - 8, 3.8, 1.6, "#4a2c1d");
+  const pot = `M${n2(a - 4.6)} ${n2(b - 8)}L${n2(a - 3.4)} ${n2(b)}Q${n2(a)} ${n2(b + 2)} ${n2(a + 3.4)} ${n2(b)}L${n2(a + 4.6)} ${n2(b - 8)}Z`; room.path(pot, "#c9523a"); room.path(pot, "url(#round)"); room.oval(a, b - 8, 4.8, 2.2, "#e87a5f"); room.oval(a, b - 8, 3.8, 1.6, "#4a2c1d");
 }
 plant.save("plant", 0.5);
 const glow = new Art(ROOM.w, ROOM.h, 3); bulbs(glow, true); glow.save("bulbs");
 const day = new Art(ROOM.w, ROOM.h, 3); panes(day, "url(#sky)", "#7fb98a", "#a5d0a4"); day.save("day");
-room.save("room", 0.5);
+room.save("room", DARKER);
 
 const night = new Art(ROOM.w, ROOM.h, 3);
 panes(night, "url(#dusk)", "#1f3a38", "#2b4a4a");

@@ -7,7 +7,10 @@
 <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ad9f7b" stop-opacity=".34"/><stop offset="1" stop-color="#ad9f7b" stop-opacity=".03"/></linearGradient>
 <radialGradient id="tv"><stop offset="0" stop-color="#5a9990" stop-opacity=".42"/><stop offset="1" stop-color="#5a9990" stop-opacity="0"/></radialGradient>
 <radialGradient id="feed"><stop offset="0" stop-color="#6d8ab4" stop-opacity=".45"/><stop offset="1" stop-color="#6d8ab4" stop-opacity="0"/></radialGradient>
+<linearGradient id="round"><stop offset="0" stop-color="#adadb4" stop-opacity=".1"/><stop offset=".28" stop-color="#adadb4" stop-opacity=".3"/><stop offset=".55" stop-color="#08080e" stop-opacity="0"/><stop offset="1" stop-color="#08080e" stop-opacity=".34"/></linearGradient>
+<linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#adadb4" stop-opacity=".16"/><stop offset=".5" stop-color="#adadb4" stop-opacity="0"/><stop offset="1" stop-color="#08080e" stop-opacity=".2"/></linearGradient>
 </defs><ellipse cx="124.6" cy="147.7" rx="6" ry="2.9" fill="#2e1c1a" opacity=".22"/>
 <path d="M118.8 142V147A5.2 2.6 0 0 0 129.2 147V142Z" fill="#632e29" />
+<path d="M118.8 142V147A5.2 2.6 0 0 0 129.2 147V142Z" fill="url(#round)" />
 <ellipse cx="124" cy="142" rx="5.2" ry="2.6" fill="#8a3d34" />
 <ellipse cx="124" cy="141.8" rx="3.9" ry="1.8" fill="#95554c" /></svg>

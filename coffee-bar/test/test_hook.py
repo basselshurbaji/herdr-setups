@@ -119,20 +119,8 @@ class T(unittest.TestCase):
         lv = lambda l, **k: dict(pre("Read"), effort={"level": l}, **k)
         s = play(lv("high")); self.assertEqual((s["effort"], s["effortT"]), ("high", 1))
         play(lv("low", agent_id="a"), pre("Read"), lv("odd"), dict(pre("Read"), effort="max"), s=s); self.assertEqual(s["effort"], "high")
-        s["ultra"] = True
-        play(dict(hook_event_name="SessionStart", source="clear"), s=s); self.assertEqual((s["effort"], s["ultra"]), ("high", True))
-        play(dict(hook_event_name="SessionStart", source="startup"), s=s); self.assertNotIn("effort", s); self.assertNotIn("ultra", s)
-    def test_ultracode(self):
-        cmd = lambda a: json.dumps(dict(type="user", message=dict(content=f"<command-name>/effort</command-name>\n <command-message>effort</command-message>\n <command-args>{a}</command-args>")))
-        out = lambda a: json.dumps(dict(type="user", message=dict(content=f"<local-command-stdout>{a}</local-command-stdout>")))
-        quoted = json.dumps(dict(type="user", message=dict(content=[dict(type="tool_result", content=cmd("ultracode"))])))
-        with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d) / "s.jsonl"
-            for lines, want in [([cmd("high")], None), ([quoted, "{ultracode"], None), ([cmd("ultracode")], True), ([cmd("ultracode"), cmd("high")], True), ([cmd("ultracode"), cmd("ultracode off")], False),
-                                ([cmd(""), out("Ultracode on")], True), ([cmd("ultracode"), out("Ultracode is not available for this model")], False)]:
-                p.write_text("\n".join(lines)); self.assertEqual(hook.ultracode(str(p)), want, lines)
-            p.write_text(cmd("ultracode")); s = play(dict(hook_event_name="UserPromptSubmit", prompt="hi", transcript_path=str(p))); self.assertTrue(s["ultra"])
-        self.assertIsNone(hook.ultracode(None))
+        play(dict(hook_event_name="SessionStart", source="clear"), s=s); self.assertEqual(s["effort"], "high")
+        play(dict(hook_event_name="SessionStart", source="startup"), s=s); self.assertNotIn("effort", s)
     def test_context(self):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d, "x.jsonl"); u = lambda n, side: json.dumps(dict(isSidechain=side, message=dict(usage=dict(input_tokens=n, cache_read_input_tokens=5))))

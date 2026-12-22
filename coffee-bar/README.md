@@ -209,7 +209,7 @@ pane wins over the session's own title.
 ## Good to know
 
 - It runs programs: `gh`, `git`, `ps`, `python3`, `sh`, `claude`, and on macOS `osascript` and `open`. It reads the end of an agent's screen to show
-  its question, and Claude Code's saved sessions to list the ones in a folder. It types into an agent only when you press something.
+  its question and its effort, and Claude Code's saved sessions to list the ones in a folder. It types into an agent only when you press something.
 
 - The hook writes `~/.local/state/coffee-bar/<terminal>.json`, readable only by you: kind of activity, the file name
   or site in hand, Claude's description of a command, which kinds of tools ran, counts, timings, the effort level and the links of the session's PR and Asana task. Never prompts,

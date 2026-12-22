@@ -7,8 +7,8 @@ import { HOBBIES, hobbyOf } from "./hobbies.js";
 import { hire, assist, release, repoName, folderName } from "./names.js";
 import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
-import { parse, waiting } from "./screen.js";
-import { told, levelOf, shownEffort, HATS, HEAD } from "./effort.js";
+import { parse, waiting, effortOn } from "./screen.js";
+import { told, glimpse, levelOf, shownEffort, choose, openPicks, HATS, HEAD } from "./effort.js";
 import { hat, badge } from "./effort-art.js";
 import { TRACKERS, findTask, taskSays, request, unshared, wantsPr } from "./trackers.js";
 import { demoAgents } from "./demo.js";
@@ -18,16 +18,18 @@ const TALL = 1.15; // a barista, against the room
 const CREW = "coffee-bar.crew"; // shared key: names outlive restarts and layout switches
 const GONE = 60e3;              // a terminal without an agent this long has closed it
 const NORMAL = 600, BIG = 900;  // the café column, px
+const LOCAL = /^t[0-9a-z]+$/i; // a terminal on this machine
 const URGENT = { blocked: 0, done: 1, working: 2, idle: 3 };
 const BYE = { beam: 80, launch: 260, rise: 520, off: 1000, end: 1400 }; // going home, in ms: the light comes down, they shoot up through it (`launch` after the light starts), it goes out, all done
 const INK = "#1d1512";
 const HEEL = 350; // ms after which a helper goes after its barista, and the next one after that
-const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3, cut: 1500 }; // how often to ask again
+const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3, cut: 1500, effort: 900 }; // how often to ask again
 
 export default class CoffeeBar extends View {
   init(_props, cx) {
     this.size = { width: NORMAL, height: 900 };
     this.demo = !!props()?.demo;
+    this.typing = new Set(); // terminals a level is being typed into
     this.acts = {};      // terminal -> what the hook last wrote
     this.costs = {};     // terminal -> dollars so far, from the status line
     this.shown = {};     // terminal -> { pose, since }
@@ -59,6 +61,7 @@ export default class CoffeeBar extends View {
     // The hook's files and the 3 s stage hold both need a clock. It redraws only when something changed.
     cx.timer.every(1000, (cx) => {
       this.badge();
+      cx.spawn(() => this.setEfforts());
       if (window()?.visible === false) return;
       cx.spawn(async (cx) => { await this.read(); this.payroll(); if (this.step(cx)) cx.notify(); });
       cx.spawn(async () => { await this.look(); }); // slow answers must not hold up the baristas
@@ -106,13 +109,30 @@ export default class CoffeeBar extends View {
     const next = {}, costs = {}, dir = `${home()}/.local/state/coffee-bar`;
     await Promise.all(agents().map(async (a) => {
       // Agents on other machines (vps/t7) have no file here: they get the plain states.
-      if (!/^t[0-9a-z]+$/i.test(a.address)) return;
+      if (!LOCAL.test(a.address)) return;
       try { const text = await readTextFile(`${dir}/${a.address}.json`); if (text) next[a.address] = JSON.parse(text); } catch { /* half-written or gone */ }
       if (layoutOptions().cost === true) try { const { usd } = JSON.parse(await readTextFile(`${dir}/${a.address}.cost.json`)); if (usd >= 0) costs[a.address] = usd; } catch { /* none noted */ }
     }));
     this.acts = next; this.costs = costs;
-    const efforts = Object.fromEntries(agents().map((a) => [a.address, told(this.act(a))]).filter(([, e]) => e)), was = shared("coffee-bar.efforts") ?? {}; // for the picker
+    const seen = Object.fromEntries(agents().map((a) => [a.address, this.heard(a)]).filter(([, e]) => e)), was = shared("coffee-bar.efforts") ?? {};
+    const picks = shared("coffee-bar.effort-picks") ?? {}, open = openPicks(picks, was, seen, Date.now());
+    if (Object.keys(open).length < Object.keys(picks).length) setShared("coffee-bar.effort-picks", open);
+    const efforts = Object.fromEntries(Object.entries(seen).map(([id, { key }]) => [id, { key }])); // for the picker
     if (JSON.stringify(efforts) !== JSON.stringify(was)) setShared("coffee-bar.efforts", efforts);
+  }
+
+  /** Types the levels chosen in the picker, one agent's commands after the other. */
+  async setEfforts() {
+    const { ...asks } = shared("coffee-bar.effort-asks") ?? {}, mine = Object.entries(asks).filter(([id]) => !this.typing.has(id));
+    if (!mine.length) return;
+    for (const [id] of mine) { delete asks[id]; this.typing.add(id); }
+    setShared("coffee-bar.effort-asks", asks);
+    await Promise.all(mine.filter(([id, ask]) => Date.now() - ask.at < 15000 || !this.typing.delete(id)).map(async ([id, ask]) => { // an older one is from before a restart
+      const error = await choose(id, ask.key, ask.ultra || !!this.known[`effort:${id}`]?.value?.ultra, hc); this.typing.delete(id);
+      if (!error) return;
+      const { [id]: pick, ...rest } = shared("coffee-bar.effort-picks") ?? {}; if (pick?.at === ask.at) setShared("coffee-bar.effort-picks", rest);
+      notify({ title: "Effort not changed", body: error, level: "warning" });
+    }));
   }
 
   /** Asks once, then again when the answer is `every` ms old. `fetcher` returns undefined to keep the old answer. */
@@ -154,7 +174,7 @@ export default class CoffeeBar extends View {
     Promise.all(talks).then(() => this.tell());
     const links = new Map(agents().map((a) => this.facts(a).task).filter((x) => ["asana", "github"].includes(x?.kind)).map((x) => [x.url, x]));
     const tasks = [...links.values()].map((x) => this.ask("task:" + x.url, EVERY.task, () => (x.kind === "asana" ? this.asana(x.id) : this.issue(x.url))));
-    await Promise.all([...asked, windows, cut, count, ...deploys, ...prs, ...tasks, ...agents().map(async (a) => {
+    await Promise.all([...asked, ...this.levels(), windows, cut, count, ...deploys, ...prs, ...tasks, ...agents().map(async (a) => {
       const { cwd, on, key } = this.where(a);
       if (!cwd) return;
       const sh = (cmd, args, timeout) => exec(cmd, args, { cwd, on, timeout });
@@ -350,7 +370,7 @@ export default class CoffeeBar extends View {
     this.shown = shown; this.places = places; this.spots = spots; this.stands = stands; this.walks = walks;
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, this.effort(a), this.effortOf(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, this.effortOf(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -397,7 +417,7 @@ export default class CoffeeBar extends View {
 
   /** The hat that tells how hard they think. Null on a break or when that isn't known. */
   hat(a, k) {
-    const key = this.effort(a), low = this.pose(a) === "fail" ? 0.7 : 0; // the head hangs a little
+    const key = this.effortOf(a)?.key, low = this.pose(a) === "fail" ? 0.7 : 0; // the head hangs a little
     return HATS[key] === undefined || a.status === "idle" ? null : div().absolute().left(0).top((HEAD - 22 + low) * k).child(hat(`e-${a.address}`, key, 24 * k, layoutOptions().animations === false));
   }
 
@@ -419,8 +439,15 @@ export default class CoffeeBar extends View {
   /** What somebody idle is doing, or "" while they work, walk or sleep. */
   hobby(a) { return this.shown[a.address].pose === "idle" && !this.stand(a.address).ms ? hobbyOf(this.who(a).hobby)?.say ?? "" : ""; }
 
-  /** How hard it thinks, as Claude Code told it, or null. */
-  effort(a) { return a.demo ? a.effort ?? null : told(this.act(a))?.key ?? null; }
+  /** Reads off each Claude Code prompt what the hook can't tell in time: a level just changed, and whether Ultra is on. */
+  levels() {
+    const keys = agents().filter((a) => LOCAL.test(a.address) && /claude/i.test(a.app ?? "")).map((a) => `effort:${a.address}`);
+    for (const key of Object.keys(this.known)) if (key.startsWith("effort:") && !keys.includes(key)) delete this.known[key]; // the next session there may think differently
+    return keys.map((key) => this.ask(key, EVERY.effort, async () => { const r = await hc(["read", key.slice(7)]); return r.code === 0 ? glimpse(this.known[key]?.value, effortOn(r.stdout), Date.now()) : undefined; }));
+  }
+
+  /** What Claude Code told of its effort, or null. */
+  heard(a) { return told(this.act(a), this.known[`effort:${a.address}`]?.value); }
 
   barista(a, s) {
     const id = a.address, spot = this.stand(id), [x, y] = project(spot.x, spot.y), k = s * TALL, w = CELL.w * k, h = CELL.h * k;
@@ -450,7 +477,7 @@ export default class CoffeeBar extends View {
     const arabic = layoutOptions().names === "arabic";
     const boxes = list.filter((a) => a.status !== "idle").map((a) => {
       const spot = this.stand(a.address), [x, y] = project(spot.x, spot.y), name = this.name(a), web = a.status !== "idle" && !!this.browser(a);
-      return { id: a.address, of: a.address, x: x * s, y: (y - CELL.h * TALL + Math.min(a.status === "blocked" ? -2 : 1, 1 - (HATS[this.effort(a)] ?? 0) * TALL)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
+      return { id: a.address, of: a.address, x: x * s, y: (y - CELL.h * TALL + Math.min(a.status === "blocked" ? -2 : 1, 1 - (HATS[this.effortOf(a)?.key] ?? 0) * TALL)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
     });
     for (const a of list) this.beside(a).forEach((h, i) => {
       const spot = this.stand(h.id), [x, y] = project(spot.x, spot.y), name = this.aide(h);
@@ -580,7 +607,7 @@ export default class CoffeeBar extends View {
   /** The level to show: the one it told, or the one just chosen. Null for programs without such a setting. */
   effortOf(a) {
     if (a.demo) return { key: a.effort ?? null, pending: false };
-    return /claude/i.test(a.app ?? "") ? shownEffort(told(this.act(a)), shared("coffee-bar.effort-picks")?.[a.address], Date.now()) : null;
+    return /claude/i.test(a.app ?? "") ? shownEffort(this.heard(a), shared("coffee-bar.effort-picks")?.[a.address]) : null;
   }
   /** Its hat: how hard it thinks. Press to choose another level for this very agent. */
   strength(a, t, word) {

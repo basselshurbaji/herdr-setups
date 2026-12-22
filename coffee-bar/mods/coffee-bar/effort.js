@@ -15,20 +15,23 @@ export const HATS = { low: 0, medium: 0, high: 2.5, xhigh: 6.5, max: 1.5, ultra:
 export const HEAD = 10.2;
 export const levelOf = (key) => LEVELS.find((l) => l.key === key) ?? null;
 
-/** What the hook last wrote, in our words: { key, level, ultra, at }, or null. Ultra (Claude Code's "ultracode") is a switch beside the level, not a level. */
-export function told(act) {
-  if (!act || !levelOf(act.effort) || act.effort === "ultra") return null;
-  return { key: act.ultra === true ? "ultra" : act.effort, level: act.effort, ultra: act.ultra === true, at: act.effortT ?? 0 };
+/** What Claude Code told last: { key, level, ultra, at, ultraAt }, or null. The hook tells the level with each step, the screen right after a change.
+ *  Ultra (Claude Code's "ultracode") is a switch beside the level, not a level, and only the screen tells it. */
+export function told(act, screen) {
+  const [last] = [[act?.effort, act?.effortT ?? 0], [screen?.level, screen?.at ?? 0]].filter(([l]) => l !== "ultra" && levelOf(l)).sort((a, b) => b[1] - a[1]), ultra = screen?.ultra === true;
+  return last || ultra ? { key: ultra ? "ultra" : last[0], level: last?.[0] ?? null, ultra, at: last?.[1] ?? 0, ultraAt: screen?.ultraAt ?? 0 } : null;
 }
+/** Adds what the screen shows now (screen.js) to what it showed before, as it names the level only for a moment. */
+export const glimpse = (old, { level, ultra }, now) => ({ ...old, ...(levelOf(level) && { level, at: now }), ...(ultra !== undefined && { ultra, ultraAt: now }) });
 
-export const GRACE = 20000; // a tool under way when the level was chosen still tells the old one
-/** What to show: the level Claude Code told, or the one just chosen here while it hasn't said anything newer. */
-export function shownEffort(seen, pick, now) {
-  const key = seen?.key ?? null;
-  if (!pick || !levelOf(pick.key) || pick.key === key) return { key, pending: false };
-  if (seen && seen.at > pick.at && now - pick.at > GRACE) return { key, pending: false }; // it went another way
-  return { key: pick.key, pending: true };
-}
+export const GRACE = 20000; // for typing it: until then another level may still be the old one
+/** What to show: the level just chosen here, or else the one it told. */
+export const shownEffort = (seen, pick) => { const key = seen?.key ?? null, mine = levelOf(pick?.key)?.key; return { key: mine ?? key, pending: !!mine && mine !== key }; };
+
+/** The choices not answered yet. Claude Code answers one by telling the same, or after a while (GRACE) another. A session that has ended (`was` knew it, `seen` doesn't) won't. */
+export const openPicks = (picks, was, seen, now) => Object.fromEntries(Object.entries(picks).filter(([id, p]) => {
+  const s = seen[id]; if (!s) return !was[id];
+  return !((s.ultra || p.key === "ultra" ? s.ultraAt : s.at) > p.at && (s.key === p.key || now - p.at > GRACE)); }));
 
 /** What to type for a level. Choosing a level leaves ultra as it is, so that is switched off first. */
 export function commands(key, ultra) {

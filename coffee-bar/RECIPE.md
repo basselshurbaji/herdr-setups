@@ -48,8 +48,9 @@ The café column, top to bottom:
 - **Phase:** the hook keeps `phase: {at, seen, round}`. A prompt starts at 1 unless the last request is still going. The first tool is 2. A change to a project
   file is 3, also through `sed -i`, `cat >` or a script; scratch folders don't count. Tests, linters and benchmarks after a change, or a review, are 4. Commit, push
   and PR commands are 5. Reading never moves back; a change after a check does and adds a round. The barista's place follows the phase, the ticket's word the activity.
-- **Effort:** the hook notes the `effort.level` it is given, and from the session's log whether `/effort ultracode` is on (a switch beside the level, shown as
-  Ultra). A level chosen here looks faint until the hook tells the same. Without the hook the hat is grey. It sits by the three dots of each agent, and sets the level of that one.
+- **Effort:** the hook notes the `effort.level` it is given with each step. For what happens in between, each Claude Code prompt is read once a second: its bottom line names
+  the level for some seconds after a change, and its top edge says `ultracode` while that is on (a switch beside the level, shown as Ultra). Whichever told last is right.
+  The hat follows a choice at once; by the three dots it looks faint until Claude Code tells the same. The café types it, not the picker, which has closed by then.
 - **Names:** each agent gets an old Arabic name and a face, kept until its terminal closes. A setting writes them in Arabic script.
 - **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
   front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three

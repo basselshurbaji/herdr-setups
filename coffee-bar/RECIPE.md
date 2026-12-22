@@ -3,14 +3,14 @@
 An illustrated isometric café sits to the right of your terminals, and every coding agent is a barista in it. They move along one counter as
 the work does: Order, Grind, Brew, Taste, Serve. The sign above each station lights up while someone is there, and an agent that needs you
 holds up a ticket. Below the room, each agent's ticket shows the same five steps, with its pull request, task, tools and browser. It replaces
-the sidebar.
+the sidebar. The agent's files, changes and pull request open in the terminal's place.
 
 ![Coffee Bar](preview.png)
 
 ## What you see
 
 Left to right: the terminals (tabs 46px high above a rounded sheet, corner radius 11), then the café column, 600px wide (320 to 1200).
-The window's chrome is `#261b16`, the terminals `#1d1512`, text `#eadfce`, the accent `#e0a458`. Herdr's sidebar exists but is hidden.
+The window's chrome is `#261b16`, the terminals `#1d1512`, text `#eadfce`, the accent `#e0a458`. The interface font is Geist with real bold, brought along in `mods/coffee-bar/fonts`. Herdr's sidebar exists but is hidden.
 
 The café column, top to bottom:
 
@@ -52,7 +52,7 @@ The café column, top to bottom:
 - **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
   front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three
   dots hold the same actions and **Go home**, which asks once more and then ends the program.
-- **Files and Changes** take the terminal's place at full size: list on the left, file or diff on the right, a Claude / Files / Changes switch on top.
+- **Files and Changes** take the terminal's place at full size: list on the left, file or diff on the right, a Claude / Files / Changes / Pull Request switch on top. Markdown opens formatted, with a button for its source.
   The same switch is always above the terminal (`work-bar`), so nothing moves when you change. Its first tab is named after the agent. Its last button hides and shows the café. Pane headers show only when a tab is split.
   An invisible copy of `coffee-bar-work` in the 8px strip under the sheet hides `main` while `panel` shows, since the tab row only toggles `panel`.
 - **Pull Request** (a view of `coffee-bar-work`): an overview (description, state, checks, general comments), and the PR's unresolved review threads. Pick some, send them to the agent in its own session, if wanted with a subagent each, reply, resolve with an undo. The agent never posts; you do. Without a PR but with work for one, it shows the request to open it and sends that to the agent.

@@ -119,9 +119,10 @@ export default class CoffeeBar extends View {
       const r = await exec("gh", ["api", "graphql", "-f", DEPLOYS, "-f", `url=${url}`], { timeout: 20000 });
       return r.code === 0 ? deployed(r.stdout) : undefined;
     }));
+    const me = linked.length ? this.ask("me", 864e5, async () => { const r = await exec("gh", ["api", "user", "-q", ".login"], { timeout: 20000 }); return r.code === 0 ? r.stdout.trim() : undefined; }) : null;
     const prs = agents().map((a) => this.act(a)?.pr).filter(Boolean).map((url) => this.ask("pr:" + url, EVERY.pr, async () => {
       const r = await exec("gh", ["pr", "view", url, "--json", PR_FIELDS], { timeout: 20000 });
-      return r.code === 0 ? prFacts(JSON.parse(r.stdout)) : undefined;
+      await me; return r.code === 0 ? prFacts(JSON.parse(r.stdout), this.known.me?.value) : undefined;
     }));
     const talks = linked.map((url) => this.ask("open:" + url, EVERY.open, async () => { const r = await exec("gh", ["api", "graphql", "-f", OPEN, "-f", `url=${url}`], { timeout: 20000 }); return r.code === 0 ? unresolved(r.stdout) : undefined; }));
     Promise.all(talks).then(() => this.tell());

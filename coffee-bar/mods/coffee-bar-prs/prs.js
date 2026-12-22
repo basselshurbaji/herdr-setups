@@ -12,7 +12,7 @@ export function offer({ there, session, known }) {
   return session.busy ? ["Stop and move", `${session.title}. It's working ${where} now. Moving it here stops that.`] : ["Move here", `${session.title}. Closes it ${where}, then opens it here.`];
 }
 
-const fields = (more = "") => `issueCount nodes{... on PullRequest{${more}number url title isDraft updatedAt headRefName mergeable reviewDecision author{login} repository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}`;
+const fields = (more = "") => `issueCount nodes{... on PullRequest{${more}number url title isDraft updatedAt headRefName mergeable reviewDecision viewerDidAuthor viewerLatestReview{state} author{login} repository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}`;
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 /** Arguments for `gh`. `hide` leaves out repos, or whole owners. */
 export function request(hide = []) {
@@ -20,9 +20,11 @@ export function request(hide = []) {
   return ["api", "graphql", "-f", `query=query($review:String!,$mine:String!){review:search(query:$review,type:ISSUE,first:50){${fields()}} mine:search(query:$mine,type:ISSUE,first:50){${fields("reviewThreads(first:50){nodes{isResolved}} ")}}}`,
     "-f", `review=${base} review-requested:@me`, "-f", `mine=${base} author:@me`];
 }
+/** "Approved" on someone else's PR counts only when you approved it: a colleague's approval doesn't mean you're done. */
+const decision = (p) => (p.reviewDecision === "APPROVED" && !p.viewerDidAuthor && p.viewerLatestReview?.state !== "APPROVED" ? "REVIEW_REQUIRED" : p.reviewDecision ?? "");
 export function answer(text) {
   const d = JSON.parse(text).data, list = (s) => s.nodes.filter((p) => p?.url).map((p) => ({ number: p.number, url: p.url, title: p.title, draft: p.isDraft, updated: Date.parse(p.updatedAt), author: p.author?.login ?? "",
-    repo: p.repository.nameWithOwner, conflict: p.mergeable === "CONFLICTING", review: p.reviewDecision ?? "", open: (p.reviewThreads?.nodes ?? []).filter((x) => !x.isResolved).length, checks: p.commits.nodes[0]?.commit.statusCheckRollup?.state ?? "" }));
+    repo: p.repository.nameWithOwner, conflict: p.mergeable === "CONFLICTING", review: decision(p), open: (p.reviewThreads?.nodes ?? []).filter((x) => !x.isResolved).length, checks: p.commits.nodes[0]?.commit.statusCheckRollup?.state ?? "" }));
   return { review: list(d.review), mine: list(d.mine), counts: [d.review.issueCount, d.mine.issueCount] };
 }
 /** [words, tone]: the first thing in the way, tone being bad, wait, good or calm. */

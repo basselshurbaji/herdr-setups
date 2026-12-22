@@ -88,7 +88,8 @@ To open it from the keyboard, bind a key to `coffee-bar.new` as in `KEYS.json`.
 
 ## Pull requests
 
-The branch icon in the footer counts the ones waiting for your review, across repos. It opens them beside your own open ones.
+The branch icon in the footer counts the ones waiting for your review, across repos. It opens them beside your own open ones. Someone else's PR says
+"approved" only once you have approved it, here and on tickets, whoever else did.
 Filter by repo or author, or type part of a title, a number or a state such as `conflicts`. The repo and author you pick are remembered.
 The button beside each one continues the work:
 

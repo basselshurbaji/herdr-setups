@@ -24,3 +24,5 @@ test("cost is short, shown only when known, and turns amber at your amount", () 
   const cost = (f) => chips(f).find((c) => c.id === "cost");
   assert.equal(cost({ context: 5e3 }), undefined); assert.equal(cost({ cost: null }), undefined); assert.equal(cost({ cost: 0 }).text, "$0.00");
   assert.equal(cost({ cost: 9 }).color, cost({ cost: 9, costWarn: 10 }).color); assert.notEqual(cost({ cost: 10, costWarn: 10 }).color, cost({ cost: 9, costWarn: 10 }).color); });
+test("someone else's PR is approved once you approved it", () => { const by = (login, state = "APPROVED") => ({ author: { login }, state }), p = (me, ...latestReviews) => prSays(prFacts({ state: "OPEN", reviewDecision: "APPROVED", author: { login: "kim" }, latestReviews }, me))[0];
+  assert.equal(p("sam", by("lee")), "open, needs review"); assert.equal(p("sam", by("lee"), by("sam")), "approved"); assert.equal(p("sam", by("lee"), by("sam", "COMMENTED")), "open, needs review"); assert.equal(p("kim", by("lee")), "approved"); });

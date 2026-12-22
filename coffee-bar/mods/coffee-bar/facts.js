@@ -13,14 +13,15 @@ export function gitFacts(out) {
   return g;
 }
 
-export const PR_FIELDS = "headRefName,number,url,title,state,isDraft,reviewDecision,mergeable,statusCheckRollup,body";
-/** `gh pr view --json PR_FIELDS` */
-export function prFacts(p) {
+export const PR_FIELDS = "headRefName,number,url,title,state,isDraft,reviewDecision,mergeable,statusCheckRollup,body,author,latestReviews";
+/** `gh pr view --json PR_FIELDS`. `me` is your GitHub name: someone else's PR is approved only once you approved it, whoever else did. */
+export function prFacts(p, me) {
+  const approved = !me || p.author?.login === me || (p.latestReviews ?? []).some((r) => r.author?.login === me && r.state === "APPROVED");
   const of = (c) => String(c.conclusion || c.state || c.status || "PENDING").toUpperCase(), all = (p.statusCheckRollup ?? []).map(of);
   const failing = all.filter((c) => ["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "CANCELLED"].includes(c)).length;
   const running = all.filter((c) => ["PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"].includes(c)).length;
   return { number: p.number, url: p.url, branch: p.headRefName ?? "", title: p.title, state: p.state === "OPEN" && p.isDraft ? "DRAFT" : p.state, failing, running, checks: all.length,
-    review: p.reviewDecision || "", conflict: p.mergeable === "CONFLICTING", body: String(p.body ?? "") };
+    review: p.reviewDecision === "APPROVED" && !approved ? "REVIEW_REQUIRED" : p.reviewDecision || "", conflict: p.mergeable === "CONFLICTING", body: String(p.body ?? "") };
 }
 export function prSays(p) {
   if (p.state === "MERGED") return ["merged", MERGED];

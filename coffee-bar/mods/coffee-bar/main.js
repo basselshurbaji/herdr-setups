@@ -473,8 +473,8 @@ export default class CoffeeBar extends View {
     const act = this.act(a), all = track(a.status, act?.phase), steps = act?.steps, color = (ACT[a.status] ?? ACT.brew).color;
     if (!all) return null;
     return h_flex().id(`r-${a.address}`).w_full().gap(4).pt(3).items_start()
-      .children(all.map(({ say, state, round }) => v_flex().flex_1().min_w(0).gap(3).child(h_flex().w_full().h(4).items_center().child(div().w_full().h(state === "skipped" ? 1 : 4).rounded(2).bg(state === "now" ? color : state === "past" ? color + "70" : state === "skipped" ? t.border : t.raised)))
-        .child(div().w_full().truncate().text_size(11).text_color(state === "now" ? t.foreground : state === "past" ? t.muted : t.dim).when(state === "now", (el) => el.font_medium()).child(round ? `${say}, round ${round}` : say))))
+      .children(all.map(({ key, say, tip, state, round }) => v_flex().id(`r-${key}-${a.address}`).tooltip(tip + (state === "skipped" ? " (not needed)" : round ? `. Back here after tasting: round ${round}` : "")).flex_1().min_w(0).gap(3).child(h_flex().w_full().h(4).items_center().child(div().w_full().h(state === "skipped" ? 1 : 4).rounded(2).bg(state === "now" ? color : state === "past" ? color + "70" : state === "skipped" ? t.border : t.raised)))
+        .child(div().w_full().truncate().text_size(11).text_color(state === "now" ? t.foreground : state === "past" ? t.muted : t.dim).when(state === "now", (el) => el.font_medium()).child(round ? `${say} ×${round}` : say))))
       .when(!!steps?.[1], (el) => el.child(div().id(`l-${a.address}`).flex_none().pl(6).text_size(11).text_color(t.muted).tooltip("Its to-do list").child(`${steps[0]} of ${steps[1]}`)));
   }
 

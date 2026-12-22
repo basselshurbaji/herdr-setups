@@ -34,24 +34,24 @@
 <path d="M155.8 36.9L145.8 104.4A19 7.5 0 0 0 183.8 104.4L173.8 45.9Z" fill="url(#cone)" />
 <ellipse cx="164.8" cy="41.4" rx="25" ry="14" fill="url(#glow)" />
 <g transform="matrix(1 0.5 0 1 164.8 41.4)">
-<rect x="-9.2" y="-3.5" width="20.2" height="8.8" rx="1.1" fill="#14231d" opacity=".45"/>
-<path d="M-8.1 -4L0 -8.4L8.1 -4" fill="none" stroke="#e8dcc2" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="-9.49" y="-3.5" width="20.78" height="8.8" rx="1.1" fill="#14231d" opacity=".45"/>
+<path d="M-8.39 -4L0 -8.4L8.39 -4" fill="none" stroke="#e8dcc2" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" />
 <ellipse cx="0" cy="-8.5" rx="0.75" ry="0.75" fill="#f2c14e" />
-<rect x="-10.1" y="-4.4" width="20.2" height="8.8" rx="1.1" fill="#c98a4a" />
-<rect x="-9.35" y="-3.65" width="18.7" height="7.3" rx="0.6" fill="#fff1cf" />
-<g transform="translate(-7.3 2)">
-<path d="M2.9 -3.4A1.6 2.1 0 1 0 2.9 -.8" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="-10.39" y="-4.4" width="20.78" height="8.8" rx="1.1" fill="#c98a4a" />
+<rect x="-9.64" y="-3.65" width="19.28" height="7.3" rx="0.6" fill="#fff1cf" />
+<g transform="translate(-7.99 2.4) scale(1.15)">
+<path d="M0 -4.2H2.8M1.4 -4.2V0" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
 </g>
-<g transform="translate(-3.45 2)">
-<path d="M0 -4.2V0M0 -1.5A1 1.2 0 0 1 2 -1.5V0" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+<g transform="translate(-3.68 2.4) scale(1.15)">
+<path d="M2.1 -1.35A1.05 1.35 0 1 1 0 -1.35A1.05 1.35 0 1 1 2.1 -1.35M2.1 -2.7V0" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
 </g>
-<g transform="translate(-0.5 2)">
+<g transform="translate(-0.17 2.4) scale(1.15)">
+<path d="M1.6 -2.3Q1.3 -2.7 .8 -2.7Q.05 -2.7 .05 -2.05Q.05 -1.5 .85 -1.4Q1.7 -1.25 1.7 -.65Q1.7 0 .85 0Q.2 0 0 -.5" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(2.88 2.4) scale(1.15)">
+<path d="M.6 -3.7V-.7Q.6 0 1.4 0M0 -2.7H1.4" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(5.58 2.4) scale(1.15)">
 <path d="M.05 -1.45H2.1A1.05 1.35 0 1 0 1.75 -.35" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<g transform="translate(2.55 2)">
-<path d="M1.9 -2.2A1.05 1.35 0 1 0 1.9 -.5" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
-</g>
-<g transform="translate(5.4 2)">
-<path d="M0 -4.2V0M1.8 -2.7L0 -1.1M.7 -1.7L1.9 0" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
 </g>
 </g></svg>

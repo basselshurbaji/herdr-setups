@@ -22,7 +22,10 @@ export const ACT = {
 };
 export const OFF = ["idle", "rest"];
 /** The counter, left to right: how far along a request is. The hook's phase counts from 1. */
-export const STATIONS = [["order", "Understand"], ["gather", "Gather"], ["build", "Build"], ["check", "Check"], ["serve", "Finish"]].map(([key, say]) => ({ key, say }));
+export const STATIONS = [
+  ["order", "Order", "Ordering", "Understanding what you asked"], ["gather", "Grind", "Grinding", "Gathering: reading and looking around before the first change"], ["build", "Brew", "Brewing", "Building: changing files"],
+  ["check", "Taste", "Tasting", "Checking: tests, linters or a review"], ["serve", "Serve", "Serving", "Finishing: commit, push, pull request"],
+].map(([key, sign, say, tip]) => ({ key, sign, say, tip })) // `sign` is on the wall, `say` on the tickets;
 // Floor spots per station, in tiles, the first one right at the counter, the second a step before it. Overflow repeats them a little to the side.
 export const SPOTS = {
   order: [[2.5, 8.3], [2.3, 9.6], [3.6, 9.2]],
@@ -50,7 +53,7 @@ export function stance(pose, station) {
 export function track(status, phase) {
   if (!phase?.at || status === "idle") return null;
   const at = status === "done" ? 5 : phase.at;
-  return STATIONS.map(({ key, say }, i) => ({ key, say, round: i + 1 === at && status !== "done" && phase.round > 1 ? phase.round : 0, state: i + 1 === at ? "now" : i + 1 > at ? "ahead" : phase.seen.includes(i + 1) ? "past" : "skipped" }));
+  return STATIONS.map(({ key, say, tip }, i) => ({ key, say, tip, round: i + 1 === at && status !== "done" && phase.round > 1 ? phase.round : 0, state: i + 1 === at ? "now" : i + 1 > at ? "ahead" : phase.seen.includes(i + 1) ? "past" : "skipped" }));
 }
 
 export const hash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -101,7 +104,7 @@ export function seat(list, before = {}) {
 }
 
 /** Where a station's sign hangs on the wall: above its first spot, under the string lights, clear of the window and the corner. */
-export const signAt = (key) => { const x = project(...SPOTS[key][0])[0] + ({ order: 5, build: 8 }[key] ?? 0); return [x, ROOM.oy + Math.abs(x - ROOM.ox) / 2 - 33]; };
+export const signAt = (key) => { const x = project(...SPOTS[key][0])[0] + ({ order: 2, build: 8 }[key] ?? 0); return [x, ROOM.oy + Math.abs(x - ROOM.ox) / 2 - 33]; };
 export const project = (x, y) => [ROOM.ox + (x - y) * ROOM.hw, ROOM.oy + (x + y) * ROOM.hh];
 
 export function duration(ns) {

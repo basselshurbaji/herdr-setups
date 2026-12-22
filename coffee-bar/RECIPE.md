@@ -15,11 +15,11 @@ The café column, top to bottom:
 
 1. **Header:** "Coffee Bar", a count per state ("4 working, 3 idle"), and **Expand** (600 to 900px and back).
 2. **The room:** a 10 by 10 tile isometric café, two walls, a window, string lights. One counter along both walls with five stations, left to
-   right: Understand (till), Gather (jars, scales, grinder), Build (espresso machine, in the corner), Check (timer and cups), Finish (to-go cups and
-   a bell). Each has a wooden sign with its name, hanging from a nail and leaning with the wall. The room is dim; a station and its sign light up only while someone is there. In front, two blue sofas in an L
+   right: Ordering (till), Grinding (jars, scales, grinder), Brewing (espresso machine, in the corner), Tasting (timer and cups), Serving (to-go cups and
+   a bell). Each has a small wooden sign (Order, Grind, Brew, Taste, Serve), hanging from a nail and leaning with the wall. The room is dim; a station and its sign light up only while someone is there. In front, two blue sofas in an L
    around a rug. Each working barista has a small dark name tag with a cup that fills from station to station.
 3. **Tickets**, one per agent that isn't idle, most urgent first (needs you, ready, working): face, name, state in its colour, what's in hand, how
-   long; session and repo; tool icons and three dots; the five steps with the current one lit, skipped ones as a thin line, "round 2" when it went back to building, and the to-do count; small chips for PR, task, uncommitted
+   long; session and repo; tool icons and three dots; the five steps with the current one lit, skipped ones as a thin line, "×2" when it went back to brewing, and the to-do count; small chips for PR, task, uncommitted
    files, context size, cost and preview.
 4. **Off duty:** idle agents as one-line rows. **Other spaces:** spaces without an agent.
 5. **Footer**, always visible: a small **+ New** button (agent or terminal) on the left; on the right pull requests with a count, search, devices, settings.
@@ -36,13 +36,13 @@ The café column, top to bottom:
 | Compacting | `#b5aba2` | empties the knock box |
 | Hit an error | `#ff7a5c` | spills the shot, 4 s |
 | Needs you | `#ff6250` | holds up a ticket, at the station where it got stuck |
-| Ready | `#a3c98a` | at Finish with a finished cup |
+| Ready | `#a3c98a` | at Serving with a finished cup |
 | Idle, Asleep | `#77707c` | on the sofa; asleep after an hour |
 
 ## How it behaves
 
 - **Status:** Herdr's own status decides. `idle`, `blocked` and `done` are Idle, Needs you and Ready. `working` is refined by the file the Claude Code
-  hook writes; without the hook it is plain "Working" at Build. A stage holds for at least 3 s, and 6 s after the last tool
+  hook writes; without the hook it is plain "Working" at Brewing. A stage holds for at least 3 s, and 6 s after the last tool
   ended an agent counts as thinking. Baristas walk between stations in 0.9 s.
 - **Phase:** the hook keeps `phase: {at, seen, round}`. A prompt starts at 1 unless the last request is still going. The first tool is 2. A change to a project
   file is 3, also through `sed -i`, `cat >` or a script; scratch folders don't count. Tests, linters and benchmarks after a change, or a review, are 4. Commit, push

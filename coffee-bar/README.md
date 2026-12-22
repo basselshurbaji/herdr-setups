@@ -29,21 +29,21 @@ replies to it, ctrl-shift-p opens your pull requests, ctrl-shift-e the files and
 ## How far along they are
 
 One counter runs along the walls, left to right. A barista stands at the station of the phase their agent is in, and the
-sign above it lights up. The cup on their name tag fills on the way. Idle agents sit on the sofas, asleep after an hour.
+sign above it (Order, Grind, Brew, Taste, Serve) lights up. The cup on their name tag fills on the way. Idle agents sit on the sofas, asleep after an hour.
 
 | Station | The agent is |
 |---|---|
-| **Understand** | Thinking about what you asked, before touching anything |
-| **Gather** | Reading, searching and running things, before the first change (also plan mode) |
-| **Build** | Changing files |
-| **Check** | Running tests, linters, type checks or benchmarks on its changes, or reviewing a pull request |
-| **Finish** | Committing, pushing, opening or answering a pull request; then **Ready** for you |
+| **Ordering** | Understanding: thinking about what you asked, before touching anything |
+| **Grinding** | Gathering: reading, searching and running things, before the first change (also plan mode) |
+| **Brewing** | Building: changing files |
+| **Tasting** | Checking: running tests, linters, type checks or benchmarks on its changes, or reviewing a pull request |
+| **Serving** | Finishing: committing, pushing, opening or answering a pull request; then **Ready** for you |
 
-- The ticket shows the same five steps. A thin line is a step it didn't need: a question goes from Gather to Finish.
+- The ticket shows the same five steps; hover one for what it means. A thin line is a step it didn't need: a question goes from Grinding to Serving.
 - Reading one more file while building moves nobody back. Changing files again after a check does, and counts as a new
-  round ("Build, round 2").
+  round ("Brewing ×2").
 - An agent that needs you holds up a ticket at the station where it got stuck.
-- Something you add while it works belongs to the same request. A new request starts at Understand.
+- Something you add while it works belongs to the same request. A new request starts at Ordering.
 - It's a phase, not a percentage. If the agent keeps a to-do list, its count ("3 of 7") is at the end of the steps.
 - Changes made by commands are recognised where possible (`sed -i`, `cat > file`, small scripts). Scratch files don't count.
 
@@ -52,7 +52,7 @@ Benchmarking, Tuning, Compacting or Hit an error. Subagents are trainees alongsi
 for 20 seconds, a review verdict a stamped bag.
 
 Idle, Needs you and Ready come from Herdr and work for any agent that reports its status to it. The rest need
-the Claude Code hook; other agents simply say "Working" and stand at Build, without steps.
+the Claude Code hook; other agents simply say "Working" and stand at Brewing, without steps.
 
 - **Reviewing** starts with `gh pr diff`, `gh pr review`, `gh pr checkout`, a GitHub review tool or
   `/code-review`, and lasts until the agent edits a file or ends its turn.

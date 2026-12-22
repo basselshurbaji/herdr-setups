@@ -1,0 +1,12 @@
+import test from "node:test"; import assert from "node:assert/strict"; import { existsSync } from "node:fs";
+import { TOOLS, using, browsers } from "../mods/coffee-bar/tools.js";
+const C = "/Users/me/Library/Caches/ms-playwright/chromium-1/chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+test("every tool has a picture", () => { for (const k of Object.keys(TOOLS)) assert.ok(existsSync(new URL(`../mods/coffee-bar/tools/${k}.svg`, import.meta.url)), k); });
+test("in use, just used, long ago, stuck", () => { const now = 1e9, a = { open: { x: ["terminal", now - 5e3], y: ["git", now - 700e3] }, tools: { terminal: now, file: now - 2e4, slack: now - 9e4 } };
+  assert.deepEqual(using(a, now), [{ kind: "terminal", now: true }, { kind: "file", now: false }]); assert.deepEqual(using(null, now, true), [{ kind: "browser", now: true }]); });
+test("a browser belongs to the agent whose program started it", () => { const ps = `  10 1 /bin/zsh -li\n  11 10 claude\n 12 11 node driver.cjs\n 13 12 ${C} --user-data-dir=/x --no-startup-window\n 14 13 ${C} Helper --type=renderer\n 20 1 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\n 30 1 /bin/zsh\n 31 30 /x/chrome-headless-shell --headless\n 40 1 /bin/zsh\n 41 40 vim /x/chrome notes\n`;
+  const out = browsers(ps, { t1: 10, t2: 30, t3: 40, t4: undefined }); assert.deepEqual(Object.keys(out), ["t1", "t2"]);
+  assert.deepEqual(out.t1, { pid: 13, app: C.split("/Contents/")[0], name: "Google Chrome for Testing", hidden: false }); assert.equal(out.t2.hidden, true); });
+test("your own browser is the one Claude in Chrome is connected to", () => { const ps = `20 1 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome\n21 1 /Applications/Dia.app/Contents/MacOS/Dia\n22 21 /Applications/Dia.app/Contents/Frameworks/Dia Helper.app/Contents/MacOS/Dia Helper --type=renderer\n`;
+  assert.deepEqual(browsers(ps, {}), {}); assert.equal(browsers(ps + "30 21 /x/chrome-native-host chrome-extension://fcoeoabgfenejglbffodgkkbkcdhcgfn/\n", {})[""].name, "Dia"); });
+test("a window goes before a hidden one", () => assert.equal(browsers(`5 1 sh\n6 5 /x/chrome --headless\n7 5 /x/chrome\n`, { t: 5 }).t.pid, 7));

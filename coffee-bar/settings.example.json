@@ -1,0 +1,22 @@
+{
+  "quickReplies": [
+    "Continue",
+    "Yes"
+  ],
+  "ask": {
+    "task": "Create {a} in the project Website for the work in this session and give me its link.{pr}"
+  },
+  "tidyAfterHours": 24,
+  "costWarn": 25,
+  "previews": {
+    "your-org/your-app": "https://your-app-{slug}.example.com"
+  },
+  "pullRequests": {
+    "hide": [
+      "your-org/noisy-repo"
+    ],
+    "folders": {
+      "your-org/your-app": "~/code/your-app"
+    }
+  }
+}

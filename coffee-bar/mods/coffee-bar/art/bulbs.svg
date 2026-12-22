@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="552" viewBox="0 0 248 184"><defs>
+<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#47705f"/><stop offset="1" stop-color="#385a4e"/></linearGradient>
+<linearGradient id="wr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8a78"/><stop offset="1" stop-color="#487061"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fcfe0"/><stop offset="1" stop-color="#d5eef0"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
+</defs><ellipse cx="118.9" cy="16.33" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="118.9" cy="16.33" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="109" cy="22.5" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="109" cy="22.5" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="99.1" cy="26.23" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="99.1" cy="26.23" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="88.9" cy="31.33" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="88.9" cy="31.33" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="79" cy="37.5" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="79" cy="37.5" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="69.1" cy="41.23" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="69.1" cy="41.23" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="58.9" cy="46.33" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="58.9" cy="46.33" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="49" cy="52.5" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="49" cy="52.5" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="39.1" cy="56.23" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="39.1" cy="56.23" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="28.9" cy="61.33" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="28.9" cy="61.33" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="19" cy="67.5" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="19" cy="67.5" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="9.1" cy="71.23" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="9.1" cy="71.23" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="129.1" cy="16.33" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="129.1" cy="16.33" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="139" cy="22.5" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="139" cy="22.5" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="148.9" cy="26.23" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="148.9" cy="26.23" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="159.1" cy="31.33" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="159.1" cy="31.33" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="169" cy="37.5" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="169" cy="37.5" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="178.9" cy="41.23" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="178.9" cy="41.23" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="189.1" cy="46.33" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="189.1" cy="46.33" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="199" cy="52.5" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="199" cy="52.5" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="208.9" cy="56.23" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="208.9" cy="56.23" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="219.1" cy="61.33" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="219.1" cy="61.33" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="229" cy="67.5" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="229" cy="67.5" rx="1" ry="1.2" fill="#ffe08a" />
+<ellipse cx="238.9" cy="71.23" rx="5" ry="5" fill="url(#glow)" />
+<ellipse cx="238.9" cy="71.23" rx="1" ry="1.2" fill="#ffe08a" /></svg>

@@ -1,0 +1,126 @@
+// What a barista does and where they stand. Pure: shared by the mod, the art script and the tests.
+export const ROOM = { n: 10, hw: 12, hh: 6, ox: 124, oy: 54, w: 248, h: 184 };
+export const CELL = { w: 24, h: 32 };
+export const POSES = ["idle", "walk", "order", "weigh", "grind", "brew", "measure", "cup", "dial", "pull", "fail", "knock", "blocked", "done", "rest"];
+export const LOOKS = [
+  { skin: "#f0c09a", hair: "#4a2c1d", shirt: "#fff4dc", apron: "#2f5d50", bun: true },
+  { skin: "#c98a5e", hair: "#20161a", shirt: "#e2c391", apron: "#8c3b2a", bun: false },
+  { skin: "#8d5a3c", hair: "#1c1416", shirt: "#fff4dc", apron: "#c98a1f", bun: true },
+  { skin: "#f5d0b0", hair: "#b5532c", shirt: "#4b4a52", apron: "#3f6ea5", bun: false },
+  { skin: "#dba878", hair: "#6b3f26", shirt: "#fff4dc", apron: "#7b4a8c", bun: true },
+  { skin: "#6e432c", hair: "#2a1a14", shirt: "#cfe0dc", apron: "#a33d5e", bun: false },
+  { skin: "#f0c09a", hair: "#d9a441", shirt: "#2c2b33", apron: "#5b7f3a", bun: true },
+  { skin: "#c98a5e", hair: "#8d8a88", shirt: "#fff4dc", apron: "#33343f", bun: false },
+];
+/** Every state in plain words, with the one color it has everywhere: bubble, floor ring, ticket, timeline. */
+export const ACT = {
+  order: { say: "Thinking", color: "#b3a8d6" }, weigh: { say: "Reading", color: "#8fb4d4" }, grind: { say: "Running", color: "#d9a077" },
+  brew: { say: "Editing", color: "#e3c27a" }, measure: { say: "Testing", color: "#86bfa3" }, cup: { say: "Reviewing", color: "#d29ab8" },
+  dial: { say: "Tuning", color: "#82bcc4" }, pull: { say: "Benchmarking", color: "#82bcc4" }, knock: { say: "Compacting", color: "#b5aba2" },
+  fail: { say: "Hit an error", color: "#ff7a5c" }, blocked: { say: "Needs you", color: "#ff6250" }, done: { say: "Ready", color: "#a3c98a" },
+  idle: { say: "Idle", color: "#77707c" }, rest: { say: "Asleep", color: "#77707c" },
+};
+export const OFF = ["idle", "rest"];
+// Floor spots per zone, in tiles. Overflow repeats them a little to the side.
+const SPOTS = {
+  lounge: [[1.75, 5.4], [1.75, 4.2], [1.75, 6.6], [1.75, 3], [1.75, 7.8], [1.75, 8.8], [2.9, 3.9], [2.9, 5.1], [2.9, 6.3], [2.9, 7.5]],
+  order: [[3.7, 7.8], [4.4, 7], [3.2, 7]],
+  weigh: [[2.3, 2.4], [3.2, 2.5], [2.8, 3.3]],
+  grind: [[4.6, 2.4], [5.4, 2.6], [4.9, 3.3]],
+  brew: [[6.7, 2.4], [7.6, 2.4], [7.1, 3.3]],
+  measure: [[8.9, 2.4], [8.5, 3.3], [9.4, 3.2]],
+  cup: [[4.2, 4.4], [5.9, 4], [3.9, 5.8]],
+  dial: [[7, 4.6], [6.9, 5.7], [6.8, 6.6]],
+  blocked: [[8.2, 7.8], [7.3, 7.8], [7.6, 7]],
+  done: [[5.3, 7.8], [6.2, 7.8], [5.7, 7]],
+};
+const AT = { pull: "dial", fail: "brew", knock: "measure", idle: "lounge", rest: "lounge" };
+export const zoneOf = (pose) => AT[pose] ?? pose;
+
+export const hash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+
+export const THINK = 6000;
+export const BREAK = 3600e3; // idle this long: asleep
+
+/** The pose an agent asks for. Herdr's status rules; `act` (from the hook) only refines "working". */
+export function wanted(status, act, now, since = null) {
+  if (status === "idle" && since && now - since > BREAK) return "rest";
+  if (status !== "working") return POSES.includes(status) ? status : "idle";
+  if (!act) return "brew";
+  if (act.errT && now - act.errT < 4000) return "fail";
+  if (act.act === "knock") return "knock";
+  // The last tool ended a while ago and none has started: the agent is thinking or writing.
+  if (!act.mode && act.doneT && now - act.doneT > THINK) return "order";
+  if (act.mode === "review") return "cup";
+  if (act.mode === "bench") return act.act === "pull" ? "pull" : "dial";
+  return POSES.includes(act.act) && !["idle", "done", "blocked", "rest"].includes(act.act) ? act.act : "brew";
+}
+
+export const DWELL = 3000;
+/** Keeps a working pose on for DWELL ms so nobody twitches between stations. */
+export function settle(cur, want, now) {
+  if (!cur) return { pose: want, since: now };
+  if (cur.pose === want) return cur;
+  const calm = (p) => ["idle", "blocked", "done", "rest"].includes(p);
+  if (!calm(cur.pose) && !calm(want) && now - cur.since < DWELL) return cur;
+  return { pose: want, since: now };
+}
+
+/** Gives each barista a spot; `list` is [{ id, pose, prev? }]. Someone already at a station keeps their place. */
+export function seat(list, before = {}) {
+  const out = {}, used = {};
+  const zone = zoneOf, take = (z, i) => (used[z] ??= new Set()).add(i);
+  for (const a of list) {
+    const z = zone(a.pose), old = before[a.id];
+    if (old?.zone === z && !used[z]?.has(old.i)) { take(z, old.i); out[a.id] = old; }
+  }
+  for (const a of list) {
+    if (out[a.id]) continue;
+    const z = zone(a.pose); let i = 0; while (used[z]?.has(i)) i++;
+    take(z, i);
+    const spots = SPOTS[z], [x, y] = spots[i % spots.length], lap = Math.floor(i / spots.length);
+    out[a.id] = { zone: z, i, x: x - (lap % 5) * 0.45, y: y - (lap % 5) * 0.3 };
+  }
+  return out;
+}
+
+export const project = (x, y) => [ROOM.ox + (x - y) * ROOM.hw, ROOM.oy + (x + y) * ROOM.hh];
+
+export function duration(ns) {
+  for (const [u, k] of [["s", 1e9], ["ms", 1e6], ["µs", 1e3]]) if (ns >= k) return `${+(ns / k).toPrecision(3)}${u}`;
+  return `${+ns.toPrecision(3)}ns`;
+}
+/** An agent's own title without the status glyph programs put in front of it. */
+export const task = (title) => String(title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, "").trim();
+export function ago(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : s < 172800 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
+}
+
+/** The last `span` ms as [{ pose, share }], oldest first, from the hook's [[start, pose], ...]. */
+export function timeline(hist, now, span = 900e3) {
+  const from = now - span, out = [];
+  if (!hist?.length) return out;
+  if (hist[0][0] > from) out.push({ pose: null, share: (hist[0][0] - from) / span });
+  hist.forEach(([t, pose], i) => {
+    const a = Math.max(t, from), b = Math.min(hist[i + 1]?.[0] ?? now, now);
+    if (b <= a) return;
+    const last = out[out.length - 1];
+    if (last && last.pose === pose) last.share += (b - a) / span; else out.push({ pose, share: (b - a) / span });
+  });
+  return out;
+}
+
+/** Moves name tags up until none overlap. All are { id, x, y, w, h }: x the middle, y the bottom. */
+export function spread(boxes, width, gap = 2) {
+  const done = [];
+  for (const b of [...boxes].sort((p, q) => q.y - p.y)) {
+    const box = { ...b, x: Math.min(Math.max(b.x, b.w / 2), Math.max(width - b.w / 2, b.w / 2)) };
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const o of done) if (Math.abs(o.x - box.x) < (o.w + box.w) / 2 + gap && box.y > o.y - o.h - gap && box.y - box.h < o.y + gap) { box.y = o.y - o.h - gap; moved = true; }
+    }
+    done.push(box);
+  }
+  return done;
+}

@@ -1,0 +1,8 @@
+{
+  "layout:coffee-bar": {
+    "ctrl-shift-c": "layout.toggle:cafe",
+    "ctrl-shift-n": "coffee-bar.next",
+    "ctrl-shift-r": "mod.open:coffee-bar-reply",
+    "ctrl-shift-p": "coffee-bar.prs"
+  }
+}

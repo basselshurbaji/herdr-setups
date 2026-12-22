@@ -1,0 +1,88 @@
+// What git, GitHub and Asana say about a session, boiled down to a few words. Pure: main.js does the asking.
+// Quiet unless it wants something from you.
+const BAD = "#f08a70", WAIT = "#dcbf7c", GOOD = "#9dbf86", CALM = "#a99f97", MERGED = CALM, INFO = CALM;
+
+/** `git status --porcelain=v2 --branch` */
+export function gitFacts(out) {
+  const g = { branch: "", ahead: 0, behind: 0, dirty: 0 };
+  for (const l of String(out).split("\n")) {
+    if (l.startsWith("# branch.head ")) g.branch = l.slice(14);
+    else if (l.startsWith("# branch.ab ")) { const m = l.match(/\+(\d+) -(\d+)/); if (m) { g.ahead = +m[1]; g.behind = +m[2]; } }
+    else if (l && !l.startsWith("#")) g.dirty++;
+  }
+  return g;
+}
+
+export const PR_FIELDS = "headRefName,number,url,title,state,isDraft,reviewDecision,mergeable,statusCheckRollup,body";
+/** `gh pr view --json PR_FIELDS` */
+export function prFacts(p) {
+  const of = (c) => String(c.conclusion || c.state || c.status || "PENDING").toUpperCase(), all = (p.statusCheckRollup ?? []).map(of);
+  const failing = all.filter((c) => ["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "CANCELLED"].includes(c)).length;
+  const running = all.filter((c) => ["PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"].includes(c)).length;
+  return { number: p.number, url: p.url, branch: p.headRefName ?? "", title: p.title, state: p.state === "OPEN" && p.isDraft ? "DRAFT" : p.state, failing, running, checks: all.length,
+    review: p.reviewDecision || "", conflict: p.mergeable === "CONFLICTING", body: String(p.body ?? "") };
+}
+export function prSays(p) {
+  if (p.state === "MERGED") return ["merged", MERGED];
+  if (p.state === "CLOSED") return ["closed", CALM];
+  if (p.failing) return [`${p.failing} check${p.failing > 1 ? "s" : ""} failing`, BAD];
+  if (p.conflict) return ["has conflicts", BAD];
+  if (p.review === "CHANGES_REQUESTED") return ["changes requested", BAD];
+  if (p.running) return ["checks running", WAIT];
+  if (p.state === "DRAFT") return ["draft", CALM];
+  if (p.review === "APPROVED") return ["approved", GOOD];
+  return [p.review === "REVIEW_REQUIRED" ? "open, needs review" : "open", INFO];
+}
+
+/** A task from Asana's API, or null when we have only its id. */
+export function asanaSays(task, now = new Date()) {
+  if (!task) return ["linked", CALM];
+  if (task.completed) return ["done", GOOD];
+  if (!task.due_on) return ["open", INFO];
+  const [y, m, d] = task.due_on.split("-").map(Number), days = Math.round((new Date(y, m - 1, d) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  return days < 0 ? [`open, ${-days}d overdue`, BAD] : [`open, due ${days === 0 ? "today" : days === 1 ? "tomorrow" : days < 7 ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(y, m - 1, d).getDay()] : `in ${days}d`}`, days < 2 ? WAIT : INFO];
+}
+
+/** Dollars, short: $0.42, $24.58, $131. */
+export const money = (usd) => (usd > 0 && usd < 0.01 ? "<$0.01" : usd >= 100 ? `$${Math.round(usd)}` : `$${usd.toFixed(2)}`);
+export const AT_API = "at API prices. On a subscription this isn't what you pay.";
+
+/** The chips under a ticket: [{ id, label, text, color, url?, tip? }], most useful first. */
+export function chips({ git, pr, task, context, preview, cost, costWarn }) {
+  const out = [];
+  if (pr) { const [text, color] = prSays(pr); out.push({ id: "pr", label: `PR #${pr.number}`, text, color, url: pr.url }); }
+  if (task) { const [text, color] = task.says; out.push({ id: "task", label: task.name, text, color, url: task.url }); }
+  if (preview) out.push({ id: "preview", label: "", text: "Preview", color: INFO, url: preview });
+  if (git?.dirty) out.push({ id: "dirty", label: "", text: `${git.dirty} uncommitted`, color: CALM });
+  if (git?.ahead) out.push({ id: "ahead", label: "", text: `${git.ahead} to push`, color: INFO });
+  if (git?.behind) out.push({ id: "behind", label: "", text: `${git.behind} behind`, color: CALM });
+  if (context) out.push({ id: "context", label: "Context", text: `${Math.round(context / 1000)}k`, color: CALM });
+  if (cost != null) out.push({ id: "cost", label: "Cost", text: money(cost), color: costWarn > 0 && cost >= costWarn ? WAIT : CALM, tip: `Used by this session so far, ${AT_API}` });
+  return out;
+}
+
+/** "owner/repo", lowercase, from a PR's link or any shape of git remote. */
+export function repoOf(link) {
+  const s = String(link ?? "").trim(), m = s.match(/^https:\/\/[\w.-]+\/([\w.-]+\/[\w.-]+)\/pull\/\d+/) ?? s.replace(/\/+$/, "").replace(/\.git$/, "").match(/[:/]([\w.-]+\/[\w.-]+)$/);
+  return m ? m[1].toLowerCase() : "";
+}
+/** A branch's preview from the person's own pattern for that repo: "https://{branch}.example.com". */
+export function previewUrl(previews, repo, branch) {
+  const pattern = Object.entries(previews ?? {}).find(([k]) => k.toLowerCase() === repo)?.[1];
+  if (!repo || !branch || /^(main|master|HEAD|\(detached\))$/.test(branch) || !/^https?:\/\//.test(pattern ?? "")) return null;
+  return pattern.replaceAll("{branch}", encodeURIComponent(branch)).replaceAll("{slug}", branch.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+}
+/** Asks GitHub where a PR's latest commit was deployed (Vercel, Netlify and others report it there). */
+export const DEPLOYS = "query=query($url:URI!){resource(url:$url){... on PullRequest{commits(last:1){nodes{commit{deployments(last:5){nodes{latestStatus{state environmentUrl}}}}}}}}}";
+export function deployed(text) {
+  const all = JSON.parse(text).data?.resource?.commits?.nodes?.[0]?.commit?.deployments?.nodes ?? [];
+  return all.map((d) => d.latestStatus).filter((s) => s?.state === "SUCCESS" && /^https:\/\//.test(s.environmentUrl ?? "")).at(-1)?.environmentUrl ?? null;
+}
+
+/** Why a session could be closed, or null: its PR is finished and it has rested half an hour, or it has been idle for `hours`. */
+export function homeward(a, pr, now, hours = 24) {
+  if (a.status !== "idle" || a.pinned || a.focused || !a.since) return null;
+  const rest = now - a.since;
+  if (["MERGED", "CLOSED"].includes(pr?.state) && rest > 18e5) return `PR ${pr.state.toLowerCase()}`;
+  return rest >= hours * 36e5 ? `idle ${rest >= 1728e5 ? `${Math.floor(rest / 864e5)}d` : `${Math.floor(rest / 36e5)}h`}` : null;
+}

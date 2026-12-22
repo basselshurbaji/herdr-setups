@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+*.pyc
+# written by herdr-app check
+*.d.ts
+jsconfig.json

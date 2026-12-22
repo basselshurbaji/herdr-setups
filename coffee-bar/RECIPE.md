@@ -1,0 +1,98 @@
+# Coffee Bar
+
+An illustrated isometric café sits to the right of your terminals, and every coding agent is a barista in it. Where a barista stands and what
+they do with their hands is what the agent is doing: weighing beans is reading, grinding is running a command, the espresso machine is editing.
+Below the room, one ticket per agent says the same in words, with its pull request, task, tools and browser. It replaces the sidebar.
+
+![Coffee Bar](preview.png)
+
+## What you see
+
+Left to right: the terminals (tabs 46px high above a rounded sheet, corner radius 11), then the café column, 600px wide (320 to 1200).
+The window's chrome is `#261b16`, the terminals `#1d1512`, text `#eadfce`, the accent `#e0a458`. Herdr's sidebar exists but is hidden.
+
+The café column, top to bottom:
+
+1. **Header:** "Coffee Bar", a count per state ("4 working, 3 idle"), and two text buttons, **Demo** and **Expand** (600 to 900px and back).
+2. **The room:** a 10 by 10 tile isometric café, two walls, a window, string lights, a blackboard. Back counter: scales, grinder, espresso
+   machine, tap. Left wall: a blue sofa. Middle: a round tasting table on a rug. Front: the till, the pickup counter with a bell. Right: a test
+   bench. The room is dim; a station lights up only while someone works at it. Each working barista has a small dark name tag.
+3. **Tickets**, one per agent that isn't idle, most urgent first (needs you, ready, working): face, name, state in its colour, what's in hand, how
+   long; session and repo; tool icons and three dots; a to-do progress bar; a strip of the last 15 minutes; small chips for PR, task, uncommitted
+   files, context size, cost and preview.
+4. **Off duty:** idle agents as one-line rows. **Other spaces:** spaces without an agent.
+5. **Footer**, always visible: a wide **+ New agent** button, then pull requests with a count, search, devices, settings.
+
+| State | Colour | Pose and place |
+|---|---|---|
+| Thinking | `#b3a8d6` | at the till |
+| Reading | `#8fb4d4` | weighs beans |
+| Running | `#d9a077` | grinds |
+| Editing | `#e3c27a` | espresso machine |
+| Testing | `#86bfa3` | measures the shot |
+| Reviewing | `#d29ab8` | tasting table |
+| Benchmarking, Tuning | `#82bcc4` | test bench |
+| Compacting | `#b5aba2` | empties the knock box |
+| Hit an error | `#ff7a5c` | spills the shot, 4 s |
+| Needs you | `#ff6250` | holds up a ticket by the bell |
+| Ready | `#a3c98a` | pickup counter with a finished cup |
+| Idle, Asleep | `#77707c` | on the sofa; asleep after an hour |
+
+## How it behaves
+
+- **Status:** Herdr's own status decides. `idle`, `blocked` and `done` are Idle, Needs you and Ready. `working` is refined by the file the Claude Code
+  hook writes; without the hook it is plain "Working" at the espresso machine. A stage holds for at least 3 s, and 6 s after the last tool
+  ended an agent counts as thinking. Baristas walk between stations in 0.9 s.
+- **Names:** each agent gets an old Arabic name and a face, kept until its terminal closes. A setting writes them in Arabic script.
+- **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
+  front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three
+  dots hold the same actions and **Go home**, which asks once more and then ends the program.
+- **Dialogs:** New agent (device, program, folder, earlier Claude sessions, first task), Reply (the end of the agent's screen, its choices as buttons, or
+  a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), and Going home (close agents idle for a day or whose PR is merged).
+- **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests.
+- **Outside Herdr:** the Dock icon counts agents that need you, and alerts also become system notifications. One setting turns both off.
+
+## Built from
+
+- **Layout** `layouts/coffee-bar.json`: Herdr's `main` layout (`sheet-side`, `sheet-tabs`, `sheet-pane`, `files`, `changes`) with a hidden sidebar and one
+  more column, block `cafe`, mod `coffee-bar`. `toast` is `coffee-bar-toast`. Options: animations, names, alerts, tracker, and `main`'s own.
+- **Theme** `themes/coffee-bar.json`.
+- **Mods:** `coffee-bar` (room, tickets, footer), `coffee-bar-menu`, `coffee-bar-new`, `coffee-bar-reply`, `coffee-bar-prs`, `coffee-bar-tidy`,
+  `coffee-bar-toast`. Dialogs use `"place": "none"` and open with `openOverlay` or `mod.open`. Props: `coffee-bar` takes `{demo}`,
+  `coffee-bar-reply` `{terminal, title, quick, text}`, `coffee-bar-tidy` `{items, command}`.
+- **Inside `coffee-bar`:** `logic.js` (poses and places), `names.js`, `facts.js` (git, GitHub, Asana), `trackers.js` (task links and requests), `tools.js`
+  (tools and browsers), `screen.js` (reads a question off a screen), `demo.js`, `main.js` (draws).
+- **Hook** `hooks/coffee-bar-activity.py`, registered in Claude Code's settings by `tools/install.py --hooks`. It writes one small JSON per terminal to
+  `~/.local/state/coffee-bar/`: kind of activity, file name, kinds of tools, timings, PR and task links. Never prompts or code.
+- **Status line** `hooks/coffee-bar-cost.py`, only with `tools/install.py --cost`: writes the session's running cost to `<terminal>.cost.json` and runs
+  the status line the person had before, if any. Shown when the layout option `cost` is on; the header adds them up.
+- **Herdr functions:** `agents`, `spaces`, `panes`, `machines`, `terminals`, `exec`, `hc`, `shared`/`setShared`, `layoutOptions`, `openOverlay`, `nextCommand`,
+  `setBadge`, `notify`, `readTextFile`. Commands: `agent.focus`, `space.new`, `space.select`, `tab.new`, `terminal.kill`, `layout.resize`, `app.palette`, `app.settings`.
+- **Programs:** `gh` (PRs, reviews, issues), `git`, `ps` (which browser belongs to which agent), `python3` (Claude's saved sessions), `sh`, and on macOS
+  `osascript` and `open`; `notify-send` on Linux. **Network:** GitHub through `gh`; `app.asana.com` only if the person saved a token.
+- **Art:** every picture is an SVG drawn by `tools/art.mjs`. Tool logos are from Simple Icons (CC0).
+
+## Watch out
+
+- Mods can't import from each other, so `screen.js` is copied into two of them; a test keeps the copies equal.
+- Bind keys to `coffee-bar.next`, with a dot. With a colon Herdr rejects the whole `keys.json`.
+- Saving any file in a mod's folder reloads that mod. Browser icons are therefore saved in `coffee-bar/browsers/` in the Herdr home, not in the mod.
+- After a reload the old copy of a mod still receives one command. It has to pass that on to the new one.
+- Match a PR to the session that opened it, not to the folder's branch: several agents share a folder.
+- Several tools can run at once. An agent is thinking only when none is still open.
+- Before sending a choice, read the screen again and check that the same question is there. Never type a message into a question.
+- Never start two programs on one Claude session; close the other first and say so.
+- Limits: 7 tool icons on a ticket, 3 subagents drawn, 4 quick replies. Questions with tick boxes are answered in the terminal.
+- Agents on other machines show the basic states only. Bringing a browser forward works on macOS only.
+- The cost is what the usage would be at API prices, not a bill. Say so in the tooltip.
+- It assumes `gh` is signed in; without it the PR parts stay empty.
+
+## Done when
+
+- `herdr-app check` passes for all seven mods, and `herdr-app status` lists no errors with the layout on.
+- **Demo** shows seven made-up agents, some working at lit stations and some on the sofa.
+- With the hook on, a Claude Code session that reads, edits and tests a file is seen Reading, Editing and Testing.
+- An agent that asks for permission turns red, stands by the bell, and can be answered from Reply.
+- A session that opened a pull request shows it with its checks, and clicking it opens it.
+- With Tasks set to Jira, an agent without a linked task has **+ Jira ticket**; pressing it shows the request and sends nothing until Send.
+- `tools/install.py --remove` leaves no file, hook or shortcut of its own behind.

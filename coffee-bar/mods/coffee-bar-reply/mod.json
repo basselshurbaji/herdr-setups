@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Reply to an agent", "overlay": { "kind": "dialog", "width": 640, "height": 560 },
+  "palette": [{ "title": "Reply to the agent that needs you", "command": "mod.open", "args": { "name": "coffee-bar-reply" }, "words": "answer question continue" }] }

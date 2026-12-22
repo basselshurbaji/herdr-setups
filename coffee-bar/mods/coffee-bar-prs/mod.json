@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Pull requests", "overlay": { "kind": "dialog", "width": 760, "height": 640 },
+  "palette": [{ "title": "Pull requests", "command": "mod.open", "args": { "name": "coffee-bar-prs" }, "words": "github review pr" }] }

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="552" viewBox="0 0 248 184"><defs>
+<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#47705f"/><stop offset="1" stop-color="#385a4e"/></linearGradient>
+<linearGradient id="wr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8a78"/><stop offset="1" stop-color="#487061"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fcfe0"/><stop offset="1" stop-color="#d5eef0"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
+</defs><polygon points="115.6,53.8 146.8,69.4 146.8,83.4 115.6,67.8" fill="#a3683f" stroke="#a3683f" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="160,62.8 146.8,69.4 146.8,83.4 160,76.8" fill="#855232" stroke="#855232" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="128.8,47.2 160,62.8 146.8,69.4 115.6,53.8" fill="#d19a64" stroke="#d19a64" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="113.2,52 145.6,68.2 145.6,70 113.2,53.8" fill="#ead9b8" stroke="#ead9b8" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="161.2,60.4 145.6,68.2 145.6,70 161.2,62.2" fill="#d5c09a" stroke="#d5c09a" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="128.8,44.2 161.2,60.4 145.6,68.2 113.2,52" fill="#fff6e3" stroke="#fff6e3" stroke-width=".35" stroke-linejoin="round" />
+<path d="M125.6 41.6V49.6A3.2 1.6 0 0 0 132 49.6V41.6Z" fill="#8a5735" />
+<ellipse cx="128.8" cy="41.6" rx="3.2" ry="1.6" fill="#5d3823" />
+<path d="M125.5 40.2V41.6A3.3 1.65 0 0 0 132.1 41.6V40.2Z" fill="#cfc7b6" />
+<ellipse cx="128.8" cy="40.2" rx="3.3" ry="1.65" fill="#e8e2d4" />
+<path d="M132.8 45.2V53.2A3.2 1.6 0 0 0 139.2 53.2V45.2Z" fill="#8a5735" />
+<ellipse cx="136" cy="45.2" rx="3.2" ry="1.6" fill="#5d3823" />
+<path d="M132.7 43.8V45.2A3.3 1.65 0 0 0 139.3 45.2V43.8Z" fill="#cfc7b6" />
+<ellipse cx="136" cy="43.8" rx="3.3" ry="1.65" fill="#e8e2d4" />
+<polygon points="134.8,58.8 145,63.9 145,65.5 134.8,60.4" fill="#37363f" stroke="#37363f" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="154,59.4 145,63.9 145,65.5 154,61" fill="#2a2931" stroke="#2a2931" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="143.8,54.3 154,59.4 145,63.9 134.8,58.8" fill="#55545e" stroke="#55545e" stroke-width=".35" stroke-linejoin="round" />
+<ellipse cx="144.64" cy="58.92" rx="3.1" ry="1.5" fill="#d8c7a6" />
+<ellipse cx="144.64" cy="58.62" rx="2.9" ry="1.35" fill="#fffaf0" />
+<path d="M142.64 55.92Q142.84 58.92 144.64 58.92Q146.44 58.92 146.64 55.92Z" fill="#f3e8d2" />
+<ellipse cx="144.64" cy="55.92" rx="2" ry="1" fill="#fffaf0" />
+<ellipse cx="144.64" cy="56.02" rx="1.5" ry="0.7" fill="#5b3320" />
+<path d="M146.54 56.42q1.5 .2 0 1.5" fill="none" stroke="#fffaf0" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M130.8 29.2L117.8 84A17 7.5 0 0 0 151.8 84L138.8 29.2Z" fill="url(#cone)" />
+<ellipse cx="134.8" cy="29.2" rx="11" ry="9" fill="url(#glow)" />
+<path d="M134.8 25.2V18.2" fill="none" stroke="#2b2a31" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M130.4 29.2Q131.2 24.2 134.8 24.2Q138.4 24.2 139.2 29.2Z" fill="#c9523a" />
+<ellipse cx="134.8" cy="29.2" rx="4.4" ry="1.5" fill="#fff3c4" /></svg>

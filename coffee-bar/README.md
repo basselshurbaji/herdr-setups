@@ -1,0 +1,193 @@
+# Coffee Bar
+
+A layout for the [Herdr](https://herdr.dev) app. Every coding agent is a barista in an illustrated isometric
+café beside your terminals, and what they're doing tells you what the agent is doing.
+
+![Coffee Bar](preview.png)
+
+Early release: made on macOS with Herdr 0.1.21 and Claude Code, and not yet tried on many other setups.
+
+## Install
+
+```sh
+git clone https://github.com/basselshurbaji/herdr-setups && cd herdr-setups/coffee-bar
+tools/install.py --hooks --keys
+herdr-app do layout.switch '{"name":"coffee-bar"}'
+```
+
+If you added it from Herdr's gallery you have the layout and its mods, but not the theme or the hook: run the commands above for those.
+
+Without `--hooks` you get the four basic states only. With it, a hook is added to
+`~/.claude/settings.json` (backed up first, your other hooks are kept) and Claude Code sessions
+started afterwards show their stages. `tools/install.py --remove` takes everything out again.
+
+`--keys` adds these to `~/.config/herdr-app/keys.json` (backed up first, keys you already use are kept). They work in
+this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to the agent that has waited longest, ctrl-shift-r
+replies to it, ctrl-shift-p opens your pull requests. Click **Demo** in the café's header for a made-up shift.
+
+## Who's doing what
+
+Light follows work. The café is dim, and a station lights up only while someone is working at it. Idle agents
+sit on the sofa in the dark, asleep after an hour. The room shows names only; the tickets below it say the rest.
+
+| Ticket says | Barista |
+|---|---|
+| Idle, Asleep | On the sofa |
+| Needs you | Holds up a ticket by the bell, with a red name |
+| Ready | At the pickup counter with a finished cup |
+| Thinking | At the till, taking the order |
+| Reading | Weighs beans |
+| Running | Grinds |
+| Editing | At the espresso machine |
+| Testing | Measures the shot |
+| Reviewing | At the tasting table, with a stamped bag for the verdict |
+| Benchmarking, Tuning | At the test bench, with timings such as `420ms → 310ms` |
+| Hit an error | Spills the shot |
+| Compacting | Empties the knock box |
+
+Subagents are trainees alongside, up to three. A commit is a to-go cup for 20 seconds.
+
+Idle, Needs you and Ready come from Herdr and work for any agent that reports its status to it. The rest need
+the Claude Code hook; other agents simply say "Working".
+
+- **Reviewing** starts with `gh pr diff`, `gh pr review`, `gh pr checkout`, a GitHub review tool or
+  `/code-review`, and lasts until the agent edits a file or ends its turn.
+- **Benchmarking** starts with hyperfine, k6, wrk, autocannon, `go test -bench`, `cargo bench`,
+  `vitest bench`, `pytest --benchmark-only` or an `npm run bench`, and lasts the whole turn. Timings
+  are read from hyperfine and `go test -bench` only.
+- A stage stays on for at least 3 seconds, so nobody twitches between stations.
+
+## New agent
+
+**+ New agent** at the bottom of the café asks for the device (this computer or a machine you added to Herdr), which of the
+agents installed there, the folder, and a first task if you have one. Type to search your recent folders and the ones
+beside them, or type a path. If the folder already has a space the agent opens there as a tab, otherwise in a new space.
+
+For Claude Code it also lists the folder's earlier sessions, from the terminal or the Claude desktop app. Pick one to
+carry on with it. If it's still open somewhere else, it is closed there first (the dialog says so before you press),
+because two programs can't share a session; if it's already in Herdr you're taken to it.
+
+To open it from the keyboard, bind a key to `coffee-bar.new` as in `KEYS.json`.
+
+**Let it use Chrome** starts Claude Code with `--chrome`, so it can test in your browser. It needs the Claude in Chrome
+extension, and is remembered per device.
+
+## When someone needs you
+
+- The Dock icon shows how many agents are asking something or have finished, and Herdr's alerts also appear as system
+  notifications while you're in another app (macOS and Linux). Clicking a system notification doesn't open the agent;
+  ctrl-shift-n does. Settings > Look > Alerts outside Herdr turns both off.
+- The ticket says what it's asking. **Reply** shows the end of the agent's screen with its choices as buttons, or a
+  message box with your quick replies, without leaving your terminal. A choice is sent only if the same question is
+  still there, and a message is never typed into a question. Questions with tick boxes are answered in the terminal.
+
+## Pull requests
+
+The branch icon in the footer counts the ones waiting for your review, across repos. It opens them beside your own open ones.
+Filter by repo or author, or type part of a title, a number or a state such as `conflicts`. The repo and author you pick are remembered.
+The button beside each one continues the work:
+
+- **Resume session** opens the Claude Code session that worked on that PR last, found in Claude Code's own logs. If it's open in the Claude app
+  or another terminal, the button says **Move here** (or **Stop and move** while it's working) and closes it there first.
+- **New session**, when there is none, starts an agent that reads the PR, says where it stands and waits for you. It's asked not to change files or
+  post anything yet. It starts in your copy of the repo, looked for next to the folders you have open; if there is none it asks once.
+- **Go to agent** when it's already open in Herdr.
+
+## Going home
+
+When agents have been idle for a day, or their PR was merged or closed and they've rested half an hour, a line under **Off duty**
+offers to close them together. You pick who. Pinned agents and the one you're looking at are never offered.
+
+## Your settings
+
+Optional, in `~/.config/coffee-bar/settings.json`, read while it runs. Start from `settings.example.json`.
+
+| Key | What it's for |
+|---|---|
+| `quickReplies` | Up to four ready messages in the Reply dialog |
+| `tidyAfterHours` | How long idle before an agent could go home (24) |
+| `ask.pr`, `ask.task` | Your own wording for those requests, such as `/newpr` or a project to use. `{task}`, `{pr}`, `{a}` ("a Jira ticket") and `{tracker}` are filled in |
+| `costWarn` | Dollars at which a session's cost turns amber |
+| `previews` | Per repo, the address of a branch's preview, with `{branch}` or `{slug}` (lowercase, dashes). Deployments reported to GitHub, as Vercel and Netlify do, are found without it |
+| `pullRequests.hide` | Repos or owners to leave out |
+| `pullRequests.folders` | Where a repo is, if it isn't found |
+| `pullRequests.start` | Your own first message for a new session on a PR, with `{url}`, `{number}`, `{repo}` |
+
+## No sidebar
+
+The café takes its place. Click a ticket to go to that agent, and a row under **Other spaces** to go to a space without
+one. Agents on another machine say which. The footer has search, devices and settings. Herdr's sidebar is only hidden:
+the button left of the tabs or cmd-b brings it back.
+
+## Tickets
+
+- What the agent has in hand: a file name, or Claude's own description of the command.
+- Pictures of the tools in hand: bright while running, dim for 45 seconds after. Terminal, files, search, web, browser, git, GitHub, Docker,
+  Kubernetes, Slack, Asana, Notion, Figma, Linear, Datadog, Sentry, helpers, and a plug for any other connected tool.
+- The browser it works in, as that browser's own icon (Chrome, Dia, Edge, a Playwright test browser...), on the ticket and beside its name in
+  the room. **Click it** to bring that very window to the front (macOS; also in the three-dot menu). It finds windows opened by a script,
+  and your own browser when Claude in Chrome uses it. A browser running without a window is a plain picture you can't click.
+- Its to-do list as a progress bar, and a thin strip of its last 15 minutes.
+- **PR** the session itself opened or worked on last, whatever branch the folder has checked out: failing or running checks, conflicts, review, merged. Uses `gh`. Click to open it.
+- Its **task**, in Asana, Jira, Linear or GitHub issues: linked in the prompt, created by the agent, or in the PR's description. Click to open it.
+  To see whether an Asana task is open, done or overdue, put a [personal access token](https://app.asana.com/0/my-apps) in `~/.config/coffee-bar/asana-token`
+  and `chmod 600` it. Without one it says "linked".
+- Uncommitted files, commits to push or pull, and the size of Claude's context.
+- **Cost** of each Claude Code session, with the total of the open ones in the header. Off until you run `tools/install.py --cost` and turn on
+  Settings > Look > Cost. It's Claude Code's own figure at API prices, so on a subscription it isn't what you pay. Other agents, and those on
+  other machines, show none. It comes through Claude Code's status line; if you have one, it's kept and shown as before.
+- **+ Open PR** when there is work without a pull request, and **+ Asana task** (or Jira ticket, Linear issue, GitHub issue) when no task is linked.
+  They show the request in the Reply box; you can add to it, then send it, and the agent does it with the tools it has. Choose where your tasks are
+  in Settings > Look > Tasks. It's off until you do.
+- **Preview** of the PR's branch. Click to open it.
+- The three dots open a menu: reply, the PR, the preview (without a PR, of the branch the folder is on, which it names). **Go home** closes the session: it asks once more, ends the program, and the barista walks out. Claude Code
+  keeps the conversation, so `claude --resume` brings it back.
+
+## Names
+
+Each agent gets an old Arabic name (Antarah, Abla, Hatim, Zarqa...) and a face when it starts, and keeps both
+until it closes, through Herdr restarts and layout switches. Settings > Look writes them in Arabic script instead.
+Beside it is the session's name and its repo, or its folder outside a repo: `Fix login - shop`. A name you give the
+pane wins over the session's own title.
+
+## Good to know
+
+- It runs programs: `gh`, `git`, `ps`, `python3`, `sh`, `claude`, and on macOS `osascript` and `open`. It reads the end of an agent's screen to show
+  its question, and Claude Code's saved sessions to list the ones in a folder. It types into an agent only when you press something.
+
+- The hook writes `~/.local/state/coffee-bar/<terminal>.json`, readable only by you: kind of activity, the file name
+  or site in hand, Claude's description of a command, which kinds of tools ran, counts, timings and the links of the session's PR and Asana task. Never prompts,
+  code, full paths or commands.
+- Network: `gh` asks GitHub about the session's PR every 90 seconds, and Asana is asked about a linked task every
+  3 minutes if you gave a token. Every 5 minutes it asks for the number of PRs
+  waiting for you and where a session's PR was deployed. Nothing else, and nothing while the window is hidden.
+- With `--cost`, a second small file per terminal holds one number, the session's cost.
+- To find an agent's browser it looks at the list of running programs every 5 seconds. Your own browser is only counted when Claude in Chrome used it.
+- Tool logos are from [Simple Icons](https://simpleicons.org) (CC0) and belong to their owners.
+- Agents on other machines show the basic states, without the hook's details.
+- **Expand** in the café's header makes it larger; dragging its left edge sets any width.
+- The window goes dark from 18:00 to 6:00.
+- Settings > Look has an Animations switch for still baristas.
+
+## Working on it
+
+The parts are separate mods. These work in any Herdr layout, without the café:
+
+| Mod | Use it with |
+|---|---|
+| `coffee-bar-prs` | `mod.open {"name":"coffee-bar-prs"}`, or "Pull requests" in the command palette |
+| `coffee-bar-reply` | `mod.open {"name":"coffee-bar-reply"}` for whoever has waited longest, or props `{terminal, title, quick}` |
+| `coffee-bar-toast` | `"toast": "coffee-bar-toast"` in a layout |
+| `coffee-bar-tidy` | `openOverlay` with props `{items, command}` |
+| `coffee-bar-new` | `mod.open {"name":"coffee-bar-new"}` |
+
+```sh
+node tools/art.mjs                       # redraw the art
+node --test test/*.mjs                   # poses, places, timing
+python3 test/test_hook.py                # the hook and the installer
+python3 test/test_sessions.py            # finding and closing sessions
+herdr-app check "$PWD/mods/coffee-bar"   # load the mod in Herdr
+```
+
+`logic.js` decides poses and places, `names.js` who is who, `facts.js` reads git, GitHub and Asana, `tools.js` knows the tools and browsers, `coffee-bar-menu` is the menu (add to `actions()` and `obey()` in `main.js`), `main.js` draws, `tools/art.mjs` makes every picture (SVG). The layout is
+Herdr's own `main` layout with one more column, so the tabs and the hidden sidebar are Herdr's.

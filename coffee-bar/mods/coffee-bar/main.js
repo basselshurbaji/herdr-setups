@@ -1,0 +1,553 @@
+import { View, div, image, svg } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
+import { ROOM, CELL, POSES, ACT, OFF, wanted, settle, seat, zoneOf, project, spread, timeline, duration, ago, task } from "./logic.js";
+import { hire, release, repoName, folderName } from "./names.js";
+import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, homeward, money, AT_API } from "./facts.js";
+import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
+import { parse, waiting } from "./screen.js";
+import { TRACKERS, findTask, taskSays, request, unshared } from "./trackers.js";
+import { demoAgents } from "./demo.js";
+
+const ART = "mods/coffee-bar/art/";
+const WALK = 900;
+const CREW = "coffee-bar.crew"; // shared key: names outlive restarts and layout switches
+const GONE = 60e3;              // a terminal without an agent this long has closed it
+const NORMAL = 600, BIG = 900;  // the café column, px
+const URGENT = { blocked: 0, done: 1, working: 2, idle: 3 };
+const DOOR = { x: 9.6, y: 9.5 }, BYE = 1800; // the way out, and how long the walk there takes
+const INK = "#1d1512";
+const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3 }; // how often to ask again
+
+export default class CoffeeBar extends View {
+  init(_props, cx) {
+    this.size = { width: NORMAL, height: 900 };
+    this.demo = !!props()?.demo;
+    this.acts = {};      // terminal -> what the hook last wrote
+    this.costs = {};     // terminal -> dollars so far, from the status line
+    this.shown = {};     // terminal -> { pose, since }
+    this.spots = {};     // terminal -> floor spot
+    this.walking = {};   // terminal -> walking until (ms)
+    this.leaving = {};   // terminal -> { a, who, at }: sent home, on the way out
+    this.sure = null;    // { id, until }: "Go home" was chosen once
+    this.key = "";
+    this.crew = shared(CREW) ?? {}; // terminal -> { name, arabic, look }
+    this.saved = this.crew;
+    this.demoCrew = {};
+    this.seen = {};      // terminal -> when it last had an agent (ms)
+    this.known = {};     // "git:machine:folder" and the like -> { value, at }
+    this.asking = new Set();
+    this.born = Date.now();
+    if (checking()) return;
+    // After an update the old copy still gets one command. It passes that on to the new copy and stops.
+    const me = (globalThis.coffeeBar = {});
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const command = await nextCommand();
+        if (globalThis.coffeeBar !== me) return void run(`coffee-bar.${command}`);
+        try { this.obey(command, cx); } catch (e) { console.error(e); }
+      }
+    });
+    // The hook's files and the 3 s stage hold both need a clock. It redraws only when something changed.
+    cx.timer.every(1000, (cx) => {
+      this.badge();
+      if (window()?.visible === false) return;
+      cx.spawn(async (cx) => { await this.read(); this.payroll(); if (this.step()) cx.notify(); });
+      cx.spawn(async () => { await this.look(); }); // slow answers must not hold up the baristas
+    });
+  }
+
+  close() { setBadge(null); }
+
+  /** How many agents wait for you, on the Dock icon. Counts while the window is hidden too. */
+  badge() {
+    const n = layoutOptions().alerts === false ? 0 : waiting(agents()).length, text = n ? String(n) : null;
+    if (text !== this.badged) setBadge(this.badged = text);
+  }
+
+  /** What the person set in ~/.config/coffee-bar/settings.json. */
+  get own() { return this.known.settings?.value ?? {}; }
+
+  // Someone on the way out is no longer on shift. If the program refuses to end, they are back after 5 s.
+  list() { return (this.demo ? demoAgents(Date.now()) : agents()).filter((a) => !(Date.now() - this.leaving[a.address]?.at < 5000)); }
+
+  /** Ends the agent's program and lets its barista walk out. */
+  leave(a, cx) {
+    this.leaving[a.address] = { a, who: this.who(a), at: Date.now() };
+    this.sure = null;
+    if (!a.demo) run("terminal.kill", { terminal: a.address });
+    cx.notify();
+  }
+
+  async read() {
+    if (this.demo) return;
+    const next = {}, costs = {}, dir = `${home()}/.local/state/coffee-bar`;
+    await Promise.all(agents().map(async (a) => {
+      // Agents on other machines (vps/t7) have no file here: they get the plain states.
+      if (!/^t[0-9a-z]+$/i.test(a.address)) return;
+      try { const text = await readTextFile(`${dir}/${a.address}.json`); if (text) next[a.address] = JSON.parse(text); } catch { /* half-written or gone */ }
+      if (layoutOptions().cost === true) try { const { usd } = JSON.parse(await readTextFile(`${dir}/${a.address}.cost.json`)); if (usd >= 0) costs[a.address] = usd; } catch { /* none noted */ }
+    }));
+    this.acts = next; this.costs = costs;
+  }
+
+  /** Asks once, then again when the answer is `every` ms old. `fetcher` returns undefined to keep the old answer. */
+  async ask(key, every, fetcher) {
+    const old = this.known[key];
+    if (this.asking.has(key) || (old && Date.now() - old.at < every)) return;
+    this.asking.add(key);
+    let value;
+    try { value = await fetcher(); } catch { /* not installed, offline, or the machine is away */ }
+    this.known[key] = { value: value === undefined ? old?.value : value, at: Date.now() };
+    this.asking.delete(key);
+  }
+
+  async look() {
+    if (this.demo) return;
+    await this.ask("settings", EVERY.settings, async () => JSON.parse((await readTextFile(`${home()}/.config/coffee-bar/settings.json`)) ?? "{}"));
+    const asked = agents().filter((a) => a.status === "blocked").map((a) => this.ask(`q:${a.address}:${a.since}`, EVERY.question, async () => { const r = await hc(["read", a.address]); return r.code === 0 ? parse(r.stdout).about : undefined; }));
+    const windows = window()?.platform === "windows" ? null : this.windows();
+    const count = this.ask("prs", EVERY.prs, async () => {
+      const less = (this.own.pullRequests?.hide ?? []).filter((h) => /^[\w.-]+(\/[\w.-]+)?$/.test(h)).map((h) => ` -${h.includes("/") ? "repo" : "org"}:${h}`).join("");
+      const r = await exec("gh", ["api", "graphql", "-f", "query=query($q:String!){search(query:$q,type:ISSUE,first:1){issueCount}}", "-f", `q=is:pr is:open archived:false review-requested:@me${less}`], { timeout: 20000 });
+      return r.code === 0 ? JSON.parse(r.stdout).data.search.issueCount : undefined;
+    });
+    const linked = [...new Set(agents().map((a) => this.act(a)?.pr).filter(Boolean))], deploys = linked.map((url) => this.ask("deploy:" + url, EVERY.deploy, async () => {
+      const r = await exec("gh", ["api", "graphql", "-f", DEPLOYS, "-f", `url=${url}`], { timeout: 20000 });
+      return r.code === 0 ? deployed(r.stdout) : undefined;
+    }));
+    const prs = agents().map((a) => this.act(a)?.pr).filter(Boolean).map((url) => this.ask("pr:" + url, EVERY.pr, async () => {
+      const r = await exec("gh", ["pr", "view", url, "--json", PR_FIELDS], { timeout: 20000 });
+      return r.code === 0 ? prFacts(JSON.parse(r.stdout)) : undefined;
+    }));
+    const links = new Map(agents().map((a) => this.facts(a).task).filter((x) => ["asana", "github"].includes(x?.kind)).map((x) => [x.url, x]));
+    const tasks = [...links.values()].map((x) => this.ask("task:" + x.url, EVERY.task, () => (x.kind === "asana" ? this.asana(x.id) : this.issue(x.url))));
+    await Promise.all([...asked, windows, count, ...deploys, ...prs, ...tasks, ...agents().map(async (a) => {
+      const { cwd, on, key } = this.where(a);
+      if (!cwd) return;
+      const sh = (cmd, args, timeout) => exec(cmd, args, { cwd, on, timeout });
+      await this.ask("repo:" + key, EVERY.repo, async () => { const r = await sh("git", ["rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"], 5000); return r.stdout.trim() ? repoName(r.stdout) : ""; });
+      if (!this.known["repo:" + key]?.value) return;
+      await this.ask("origin:" + key, EVERY.repo, async () => repoOf((await sh("git", ["remote", "get-url", "origin"], 5000)).stdout));
+      await this.ask("git:" + key, EVERY.git, async () => { const r = await sh("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch"], 10000); return r.code === 0 ? gitFacts(r.stdout) : undefined; });
+    })]);
+  }
+
+  /** Which agents on this computer have a browser open. */
+  async windows() {
+    const here = agents().map((a) => a.address).filter((id) => !id.includes("/"));
+    await Promise.all(here.map((id) => this.ask("pid:" + id, 864e5, async () => { const r = await hc(["get", id, "--json"]); return r.code === 0 ? JSON.parse(r.stdout).pid : undefined; })));
+    await this.ask("browsers", EVERY.ps, async () => { const r = await exec("ps", ["-axo", "pid=,ppid=,command="], { timeout: 5000 }); return r.code === 0 ? browsers(r.stdout, Object.fromEntries(here.map((id) => [id, this.known["pid:" + id]?.value]))) : undefined; });
+    if (window()?.platform !== "macos") return;
+    const apps = new Set(agents().map((a) => this.browser(a)?.app).filter(Boolean));
+    await Promise.all([...apps].map((app) => this.ask("icon:" + app, 864e5, async () => {
+      const file = `coffee-bar/browsers/${app.split("/").pop().replace(/[^\w.-]+/g, "-")}.png`, r = await exec("osascript", ["-l", "JavaScript", "-e", ICON, app, `${appHome()}/${file}`], { timeout: 10000 });
+      return r.stdout.trim() === "true" ? file : undefined;
+    })));
+  }
+
+  /** The browser an agent works in: one its programs opened, or yours through Claude in Chrome. */
+  browser(a) {
+    if (a.demo) return a.act?.browser ?? null;
+    if (a.address.includes("/")) return null;
+    const act = this.act(a);
+    return this.known.browsers?.value?.[a.address] ?? (Date.now() - (act?.tools?.chrome ?? 0) < 300e3 ? { app: "/Applications/Google Chrome.app", name: "Google Chrome", ...this.known.browsers?.value?.[""], yours: true } : null);
+  }
+  reachable(b) { return !!b && !b.hidden && window()?.platform === "macos"; }
+  /** Brings that browser's window to the front. */
+  front(a, cx) {
+    const b = this.browser(a);
+    if (a.demo || !this.reachable(b)) return;
+    (b.pid ? exec("osascript", ["-l", "JavaScript", "-e", FRONT, String(b.pid)], { timeout: 8000 }) : exec("open", ["-a", b.app])).then((r) => {
+      if (r.code === 0 && !/gone|false/.test(r.stdout)) return;
+      delete this.known.browsers; cx?.notify();
+      notify({ title: `${b.name} isn't open any more`, body: `${this.name(a)} may have closed it.` });
+    }).catch(() => {});
+  }
+
+  /** The icon of the browser an agent works in. Pressing it shows the window. */
+  window(a, size, t) {
+    const b = this.browser(a);
+    if (!b) return null;
+    const file = this.known["icon:" + b.app]?.value, can = this.reachable(b) && !a.demo;
+    return div().id(`w${size}-${a.address}`).flex_none().p(2).rounded(5).tooltip(b.hidden ? "A browser without a window" : `Show ${b.name}`)
+      .when(can, (el) => el.cursor_pointer().hover((x) => x.bg(t.raised)).active((x) => x.opacity(0.6)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.front(a, cx); }))
+      .child(file ? image(file).size(size) : svg("mods/coffee-bar/tools/browser.svg").size(size - 2).text_color(b.hidden ? t.muted : t.foreground));
+  }
+  tools(a) { return a.status === "idle" ? [] : using(this.act(a), Date.now(), !!this.browser(a) && !this.browser(a).yours); }
+
+  /** Reads one task, if the person has put a token in ~/.config/coffee-bar/asana-token. */
+  async asana(id) {
+    const token = (await readTextFile(`${home()}/.config/coffee-bar/asana-token`))?.trim();
+    if (!token) return null;
+    const r = await fetch(`https://app.asana.com/api/1.0/tasks/${id}?opt_fields=completed,due_on`, { headers: { Authorization: `Bearer ${token}` } });
+    return r.ok ? (await r.json()).data : undefined;
+  }
+
+  async issue(url) { const r = await exec("gh", ["issue", "view", url, "--json", "state"], { timeout: 20000 }); return r.code === 0 ? JSON.parse(r.stdout) : undefined; }
+
+  /** Which tracker the person uses, from Settings > Look, or null. */
+  get tracker() { const t = layoutOptions().tracker; return t in TRACKERS ? t : null; }
+
+  where(a) {
+    const cwd = panes().find((p) => p.pane === a.pane)?.cwd ?? null, on = a.address.includes("/") ? a.address.slice(0, a.address.lastIndexOf("/")) : null;
+    return { cwd, on, key: `${on ?? ""}:${cwd}` };
+  }
+
+  /** Dollars this session has used, or null when unknown or not wanted. */
+  spent(a) { return layoutOptions().cost !== true ? null : (a.demo ? a.facts?.cost : this.costs[a.address]) ?? null; }
+
+  facts(a) {
+    const cost = this.spent(a), costWarn = Number(this.own.costWarn) || 0;
+    if (a.demo) return { ...a.facts, cost, costWarn };
+    const { key } = this.where(a), get = (k) => this.known[k]?.value ?? null, git = get("git:" + key);
+    const act = this.act(a), pr = act?.pr ? get("pr:" + act.pr) : null, link = act?.task || act?.asana ? findTask(act.task ?? `https://app.asana.com/0/0/${act.asana}`) : findTask(pr?.body, this.tracker);
+    const task = link && { ...link, name: TRACKERS[link.kind].name, says: taskSays(link, get("task:" + link.url)) };
+    const preview = pr?.state === "MERGED" || pr?.state === "CLOSED" ? null : pr ? previewUrl(this.own.previews, repoOf(pr.url), pr.branch) ?? get("deploy:" + act.pr) : null;
+    return { git, pr, task, context: act?.ctx, preview, cost, costWarn };
+  }
+
+  /** "session name" and "repo", or the folder outside a repo. */
+  label(a) {
+    if (a.demo) return { session: a.title, repo: a.space_name };
+    const w = this.where(a);
+    return { session: a.pane_name || task(a.title) || a.program?.name || "Agent", repo: this.known["repo:" + w.key]?.value || folderName(w.cwd, w.on ? null : home()) };
+  }
+
+  /** Lets go of the names of closed agents and saves the list. */
+  payroll() {
+    if (this.demo) return;
+    const now = Date.now(), all = terminals(), live = new Set(all.filter((x) => !x.state || x.state === "live").map((x) => x.address));
+    for (const a of agents()) this.seen[a.address] = now;
+    const ready = new Set(machines().filter((m) => m.layout === "ready").map((m) => m.name ?? ""));
+    this.crew = release(this.crew, (id) => {
+      const machine = id.includes("/") ? id.slice(0, id.lastIndexOf("/")) : "";
+      if (!all.length || !ready.has(machine) || now - this.born < 15e3) return false; // still loading, or away: keep
+      return !live.has(id) || now - (this.seen[id] ?? this.born) > GONE;
+    });
+    if (this.crew !== this.saved) { this.saved = this.crew; setShared(CREW, this.crew); }
+  }
+
+  /** The question a blocked agent has on its screen. */
+  question(a) { return a.demo ? a.act?.question ?? "" : this.known[`q:${a.address}:${a.since}`]?.value ?? ""; }
+
+  /** Off-duty agents that could be closed. */
+  home() {
+    return this.list().flatMap((a) => {
+      const { pr, git } = this.facts(a), why = homeward(a, pr, Date.now(), this.own.tidyAfterHours);
+      return why ? [{ id: a.address, name: this.name(a), label: Object.values(this.label(a)).filter(Boolean).join(" - "), why, note: git?.dirty ? `${git.dirty} uncommitted` : git?.ahead ? `${git.ahead} to push` : "" }] : [];
+    });
+  }
+
+  who(a) { return (a.demo ? this.demoCrew : this.crew)[a.address]; }
+  name(a) { const c = this.who(a); return layoutOptions().names === "arabic" ? c.arabic : c.name; }
+
+  act(a) {
+    const act = a.demo ? a.act : this.acts[a.address];
+    // A file left by an earlier program in the same terminal must not colour a different agent.
+    return act && (a.demo || !a.app || /claude/i.test(a.app)) ? act : null;
+  }
+
+  /** Works out poses and places; true when the picture changed. */
+  step() {
+    const now = Date.now(), list = this.list(), shown = {}, ids = list.map((a) => a.address);
+    if (this.demo) this.demoCrew = hire(this.demoCrew, ids); else this.crew = hire(this.crew, ids);
+    for (const a of list) shown[a.address] = settle(this.shown[a.address], wanted(a.status, this.act(a), now, a.since), now);
+    const spots = seat(list.map((a) => ({ id: a.address, pose: shown[a.address].pose })), this.spots);
+    const walking = {};
+    for (const a of list) {
+      const id = a.address, old = this.spots[id], s = spots[id];
+      if (old && (old.x !== s.x || old.y !== s.y)) walking[id] = now + WALK;
+      else if (this.walking[id] > now) walking[id] = this.walking[id];
+    }
+    this.shown = shown; this.spots = spots; this.walking = walking;
+    const busy = list.some((a) => a.status !== "idle");
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.act(a)?.subs, this.act(a)?.steps, chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walking), this.sure?.until > now, Object.values(this.leaving).map((l) => [now - l.at < BYE, now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const changed = key !== this.key; this.key = key;
+    return changed;
+  }
+
+  /** What an agent is doing: a word, its color, and what it's doing it to. */
+  says(a) {
+    const pose = this.shown[a.address].pose, act = this.act(a), b = act?.bench, { say, color } = ACT[pose];
+    if (a.status !== "working") return { pose, say, color, what: a.status === "blocked" ? this.question(a) : "" };
+    if (!act) return { pose, say: "Working", color, what: "" };
+    let what = pose === "order" || pose === "knock" ? "" : act.what ?? "";
+    if (pose === "cup" && act.verdict) what = { approved: "approved it", changes: "asked for changes", comment: "left notes" }[act.verdict];
+    if ((pose === "dial" || pose === "pull") && b) what = b.runs > 1 ? `${duration(b.first)} → ${duration(b.last)}${b.verdict === "worse" ? `, best ${duration(b.best)}` : ""}` : `${duration(b.first)} to beat`;
+    return { pose, say, color, what };
+  }
+
+  go(a) { if (!a.demo) run("agent.focus", { terminal: a.address }); }
+
+  // ---------- the room ----------
+  tall(a) { return a.status === "idle" ? 1.05 : 1.22; }
+
+  sprite(a, k) {
+    const id = a.address, pose = this.walking[id] ? "walk" : this.shown[id].pose, off = OFF.includes(pose);
+    const look = this.who(a).look, col = POSES.indexOf(pose) * 2, w = CELL.w * k, h = CELL.h * k, still = layoutOptions().animations === false;
+    const period = pose === "walk" ? 260 : off ? 3600 : pose === "done" ? 1300 : 560;
+    const frame = (f) => div().id(`f${f}-${id}`).absolute().left(0).top(0).w(w).h(h).overflow_hidden()
+      .child(image(`${ART}barista-${look}.svg`).absolute().left(-(col + f) * w).top(0).w(w * POSES.length * 2).h(h));
+    if (still) return frame(0);
+    // Far past 0 and 1, so the swap between the two frames is a cut and not a fade.
+    const swap = (el, up) => el.loop("opacity", { from: up ? -8 : 9, to: up ? 9 : -8, period, easing: "linear" });
+    const body = div().id(`s-${id}`).absolute().left(0).top(0).w(w).h(h).child(swap(frame(0), false)).child(swap(frame(1), true));
+    return off ? body : body.loop("top", { from: 0, to: -0.9 * k, period: pose === "walk" ? 260 : 1120 });
+  }
+
+  barista(a, s) {
+    const id = a.address, spot = this.spots[id], [x, y] = project(spot.x, spot.y), k = s * this.tall(a), w = CELL.w * k, h = CELL.h * k;
+    const act = this.act(a), pose = this.shown[id].pose, still = layoutOptions().animations === false;
+    const subs = Math.min(3, a.status === "working" ? act?.subs ?? 0 : 0);
+    const sign = act?.mode === "review" && ["approved", "changes"].includes(act.verdict) ? act.verdict : act?.commitT && Date.now() - act.commitT < 20000 ? "commit" : null;
+    return div().id(`b-${id}`).absolute().left(x * s - w / 2).top(y * s - h + 2 * k).w(w).h(h).cursor_pointer()
+      .transition("left", { duration: WALK, easing: "ease-in-out" }).transition("top", { duration: WALK, easing: "ease-in-out" })
+      .tooltip(`${this.name(a)}: ${Object.values(this.label(a)).filter(Boolean).join(" - ")}`).on_click(() => this.go(a))
+      .children(Array.from({ length: subs }, (_, i) => image(`${ART}trainee.svg`).absolute().left(-10 * k + i * 15 * k).top(h - 15 * k).w(10 * k).h(15 * k)))
+      .child(this.sprite(a, k))
+      .when(pose === "rest" && !this.walking[id], (el) => el.child(div().id(`z-${id}`).absolute().left(w * 0.68).top(h * 0.06).text_size(5.5 * s).font_semibold().text_color("#aeb6d8").whitespace_nowrap().frames(still ? ["z z"] : ["z", "z z", "z z z", ""], 900)))
+      .when(!!sign, (el) => el.child(image(`${ART}${sign}.svg`).absolute().left(w - 5 * k).top(6 * k).w(9 * k).h(11 * k)));
+  }
+
+  /** A small name over everyone who isn't idle. What they're doing is in the tickets. */
+  tags(list, s) {
+    const arabic = layoutOptions().names === "arabic", slide = (el) => el.transition("left", { duration: WALK, easing: "ease-in-out" }).transition("top", { duration: WALK, easing: "ease-in-out" });
+    const boxes = list.filter((a) => a.status !== "idle").map((a) => {
+      const spot = this.spots[a.address], [x, y] = project(spot.x, spot.y), name = this.name(a), web = a.status !== "idle" && !!this.browser(a);
+      return { id: a.address, x: x * s, y: (y - CELL.h * this.tall(a) + (a.status === "blocked" ? -2 : 1)) * s, w: name.length * (arabic ? 6 : 6.6) + 26 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status };
+    });
+    return spread(boxes, ROOM.w * s).map((b) => { const loud = b.status === "blocked";
+      return slide(h_flex().id(`p-${b.id}`)).absolute().left(b.x - b.w / 2).top(b.y - b.h).w(b.w).h(b.h).gap(5).justify_center().items_center().rounded(6).bg(loud ? ACT.blocked.color : INK + "cc")
+        .when(!loud, (el) => el.child(div().w(5).h(5).rounded_full().flex_none().bg(b.status === "done" ? ACT.done.color : "#e9c98f")))
+        .child(div().text_size(11).whitespace_nowrap().text_color(loud ? INK : "#eadfd2").child(b.name)).when(!!b.a, (el) => el.child(this.window(b.a, 14, theme()))); });
+  }
+
+  goodbye({ a, who }, s) {
+    const id = a.address, k = s * 1.22, w = CELL.w * k, h = CELL.h * k, [x, y] = project(DOOR.x, DOOR.y), col = POSES.indexOf("walk") * 2;
+    const still = layoutOptions().animations === false, slide = (el) => el.transition("left", { duration: BYE, easing: "linear" }).transition("top", { duration: BYE, easing: "linear" });
+    const frame = (f) => { const el = div().id(`f${f}-${id}`).absolute().left(0).top(0).w(w).h(h).overflow_hidden().child(image(`${ART}barista-${who.look}.svg`).absolute().left(-(col + f) * w).top(0).w(w * POSES.length * 2).h(h));
+      return still ? el : el.loop("opacity", { from: f ? -8 : 9, to: f ? 9 : -8, period: 260, easing: "linear" }); };
+    return slide(div().id(`b-${id}`)).absolute().left(x * s - w / 2).top(y * s - h + 2 * k).w(w).h(h).child(frame(0)).when(!still, (el) => el.child(frame(1)))
+      .child(div().absolute().left(w / 2 - 45).top(-20).w(90).h(20).flex().items_center().justify_center().rounded(8).bg(INK + "f2").text_size(12).text_color("#fff4dc").whitespace_nowrap().child(layoutOptions().names === "arabic" ? "مع السلامة" : "Ma'a salama"));
+  }
+
+  scene(list, s) {
+    const full = (name) => image(`${ART}${name}.svg`).absolute().left(0).top(0).w(ROOM.w * s).h(ROOM.h * s);
+    // Light follows work: a station is lit only while someone is at it.
+    const lit = new Set(list.map((a) => zoneOf(this.shown[a.address].pose))), open = list.some((a) => a.status !== "idle");
+    const hour = new Date().getHours(), night = hour < 6 || hour >= 18, front = ["order", "done", "blocked"].some((z) => lit.has(z));
+    const things = list.map((a) => ({ d: this.spots[a.address].x + this.spots[a.address].y, el: () => this.barista(a, s) }));
+    for (const l of Object.values(this.leaving)) if (Date.now() - l.at < BYE) things.push({ d: 19, el: () => this.goodbye(l, s) });
+    things.push({ d: 10.5, el: () => full(lit.has("cup") ? "table-lit" : "table") }, { d: 14.2, el: () => full(lit.has("dial") ? "dial-lit" : "dial") }, { d: 18, el: () => full(front ? "front-lit" : "front") });
+    things.sort((a, b) => a.d - b.d); // painter's order: whatever stands further away goes first
+    return div().relative().w(ROOM.w * s).h(ROOM.h * s).flex_none().child(full("room")).child(full(night ? "night" : "day"))
+      .when(!night, (el) => el.child(full("sun"))).when(open, (el) => el.child(full("bulbs")))
+      .children(["weigh", "grind", "brew", "measure"].filter((z) => lit.has(z)).map((z) => full("lit-" + z)))
+      .children(things.map((x) => x.el())).children(this.tags(list, s));
+  }
+
+  // ---------- the tickets ----------
+  portrait(a, k, color) {
+    return div().relative().w(16 * k).h(17 * k).flex_none().overflow_hidden().rounded(6).bg(color)
+      .child(image(`${ART}barista-${this.who(a).look}.svg`).absolute().left(-(POSES.indexOf("walk") * 2 * CELL.w + 4) * k).top(-1 * k).w(CELL.w * POSES.length * 2 * k).h(CELL.h * k));
+  }
+
+  /** "session name - repo": a long session name is cut short, the repo never is. */
+  job(a, t) {
+    const { session, repo } = this.label(a), on = a.demo ? null : this.where(a).on;
+    return h_flex().w_full().min_w(0).text_size(12).text_color(t.muted).child(div().min_w(0).truncate().child(session))
+      .when(!!repo, (el) => el.child(div().flex_none().whitespace_nowrap().child(`\u00a0- ${repo}`)))
+      .when(!!on, (el) => el.child(div().flex_none().whitespace_nowrap().text_color(t.dim).child(`\u00a0on ${on}`)));
+  }
+
+  /** What this session could still get: a pull request, a task. `sure` leaves out what we can't know, for the buttons. */
+  missing(a, sure) {
+    if (a.demo) return a.act?.missing ?? [];
+    const { git, pr, task } = this.facts(a), act = this.act(a), out = [];
+    if (sure && !act) return out;
+    if (!pr && !act?.pr && unshared(git)) out.push({ what: "pr", label: "Open PR" });
+    if (!task && this.tracker && (git || pr)) out.push({ what: "task", label: TRACKERS[this.tracker].one });
+    return out;
+  }
+  /** Opens the reply box with the request written, to send or change. */
+  request(a, what) { if (a.demo) return; const { pr, task } = this.facts(a); this.reply(a, request(what, { tracker: this.tracker, pr, task }, this.own.ask)); }
+
+  chips(a, t) {
+    const all = chips(this.facts(a)), more = this.shown[a.address].pose === "rest" ? [] : this.missing(a, true);
+    return all.length || more.length ? h_flex().w_full().flex_wrap().gap(5).children(all.map((c) => h_flex().id(`k-${c.id}-${a.address}`).px(7).py(2).gap(5).items_center().rounded(5).bg(t.raised).text_size(11)
+      .when(!!c.label, (el) => el.child(div().text_color(t.foreground).child(c.label))).child(div().text_color(c.color).child(c.text)).when(!!c.tip, (el) => el.tooltip(c.tip))
+      .when(!!c.url && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_click((_e, cx) => { cx.stop_propagation(); this.open(c.url); }))))
+      .children(more.map(({ what, label }) => h_flex().id(`m-${what}-${a.address}`).px(7).py(1).gap(4).items_center().rounded(5).border(1).border_color(t.input).text_size(11).text_color(t.muted).cursor_pointer().tooltip(`Ask ${this.name(a)} for it`)
+        .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.request(a, what); }).child(div().child("+")).child(div().child(label)))) : null;
+  }
+
+  open(url) { exec(window()?.platform === "macos" ? "open" : window()?.platform === "windows" ? "explorer" : "xdg-open", [url]).catch(() => {}); }
+
+  /** What the three dots offer. Each command arrives in obey(). */
+  actions(a) {
+    const { pr, preview, git } = this.facts(a), id = a.address, branch = preview ? pr.branch : git?.branch, page = preview ?? (a.demo ? null : previewUrl(this.own.previews, this.known["origin:" + this.where(a).key]?.value, branch));
+    const b = this.browser(a), shown = this.reachable(b);
+    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...(pr ? [{ label: `Open PR #${pr.number}`, icon: "pr", command: `coffee-bar.open:${pr.url}` }] : []),
+      // Without a PR it's the branch the folder is on, which may be another session's: so it is named.
+      ...(page ? [{ label: branch ? `Preview ${branch}` : "Open preview", icon: "preview", command: `coffee-bar.open:${page}` }] : []), ...this.missing(a).map(({ what, label }) => ({ label: `Ask for ${what === "pr" ? "a PR" : TRACKERS[this.tracker].a}`, icon: what === "pr" ? "pr" : "task", command: `coffee-bar.ask-${what}:${id}` })), { label: "Go home", icon: "leave", command: `coffee-bar.leave:${id}` }];
+  }
+
+  menu(a) { openOverlay({ mod: "coffee-bar-menu", kind: "popup", width: 210, props: { items: this.actions(a) } }); }
+  reply(a, text) { if (!a.demo) openOverlay({ mod: "coffee-bar-reply", kind: "dialog", width: 640, height: 560, props: { terminal: a.address, title: `${this.name(a)}: ${this.label(a).session}`, quick: this.own.quickReplies, text } }); }
+  pulls() { openOverlay({ mod: "coffee-bar-prs", kind: "dialog", width: 760, height: 640, props: { agents: Object.fromEntries(agents().map((a) => [this.act(a)?.pr, a.address]).filter(([url]) => url)) } }); }
+  /** To whoever has waited longest; again for the one after. */
+  next() { const all = waiting(agents()), a = all.find((x) => !x.focused); if (a) this.go(a); }
+
+  obey(command, cx) {
+    const [, verb, id] = command.match(/^([^:]*):?(.*)$/);
+    if (verb === "new") openOverlay({ mod: "coffee-bar-new", kind: "dialog", width: 540 });
+    const a = this.list().find((x) => x.address === id);
+    if (verb === "next") this.next();
+    if (verb === "prs") this.pulls();
+    if (verb === "reply" && a) this.reply(a);
+    if (verb === "ask-pr" && a) this.request(a, "pr");
+    if (verb === "ask-task" && a) this.request(a, "task");
+    if (verb === "front" && a) this.front(a, cx);
+    if (verb === "open" && /^https?:\/\//.test(id)) this.open(id);
+    // Anyone who went back to work since the list was made stays.
+    if (verb === "leave-all") for (const x of this.list()) if (x.status === "idle" && id.split(",").includes(x.address)) this.leave(x, cx);
+    if (verb === "leave") { this.sure = { id, until: Date.now() + 8000 }; cx.notify(); }
+  }
+
+  dots(id, t, click) {
+    return h_flex().id(`more-${id}`).w(28).h(22).mr(-6).gap(3).items_center().justify_center().flex_none().rounded(6).cursor_pointer().tooltip("More")
+      .hover((x) => x.bg(t.raised)).active((x) => x.opacity(0.6)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); click(); })
+      .children([0, 1, 2].map(() => div().w(3).h(3).rounded_full().bg(t.muted)));
+  }
+
+  /** The three dots, or the question before a session closes. */
+  corner(a, t) {
+    const id = a.address, stop = (_e, cx) => cx.stop_propagation();
+    if (this.sure?.id !== id || this.sure.until < Date.now()) return this.dots(id, t, () => this.menu(a));
+    const press = (key, label, look, click) => div().id(`${key}-${id}`).h(22).px(8).flex().items_center().justify_center().flex_none().rounded(6).border(1).border_color(look.edge).bg(look.bg)
+      .text_size(11).whitespace_nowrap().text_color(look.text).cursor_pointer().hover((x) => x.bg(look.over).border_color(look.overEdge)).active((x) => x.bg(look.down).opacity(0.8))
+      .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); click(cx); }).child(label);
+    const plain = { text: t.muted, bg: "#00000000", edge: t.muted + "40", over: t.raised, overEdge: t.muted + "99", down: t.surface };
+    const red = { text: INK, bg: ACT.blocked.color, edge: ACT.blocked.color, over: "#ff8272", overEdge: "#ff8272", down: "#d94c3c" };
+    return h_flex().flex_none().gap(6).items_center()
+      .child(div().text_size(12).text_color(t.foreground).whitespace_nowrap().child(a.status === "working" ? "Still working. Close it?" : "Close this session?"))
+      .child(press("yes", "Close", red, (cx) => this.leave(a, cx))).child(press("no", "Stay", plain, (cx) => { this.sure = null; cx.notify(); }));
+  }
+
+  ticket(a, t, now) {
+    const { say, color, what } = this.says(a), act = this.act(a), steps = act?.steps, bar = timeline(act?.hist, now), row = this.chips(a, t), kit = this.kit(a, t);
+    return h_flex().id(`t-${a.address}`).w_full().p(10).gap(12).items_start().rounded(8).cursor_pointer()
+      .border(1).border_color(a.status !== "working" ? color : a.focused ? t.accent : t.border)
+      .bg(a.focused ? t.selected : t.surface).hover((x) => x.bg(t.hover)).on_click(() => this.go(a))
+      .child(this.portrait(a, 2.9, "#4d6b5f"))
+      .child(v_flex().flex_1().min_w(0).gap(4)
+        .child(h_flex().w_full().gap(7).items_center().text_size(15)
+          .child(div().font_semibold().text_color(t.foreground).flex_none().child(this.name(a)))
+          .child(div().font_semibold().flex_none().text_color(color).child(say))
+          .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(what))
+          .child(div().text_size(12).text_color(t.muted).flex_none().child(a.since ? ago(now - a.since) : "")))
+        .child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!kit, (el) => el.child(kit)).when(a.status !== "working" && this.sure?.id !== a.address, (el) => el.child(this.answer(a, t))).child(this.corner(a, t)))
+        .when(!!steps?.[1], (el) => el.child(h_flex().w_full().gap(8).items_center()
+          .child(div().relative().flex_1().h(4).rounded(2).overflow_hidden().bg(t.raised).child(div().absolute().left(0).top(0).h(4).w_full().child(h_flex().w_full().h(4)
+            .when(steps[0] > 0, (x) => x.child(div().flex_grow(steps[0]).h(4).bg(color))).when(steps[1] > steps[0], (x) => x.child(div().flex_grow(steps[1] - steps[0]).h(4))))))
+          .child(div().text_size(11).text_color(t.muted).flex_none().child(`${steps[0]} of ${steps[1]} steps`))))
+        .when(bar.length > 0, (el) => el.child(this.roast(a, bar, t)))
+        .when(!!row, (el) => el.child(row)));
+  }
+
+  /** Pictures of the tools in hand: bright while running, dim just after. */
+  kit(a, t) {
+    const own = this.window(a, 18, t), all = this.tools(a).filter(({ kind }) => !own || !["browser", "chrome"].includes(kind)).slice(0, 7);
+    return own || all.length ? h_flex().flex_none().gap(7).items_center().when(!!own, (el) => el.child(own)).children(all.map(({ kind, now }) => div().id(`u-${kind}-${a.address}`).flex_none().tooltip(TOOLS[kind] + (now ? "" : ", a moment ago"))
+      .child(svg(`mods/coffee-bar/tools/${kind}.svg`).size(14).text_color(now ? t.foreground : t.muted + "80")))) : null;
+  }
+
+  answer(a, t) {
+    return div().id(`a-${a.address}`).h(24).px(10).flex().items_center().flex_none().rounded(6).border(1).border_color(t.input).bg(t.raised).text_size(12).text_color(t.foreground).cursor_pointer()
+      .hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.reply(a); }).child("Reply");
+  }
+
+  /** The last 15 minutes, colored by what the agent was doing. */
+  roast(a, bar, t) {
+    const width = this.inner - 12 * 2 - 10 * 2 - 2 - 16 * 2.9 - 12;
+    return h_flex().id(`r-${a.address}`).w_full().h(4).rounded(2).overflow_hidden().opacity(0.55).bg(t.raised).tooltip("Last 15 minutes")
+      .children(bar.map((b) => div().flex_none().h(4).w(Math.max(0, b.share * width)).when(!!b.pose, (el) => el.bg(OFF.includes(b.pose) ? t.border : ACT[b.pose]?.color ?? t.border))));
+  }
+
+  offDuty(a, t, now) {
+    const row = this.chips(a, t), own = this.window(a, 18, t);
+    return h_flex().id(`o-${a.address}`).w_full().px(10).py(6).gap(10).items_start().rounded(6).cursor_pointer()
+      .when(a.focused, (el) => el.bg(t.selected)).hover((x) => x.bg(t.hover)).on_click(() => this.go(a))
+      .child(div().flex_none().opacity(0.6).child(this.portrait(a, 1.5, "#4a4a5c")))
+      .child(v_flex().flex_1().min_w(0).gap(4)
+        .child(h_flex().w_full().gap(8).items_center()
+          .child(div().text_size(13).text_color(t.muted).flex_none().child(this.name(a)))
+          .child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!own, (el) => el.child(own))
+          .child(div().text_size(12).text_color(t.muted).flex_none().child(`${ACT[this.shown[a.address].pose].say.toLowerCase()}${a.since ? ` ${ago(now - a.since)}` : ""}`)).child(this.corner(a, t)))
+        .when(!!row, (el) => el.child(row)));
+  }
+
+  button(id, label, on, t, click) {
+    return div().id(id).px(9).py(4).rounded(6).text_size(12).cursor_pointer().flex_none().text_color(on ? t.accent : t.muted)
+      .hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(click).child(label);
+  }
+
+  /** Stays at the bottom while the tickets scroll. More actions go in the same row. */
+  footer(t) {
+    const action = (id, label, click) => h_flex().id(id).flex_1().h(34).items_center().justify_center().rounded(8).border(1).border_color(t.border).bg(t.raised)
+      .text_size(13).font_medium().text_color(t.foreground).cursor_pointer().hover((x) => x.bg(t.hover)).active((x) => x.opacity(0.8)).on_click(click).child(label);
+    const reviews = this.demo ? 3 : this.known.prs?.value ?? 0;
+    const icon = (id, name, tip, click, dot) => h_flex().id(id).relative().w(34).h(34).items_center().justify_center().flex_none().rounded(8).text_color(t.muted).cursor_pointer().tooltip(tip)
+      .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(click).child(svg(name.includes("/") ? `mods/${name}.svg` : `mods/workspace-chrome/${name}.svg`).size(16)).when(!!dot, (el) => el.child(div().absolute().top(6).right(6).size(5).rounded_full().bg(t.accent)));
+    const { app, mode } = updates(), update = app.ready || (app.available && !(mode === "auto" && app.downloading));
+    return h_flex().w_full().flex_none().gap(4).items_center().px(12).py(10).border_t(1).border_color(t.border).child(action("new", "+ New agent", () => run("coffee-bar.new"))).child(div().w(4))
+      .child(h_flex().id("prs").h(34).px(9).gap(5).items_center().flex_none().rounded(8).text_color(t.muted).cursor_pointer().tooltip(reviews ? `${reviews} waiting for your review` : "Pull requests")
+        .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => this.pulls()).child(svg("mods/coffee-bar-menu/pr.svg").size(16)).when(reviews > 0, (el) => el.child(div().text_size(12).child(String(reviews)))))
+      .child(icon("search", "search", "Search or run", () => run("app.palette")))
+      .child(icon("devices", "monitor", "Devices", () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320, props: { menu: "machines" } })))
+      .child(icon("settings", "settings", update ? "Settings (update available)" : "Settings", () => run("app.settings"), update));
+  }
+
+  /** A space where no agent is at work: plain terminals, an editor, a server. */
+  place(s, t) {
+    return h_flex().id(`p-${s.id}`).w_full().h(34).flex_none().px(10).gap(8).items_center().rounded(6).cursor_pointer().when(s.active, (el) => el.bg(t.selected)).hover((x) => x.bg(t.hover)).on_click(() => run("space.select", { id: s.id }))
+      .child(svg("mods/workspace-chrome/terminal.svg").size(14).flex_none().text_color(t.dim))
+      .child(div().flex_none().max_w(220).truncate().text_size(13).text_color(s.active ? t.foreground : t.muted).child(s.name))
+      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child([s.branch, s.machine && `on ${s.machine}`].filter(Boolean).join(" ")))
+      .child(this.dots(`sp-${s.id}`, t, () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } })));
+  }
+
+  render(_cx) {
+    this.step();
+    const t = theme(), now = Date.now(), zoom = Number(settings().zoom) || 1, list = this.list();
+    const W = this.size.width / zoom, H = this.size.height / zoom, s = Math.max(0.4, Math.min((W - 12) / ROOM.w, (H * 0.6) / ROOM.h)), wide = W >= BIG - 40;
+    this.inner = W;
+    const by = (k) => list.filter((a) => a.status === k), head = (text) => div().px(4).pt(8).pb(2).text_size(12).text_color(t.muted).child(text);
+    const counts = [["blocked", "need you"], ["done", "ready"], ["working", "working"], ["idle", "idle"]].map(([k, word]) => [k, word, by(k).length]).filter((c) => c[2]);
+    const tint = { blocked: ACT.blocked.color, done: ACT.done.color, working: ACT.brew.color, idle: ACT.idle.color };
+    const on = list.filter((a) => a.status !== "idle").sort((a, b) => URGENT[a.status] - URGENT[b.status]), off = by("idle").sort((a, b) => (b.since ?? 0) - (a.since ?? 0));
+    const leavers = this.demo ? [] : this.home(), staffed = new Set(agents().map((a) => a.space)), rest = this.demo ? [] : spaces().filter((s) => !staffed.has(s.id)), away = this.demo ? [] : machines().filter((m) => m.name && m.layout === "unavailable");
+    const costs = list.map((a) => this.spent(a)).filter((c) => c != null), total = costs.reduce((x, y) => x + y, 0);
+    return v_flex().id("root").size_full().bg(t.chrome).overflow_hidden()
+      .on_size_change((size, cx) => { this.size = size; cx.notify(); })
+      .child(h_flex().h(46).pl(16).pr(8).gap(14).items_center().flex_none()
+        .child(div().text_size(16).font_semibold().text_color(t.foreground).flex_none().child("Coffee Bar"))
+        .child(h_flex().flex_1().min_w(0).gap(12).overflow_hidden().children(counts.map(([k, word, n]) => h_flex().id("n-" + k).gap(5).items_center().flex_none().when(k === "blocked" || k === "done", (el) => el.cursor_pointer().tooltip("Go to the one waiting longest").on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => this.next()))
+          .child(div().w(7).h(7).rounded_full().bg(tint[k])).child(div().text_size(12).text_color(k === "blocked" ? tint[k] : t.muted).child(`${n} ${k === "blocked" && n === 1 ? "needs you" : word}`)))))
+        .when(costs.length > 0, (el) => el.child(div().id("total").flex_none().text_size(12).text_color(t.muted).tooltip(`Used so far by the sessions open here, ${AT_API}`).child(money(total))))
+        .child(this.button("demo", this.demo ? "End demo" : "Demo", this.demo, t, (_e, cx) => { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.spots = {}; this.walking = {}; cx.notify(); }))
+        .child(this.button("size", wide ? "Shrink" : "Expand", false, t, () => run("layout.resize", { id: "cafe", px: wide ? NORMAL : BIG }))))
+      .child(h_flex().w_full().justify_center().flex_none().pt(4).child(this.scene(list, s)))
+      .child(v_flex().id("tickets").flex_1().min_h(0).w_full().px(12).pt(10).pb(12).gap(6).overflow_y_scrollbar()
+        .children(on.map((a) => this.ticket(a, t, now)))
+        .when(off.length > 0, (el) => el.child(head("Off duty")).children(off.map((a) => this.offDuty(a, t, now))))
+        .when(leavers.length > 0, (el) => el.child(h_flex().id("tidy").w_full().px(10).py(6).gap(8).items_center().rounded(6).cursor_pointer().hover((x) => x.bg(t.hover))
+          .on_click(() => openOverlay({ mod: "coffee-bar-tidy", kind: "dialog", width: 560, props: { items: leavers, command: "coffee-bar.leave-all" } }))
+          .child(svg("mods/coffee-bar-menu/leave.svg").size(14).flex_none().text_color(t.dim)).child(div().text_size(12).text_color(t.muted).child(`${leavers.length} could go home`))))
+        .when(rest.length > 0, (el) => el.child(head("Other spaces")).children(rest.map((s) => this.place(s, t))))
+        .children(away.map((m) => div().px(10).pt(6).text_size(12).text_color(t.dim).child(`${m.name} is offline`)))
+        .when(!list.length, (el) => el.child(div().px(4).text_size(13).text_color(t.muted).child("Nobody on shift. Start one below."))))
+      .child(this.footer(t));
+  }
+}

@@ -99,7 +99,7 @@ The button beside each one continues the work:
 
 ## Files and changes
 
-**Hatim / Files / Changes / PR Review** (the agent's own name first), with the lines added and removed, is always above the terminal. Files and Changes open in the terminal's place, at full size beside the café, for the folder of
+**Hatim / Files / Changes / Pull Request** (the agent's own name first), with the lines added and removed, is always above the terminal. Files and Changes open in the terminal's place, at full size beside the café, for the folder of
 the agent you're on. The first one is named after the agent, or **Terminal** for a plain shell. Pressing it, Escape, a ticket or a tab brings the terminal back.
 
 - **Changes** lists what's not committed by folder, with the diff beside it. On a branch, **Whole branch** shows everything since it began, also what
@@ -111,9 +111,9 @@ The last button of that bar, or ctrl-shift-c, hides the café and brings it back
 
 Herdr's own Files and Changes buttons, at the end of the tab row, are hidden while this layout shows. Other layouts keep them.
 
-## PR Review
+## Pull Request
 
-**PR Review**, in the same bar (ctrl-shift-m), has the unresolved review threads of the agent's PR. The ticket also says `3 comments` while there are some. It looks
+**Pull Request**, in the same bar (ctrl-shift-m), has the unresolved review threads of the agent's PR. The ticket also says `3 comments` while there are some. It looks
 again every 20 seconds while open, or when you press **Refresh**. It shows each thread
 with the code it's about. Tick the ones you want, then:
 
@@ -123,6 +123,9 @@ with the code it's about. Tick the ones you want, then:
 The agent is told to change the code only, and not to commit, push or post: replying and resolving is yours. The comments go to it as quotes, without
 parts GitHub hides. General PR comments aren't listed, since GitHub can't resolve them. Your PRs in the pull requests list show how many are unresolved.
 Nothing is sent, posted or resolved by itself.
+
+Without a pull request, but with work for one, it shows the request to open it (your own words, if `ask.pr` is in the settings). Add something if you like, then **Ask**
+sends it to the agent, which commits, pushes and opens it. The same goes for new work after a PR was merged or closed.
 
 ## Search
 

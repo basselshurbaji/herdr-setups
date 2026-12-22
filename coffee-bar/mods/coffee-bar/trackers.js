@@ -33,3 +33,5 @@ export function request(what, { tracker, task, pr }, own) {
 }
 /** Is there work a pull request could be opened for? */
 export const unshared = (git) => !!git && (git.dirty > 0 || git.ahead > 0 || !/^(main|master|\(detached\)|)$/.test(git.branch));
+/** Whether to offer opening one: there's work and no PR, or its PR is finished and there's work since. `url` is the PR's link, known before the rest of it. */
+export const wantsPr = (git, pr, url) => (pr ? ["MERGED", "CLOSED"].includes(pr.state) && !!git && (git.dirty > 0 || git.ahead > 0) : !url && unshared(git));

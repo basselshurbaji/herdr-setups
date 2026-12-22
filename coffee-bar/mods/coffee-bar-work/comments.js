@@ -1,8 +1,8 @@
-// The PR Review view: a pull request's unresolved review threads. Pick some, hand them to the agent, reply, resolve. `v` is the view of main.js.
+// The Pull Request view: its unresolved review threads. Pick some, hand them to the agent, reply, resolve. Without a pull request, asks the agent to open one. `v` is the view of main.js.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, hc, shared, setShared, settings, window } from "herdr";
-import { THREADS, RESOLVE, REOPEN, REPLY, threads, spot, handed, brief, code } from "./threads.js";
+import { THREADS, RESOLVE, REOPEN, REPLY, threads, spot, handed, brief, code, work } from "./threads.js";
 import { diffRows } from "./work.js";
 
 const EVERY = 20000;
@@ -12,14 +12,20 @@ const gh = async (query, vars) => { const r = await exec("gh", ["api", "graphql"
 /** { url, number, open } of the PR of the agent you're on. The café finds it out and shares it. */
 export const linked = (v) => shared("coffee-bar.threads")?.[v.pane()?.terminal] ?? null;
 
+/** { text, branch, dirty, ahead }: the request for a pull request, when there's work for one. From the café too. */
+const offered = (v) => shared("coffee-bar.offers")?.[v.pane()?.terminal] ?? null;
+
 export function init(v, cx) {
+  v.asked = {}; v.more = InputState.new({ placeholder: "Add something, like the base branch or \"as a draft\" (optional)" }); v.more.on("submit", (_e, cx) => request(v, cx));
   v.pr = null; v.ticked = new Set(); v.split = false; v.undo = [];
   v.reply = InputState.new({ placeholder: "Reply on GitHub" }); v.reply.on("change", (_e, cx) => cx.notify()); v.reply.on("submit", (_e, cx) => answer(v, cx));
   v.extra = InputState.new({ placeholder: "Add a note for the agent (optional)" }); v.extra.on("submit", (_e, cx) => hand(v, cx));
 }
 
 export function tick(v, cx) {
-  const url = linked(v)?.url ?? null;
+  const url = linked(v)?.url ?? null, who = v.pane()?.terminal ?? null, offer = JSON.stringify(offered(v));
+  if (who !== v.who) { v.who = who; v.note = ""; v.bad = false; v.more.set_value(""); cx.notify(); }
+  if (offer !== v.offer) { v.offer = offer; cx.notify(); }
   if (url !== v.url) { v.url = url; v.pr = null; v.ticked.clear(); v.undo = []; v.pickd = null; v.reply.set_value(""); v.note = ""; v.error = ""; v.at = 0; cx.notify(); }
   if (!url || v.busy || v.doing || Date.now() - v.at < EVERY) return;
   v.busy = true; cx.spawn(async (cx) => { await load(v); v.busy = false; cx.notify(); });
@@ -63,13 +69,24 @@ function resolve(v, list, cx) {
 }
 function reopen(v, cx) { const ids = v.undo; act(v, cx, async () => { try { for (const id of ids) { await gh(REOPEN, { id }); v.undo = v.undo.filter((x) => x !== id); } } finally { await load(v); } v.note = "Unresolved again."; }); }
 
+/** Types a message to the agent of a pane. Herdr refuses it while a question is on its screen. */
+async function send(pane, text) {
+  if (!pane?.program?.agent) throw new Error("There's no agent in this tab.");
+  const r = await hc(["send", pane.terminal, "--", text]);
+  if (r.code !== 0) throw new Error(/"kind":\s*"blocked"/.test(r.stdout + r.stderr) ? "It's asking something now. Answer that first." : "Couldn't send that.");
+}
+
+/** Asks the agent you're on to open a pull request. */
+function request(v, cx) {
+  const offer = offered(v), pane = v.pane(); if (!offer) return;
+  act(v, cx, async () => { await send(pane, [offer.text, v.more.value().trim()].filter(Boolean).join(" ")); v.asked[pane.terminal] = Date.now(); if (v.who === pane.terminal) v.more.set_value(""); });
+}
+
 /** Gives the picked threads to the agent you're on, which may split them over subagents of its own. */
 function hand(v, cx) {
   const list = picked(v), pane = v.pane(); if (!list.length || !v.pr) return;
   act(v, cx, async () => {
-    if (!pane?.program?.agent) throw new Error("There's no agent in this tab.");
-    const name = v.called(), r = await hc(["send", pane.terminal, "--", brief(list, { url: v.pr.url, branch: v.pr.branch, note: v.extra.value(), split: v.split })]);
-    if (r.code !== 0) throw new Error(/"kind":\s*"blocked"/.test(r.stdout + r.stderr) ? "It's asking something now. Answer that first." : "Couldn't send that.");
+    const name = v.called(); await send(pane, brief(list, { url: v.pr.url, branch: v.pr.branch, note: v.extra.value(), split: v.split }));
     const now = Object.fromEntries(list.map((x) => [x.id, { at: Date.now(), to: name }])), old = Object.entries(shared("coffee-bar.sent") ?? {}).filter(([id]) => !(id in now));
     setShared("coffee-bar.sent", Object.fromEntries([...old, ...Object.entries(now)].slice(-200)));
     v.note = `Sent to ${name}.`; v.ticked.clear(); v.extra.set_value("");
@@ -92,7 +109,7 @@ function bubble(c, t) {
 
 export function body(v, t, W) {
   const list = v.pr?.list ?? [], sent = shared("coffee-bar.sent"), x = list.find((y) => y.id === v.pickd), some = picked(v), n = some.length, name = v.called();
-  const words = !v.url ? "This agent has no pull request yet. Once it opens one, its review comments show here." : v.error || (!v.pr ? "Asking GitHub…" : !list.length ? "Every comment is resolved." : "");
+  const words = !v.url ? (!v.pane()?.program?.agent ? "There's no agent in this tab." : "No pull request yet, and no work to open one for. Once there is one, its review comments show here.") : v.error || (!v.pr ? "Asking GitHub…" : !list.length ? "Every comment is resolved." : "");
   const field = (state) => Input.new(state).h(30).px(10).rounded(7).border(1).border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground);
   const button = (id, label, can, main, click) => h_flex().id(id).h(30).px(12).items_center().flex_none().rounded(7).border(1).border_color(main && can ? t.solid : t.input).bg(main && can ? t.solid : t.raised).text_color(!can ? t.dim : main ? t.solid_foreground : t.foreground).text_size(12.5)
     .when(can, (el) => el.cursor_pointer().hover((s) => s.opacity(0.88)).on_click(click)).child(label);
@@ -103,6 +120,13 @@ export function body(v, t, W) {
       .child(div().pt(1).flex_none().child(box("t-" + y.id, on, () => (on ? v.ticked.delete(y.id) : v.ticked.add(y.id)))))
       .child(v_flex().flex_1().min_w(0).gap(2).child(h_flex().w_full().gap(8).text_size(12.5).child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(spot(y))).when(y.outdated, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child("outdated"))).when(!!to, (el) => el.child(div().flex_none().text_size(11).text_color(t.accent).child(`sent to ${to}`))))
         .child(div().w_full().truncate().text_size(12).text_color(t.muted).child(`${y.comments[0].by}: ${y.comments[0].text.replace(/\s+/g, " ")}`))); };
+  const offer = !v.url || (v.pr && !list.length && !v.error) ? offered(v) : null, asked = v.asked[v.pane()?.terminal];
+  if (offer) return v_flex().w_full().flex_1().min_h(0).child(v_flex().w_full().max_w(680).p(18).gap(12)
+    .child(v_flex().gap(4).child(div().text_size(15).font_semibold().text_color(t.foreground).child(v.url ? "Open another pull request" : "No pull request yet")).child(div().text_size(12.5).text_color(t.muted).child(work(offer))))
+    .child(div().w_full().px(12).py(10).rounded(8).bg(t.raised).border(1).border_color(t.border).text_size(13).text_color(t.foreground).child(offer.text))
+    .child(div().w_full().child(field(v.more)))
+    .child(h_flex().w_full().gap(10).items_center().child(button("open-pr", asked ? `Ask ${name} again` : `Ask ${name} to open it`, !v.doing, !asked, (_e, cx) => request(v, cx)))
+      .child(div().flex_1().min_w(0).text_size(12).text_color(v.bad ? t.blocked : t.muted).child(v.doing ? "One moment…" : v.note || (asked ? `Asked ${ago(Date.now() - asked)}. It shows here once it's open.` : "")))));
   if (words) return div().flex_1().p(18).text_size(13).text_color(t.dim).child(words);
 
   const size = settings().font_size ?? 12, h = Math.ceil(size * 1.7), every = n === list.length;

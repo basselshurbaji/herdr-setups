@@ -6,7 +6,7 @@ import { hire, assist, release, repoName, folderName } from "./names.js";
 import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting } from "./screen.js";
-import { TRACKERS, findTask, taskSays, request, unshared } from "./trackers.js";
+import { TRACKERS, findTask, taskSays, request, unshared, wantsPr } from "./trackers.js";
 import { demoAgents } from "./demo.js";
 
 const ART = "mods/coffee-bar/art/";
@@ -136,6 +136,17 @@ export default class CoffeeBar extends View {
       await this.ask("origin:" + key, EVERY.repo, async () => repoOf((await sh("git", ["remote", "get-url", "origin"], 5000)).stdout));
       await this.ask("git:" + key, EVERY.git, async () => { const r = await sh("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch"], 10000); return r.code === 0 ? gitFacts(r.stdout) : undefined; });
     })]);
+    this.offer();
+  }
+
+  /** Shares, for each agent with work a pull request could be opened for, the request to send it. coffee-bar-work shows it. */
+  offer() {
+    const all = Object.fromEntries(agents().flatMap((a) => {
+      const { git, pr, task } = this.facts(a); if (!wantsPr(git, pr, this.act(a)?.pr)) return [];
+      const text = request("pr", { tracker: this.tracker, task }, this.own.ask) + (pr ? ` The earlier one, ${pr.url}, is ${pr.state.toLowerCase()}, so this is a new one.` : "");
+      return [[a.address, { text, branch: git.branch, dirty: git.dirty, ahead: git.ahead }]];
+    }));
+    if (JSON.stringify(all) !== JSON.stringify(shared("coffee-bar.offers") ?? {})) setShared("coffee-bar.offers", all);
   }
 
   /** Shares each agent's PR and its unresolved comments with coffee-bar-work. That one changes the number itself on resolving, so only a newer answer from GitHub is told. */

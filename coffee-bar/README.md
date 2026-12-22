@@ -100,8 +100,6 @@ The button beside each one continues the work:
 
 ## Files and changes
 
-![A Markdown file in Files](files.png)
-
 **Hatim / Files / Changes / Pull Request** (the agent's own name first), with the lines added and removed, is always above the terminal. Files and Changes open in the terminal's place, at full size beside the café, for the folder of
 the agent you're on. The first one is named after the agent, or **Terminal** for a plain shell. Pressing it, Escape, a ticket or a tab brings the terminal back.
 
@@ -115,6 +113,8 @@ The last button of that bar, or ctrl-shift-c, hides the café and brings it back
 Herdr's own Files and Changes buttons, at the end of the tab row, are hidden while this layout shows. Other layouts keep them.
 
 ## Pull Request
+
+![A pull request's overview](pull-request.png)
 
 **Pull Request**, in the same bar (ctrl-shift-m), opens on an **Overview** of the agent's PR: its description, state, checks and size, and the comments on it as a whole, with what reviewers
 said when they approved or asked for changes. You can add a comment at the bottom. Pictures are links. It looks again every 20 seconds while open, or when you press **Refresh**.
@@ -243,5 +243,5 @@ python3 test/test_sessions.py            # finding and closing sessions
 herdr-app check "$PWD/mods/coffee-bar"   # load the mod in Herdr
 ```
 
-`logic.js` decides poses and places, `names.js` who is who, `facts.js` reads git, GitHub and Asana, `tools.js` knows the tools and browsers, `coffee-bar-menu` is the menu (add to `actions()` and `obey()` in `main.js`), `main.js` draws, `tools/art.mjs` makes every drawing (SVG). `preview.png` and `files.png` are `herdr-app shot` with the demo on. The interface font is [Geist](https://github.com/vercel/geist-font) (SIL Open Font License, in `mods/coffee-bar/fonts`), renamed Geist Coffee: Herdr's own has no bold. The layout is
+`logic.js` decides poses and places, `names.js` who is who, `facts.js` reads git, GitHub and Asana, `tools.js` knows the tools and browsers, `coffee-bar-menu` is the menu (add to `actions()` and `obey()` in `main.js`), `main.js` draws, `tools/art.mjs` makes every drawing (SVG). `preview.png` and `pull-request.png` are `herdr-app shot` with the demo on. The interface font is [Geist](https://github.com/vercel/geist-font) (SIL Open Font License, in `mods/coffee-bar/fonts`), renamed Geist Coffee: Herdr's own has no bold. The layout is
 Herdr's own `main` layout with one more column, so the tabs and the hidden sidebar are Herdr's.

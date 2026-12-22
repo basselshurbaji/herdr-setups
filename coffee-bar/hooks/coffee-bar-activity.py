@@ -3,7 +3,7 @@
 
 A Claude Code hook. Writes one small file per terminal, <state>/<HC_TERMINAL_ID>.json, readable only by you:
 the kind of activity, the name of the file or site in hand, Claude's own one-line description of a command,
-counts, timings, which kinds of tools were used, the link of the session's pull request, and of its task (Asana, Jira, Linear, a GitHub issue). Never prompts, code, full paths or commands.
+counts, timings, which kinds of tools were used, the link of the session's pull request, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
 Outside Herdr it does nothing. No network. Failures are silent, so it can't get in Claude's way.
 """
 import fcntl, json, os, re, sys, time
@@ -89,6 +89,15 @@ def about(tool, inp):
     elif tool.startswith("mcp__"):
         text = tool.split("__")[1].replace("plugin_", "").replace("claude_ai_", "").replace("_", " ").strip()
     return " ".join(text.split())[:80]
+
+
+def errand(log):
+    """What a subagent was sent for, in the few words Claude gave it."""
+    try:
+        with open(re.sub(r"\.jsonl$", ".meta.json", log)) as f:
+            return " ".join(str(json.load(f).get("description") or "").split())[:80]
+    except (OSError, ValueError, AttributeError):
+        return ""
 
 
 def steps(s, tool, inp):
@@ -282,11 +291,17 @@ def change(s, ev, now):
     cmd = bare(raw)
 
     if name == "SubagentStart":
-        s["subs"] = s.get("subs", 0) + 1
+        if re.fullmatch(r"[\w-]+", str(ev.get("agent_id"))):
+            log = re.sub(r"\.jsonl$", "", str(ev.get("transcript_path") or "")) + f"/subagents/agent-{ev['agent_id']}.jsonl"
+            s.setdefault("helpers", {})[ev["agent_id"]] = {"from": now, "t": now, "what": errand(log), "log": log}
     elif name == "SubagentStop":
-        s["subs"] = max(0, s.get("subs", 0) - 1)
-    elif ev.get("agent_id"):
-        pass  # a helper's own tools don't move the main barista
+        if ev.get("agent_id") in s.get("helpers", {}):
+            h = s["helpers"][ev["agent_id"]]
+            h.update(t=now, end=now, what=h["what"] or errand(h["log"]))
+    elif ev.get("agent_id"):  # a helper's own tools don't move the main barista, only show it's still there
+        if ev["agent_id"] in s.get("helpers", {}):
+            h = s["helpers"][ev["agent_id"]]
+            h.update(t=now, what=h["what"] or errand(h["log"]))
     elif name in ("PostToolUse", "PostToolUseFailure"):
         finish(s, ev, now, cmd)
     elif name == "SessionStart":
@@ -314,7 +329,8 @@ def change(s, ev, now):
             s["task"] = links.pop()
         for k in ("mode", "verdict", "errT", "doneT", "what", "open", "ended"):
             s.pop(k, None)
-        s["subs"] = 0
+        # Helpers can go on in the background after this. One that was cut off never says so: it goes after a while.
+        s["helpers"] = {k: t for k, t in s.get("helpers", {}).items() if now - t["t"] < 900_000}
     elif name == "PreToolUse":
         s.pop("errT", None)
         steps(s, tool, inp)

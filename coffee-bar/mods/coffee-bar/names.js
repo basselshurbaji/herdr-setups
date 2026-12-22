@@ -29,6 +29,17 @@ export function hire(crew, ids) {
   }
   return out;
 }
+/** The helpers at work, longest here first, each with a name nobody else has. `known` keeps names while they stay. */
+export function assist(known, ids, taken) {
+  const out = {}, used = new Set(taken), all = [...MEN, ...WOMEN];
+  for (const id of ids) if (known[id]) { out[id] = known[id]; used.add(known[id][0]); }
+  for (const id of ids) {
+    if (out[id]) continue;
+    const free = all.filter((n) => !used.has(n[0])), from = free.length ? free : all;
+    out[id] = from[hash(id) % from.length]; used.add(out[id][0]);
+  }
+  return out;
+}
 /** Drops the ones who left. Same object back if nobody did. */
 export function release(crew, gone) {
   const keep = Object.entries(crew).filter(([id]) => !gone(id));

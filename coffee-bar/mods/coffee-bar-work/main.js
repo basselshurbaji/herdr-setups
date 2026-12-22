@@ -1,15 +1,19 @@
-// The agent's files and changes in full, in place of its terminal. Props: { view: "files" | "changes" } for a view,
+// The agent's files and changes in full, in place of its terminal. Props: { view: "files" | "changes" | "comments" | "helper" } for a view,
 // { part: "bar" } for the same Claude / Files / Changes switch above the terminals, { part: "sync" } for an invisible copy that is always there: it swaps the terminal and the view, and takes the commands
-// coffee-bar-work.files, .changes and .terminal, and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
+// coffee-bar-work.files, .changes, .comments and .terminal, to-comments and to-helper (stay there when the tab changes too), and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, Editor, EditorState } from "gpui-base";
-import { spaces, panes, agents, focused, exec, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand, openOverlay, closeOverlay, shared, setShared } from "herdr";
+import { spaces, panes, agents, focused, exec, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand, openOverlay, closeOverlay, shared, setShared, layoutOptions } from "herdr";
 import { EMPTY, LINES, numstat, changed, grouped, diffRows, freshRows, tree, above, called } from "./work.js";
+import * as comments from "./comments.js";
+import * as helper from "./helper.js";
 
 const MARK = { A: "#93b56e", D: "#e2694f", U: "#ff7a5c", M: "#e8b45a" }, SAY = { A: "Added", D: "Deleted", U: "Conflict", M: "Changed" };
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", py: "python", rs: "rust", sh: "bash", zsh: "bash", md: "markdown" };
 const GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"]; // reads that write nothing
-const ROW = 28;
+const ROW = 28, SPECIAL = { comments, helper };
+// Lines added and removed since the last commit. New files count too.
+const SUM = `cd "$(git rev-parse --show-toplevel)" || exit 1; { git --no-optional-locks -c core.fsmonitor=false diff --no-ext-diff --numstat HEAD -- 2>/dev/null; git ls-files -o --exclude-standard -z | xargs -0 grep -cI "" /dev/null 2>/dev/null | awk -F: '{ print $NF "\t0" }'; } | awk '{ a += $1; d += $2 } END { print a + 0, d + 0 }'`;
 const find = (node, id) => (!node ? null : node.id === id ? node : (node.children ?? []).reduce((hit, c) => hit ?? find(c, id), null));
 const jump = (globalThis.coffeeBarWork ??= {}); // file, spot: what the Files view should open next, and where in it; here: the file shown; overlay: the search
 
@@ -24,13 +28,14 @@ export default class CoffeeBarWork extends View {
     if (this.bar) return;
     if (!this.view) {
       if (checking()) return;
-      cx.timer.every(250, (cx) => this.sync(cx)); // the tab row and Herdr's own commands change the panel too
+      cx.timer.every(250, (cx) => { this.sync(cx); this.sum(cx); }); // the tab row and Herdr's own commands change the panel too
       cx.spawn(async () => { for (;;) { const c = await nextCommand(); try { this.obey(c); } catch (e) { console.error(e); } } });
       this.own();
       return;
     }
     this.scope = "now"; this.files = []; this.paths = []; this.open = new Set(); this.rows = []; this.wide = 0; this.pickd = null; this.code = null; this.said = ""; this.note = ""; this.at = 0; this.wait = 0;
     this.handle = cx.focus_handle();
+    SPECIAL[this.view]?.init(this, cx);
     this.search = InputState.new({ placeholder: "Find a file" }); this.search.on("change", (_e, cx) => cx.notify());
     this.message = InputState.new({ placeholder: "Commit message" }); this.message.on("change", (_e, cx) => cx.notify()); this.message.on("submit", (_e, cx) => this.commit(cx));
     if (checking()) return;
@@ -40,6 +45,7 @@ export default class CoffeeBarWork extends View {
   obey(c) {
     const l = layout(), now = find(l, "panel")?.hidden ? "terminal" : find(l, "panel-body")?.active;
     if (c === "open") { const x = shared("coffee-bar.open"); if (x?.file) { jump.file = x.file; jump.spot = x; go("files"); } return; }
+    if (c.startsWith("to-")) { jump.stay = Date.now() + 1200; jump.to = c.slice(3); return go(jump.to); }
     if (!c.startsWith("find-")) return go(c === now ? "terminal" : c);
     const kind = c.slice(5), here = kind === "here" && now !== "terminal" ? jump.here : null, w = this.where();
     if (jump.overlay) try { closeOverlay(jump.overlay); } catch {}
@@ -54,10 +60,24 @@ export default class CoffeeBarWork extends View {
   sync(cx) {
     const l = layout(), panel = find(l, "panel"), main = find(l, "main"), on = !!panel && !panel.hidden;
     if (!panel || !main) return;
-    if (!!main.hidden !== on) run(on ? "layout.hide" : "layout.show", { id: "main" });
+    const stay = jump.stay > Date.now();
+    if (stay && !on) go(jump.to); else if (!!main.hidden !== on) run(on ? "layout.hide" : "layout.show", { id: "main" });
     const tab = spaces().find((s) => s.active)?.tabs.find((x) => x.active)?.id;
-    if (this.tab && tab && tab !== this.tab) cx.timer.after(150, () => { if (!find(layout(), "panel")?.hidden) go("terminal"); }); // after the tab row has put back what this space had open
+    if (this.tab && tab && tab !== this.tab && !stay) cx.timer.after(150, () => { if (!find(layout(), "panel")?.hidden) go("terminal"); }); // after the tab row has put back what this space had open
     this.tab = tab ?? this.tab;
+  }
+
+  /** Keeps the numbers in the Changes tab right, whichever view shows. */
+  sum(cx) {
+    const w = this.where(), key = `${w.on ?? ""}:${w.cwd}`;
+    if (window()?.visible === false || this.summing || (key === this.sumKey && Date.now() < this.sumNext)) return;
+    this.summing = true; this.sumKey = key; const began = Date.now();
+    cx.spawn(async () => {
+      const r = w.cwd ? await exec("sh", ["-c", SUM], { ...w, timeout: 20000 }).catch(() => null) : null, m = r?.code === 0 && r.stdout.match(/^(\d+) (\d+)/);
+      const now = { key, add: m ? +m[1] : 0, del: m ? +m[2] : 0 };
+      this.summing = false; this.sumNext = Date.now() + Math.min(60000, Math.max(3000, 5 * (Date.now() - began)));
+      if (JSON.stringify(now) !== JSON.stringify(shared("coffee-bar.diff"))) setShared("coffee-bar.diff", now);
+    });
   }
 
   where() {
@@ -71,9 +91,16 @@ export default class CoffeeBarWork extends View {
     return (id && panes().find((p) => p.pane === id)) || mine.find((p) => p.program?.agent) || mine[0] || null;
   }
 
+  /** What the café calls the agent you're on. Without one, its program's name. */
+  called() {
+    const p = this.pane(), who = p?.program?.agent ? shared("coffee-bar.crew")?.[p.terminal] : null;
+    return (layoutOptions().names === "arabic" ? who?.arabic : who?.name) ?? called(p?.program);
+  }
+
   tick(cx) {
     const panel = find(layout(), "panel"), body = find(layout(), "panel-body");
     if (!panel || panel.hidden || body?.active !== this.view || (this.loaded && window()?.visible === false)) return;
+    if (SPECIAL[this.view]) return SPECIAL[this.view].tick(this, cx);
     const w = this.where(), key = JSON.stringify(w), moved = key !== this.key;
     if (moved) { this.key = key; this.root = null; this.files = []; this.paths = []; this.open = new Set(); this.pick(null, cx); this.error = ""; this.note = ""; this.scope = "now"; this.loaded = false; this.busy = false; this.at = 0; }
     if (this.view === "files" && jump.file && this.loaded) { const f = jump.file; jump.file = null; for (const d of above(f)) this.open.add(d); this.search.set_value(""); this.pick(f, cx, jump.spot); jump.spot = null; }
@@ -176,17 +203,19 @@ export default class CoffeeBarWork extends View {
   }
   items() { return this.view === "files" ? tree(this.paths, this.open, this.search.value()) : grouped(this.files); }
 
-  /** Claude / Files / Changes: the same three, in the same place, over the terminals and over the views. */
+  /** The agent / Files / Changes / PR Review: the same, in the same place, over the terminals and over the views. */
   tabs(t) {
-    const now = this.view ?? "terminal", n = this.view === "changes" ? this.files.length : 0;
-    return [["terminal", called(this.pane()?.program)], ["files", "Files"], ["changes", n ? `Changes ${n}` : "Changes"]].map(([id, label]) => { const on = id === now;
-      return h_flex().id("v-" + id).h(26).px(11).items_center().flex_none().rounded(6).text_size(12.5).bg(on ? t.selected : t.background).text_color(on ? t.foreground : t.muted).cursor_pointer().hover((x) => x.bg(t.hover)).on_click(() => go(id)).child(label); });
+    const now = this.view ?? "terminal", w = this.where(), sum = shared("coffee-bar.diff"), diff = sum?.key === `${w.on ?? ""}:${w.cwd}` ? sum : null, who = helper.peek(this);
+    const open = comments.linked(this)?.open ?? 0;
+    return [["terminal", this.called()], ["files", "Files"], ["changes", "Changes"], ["comments", open ? `PR Review ${open}` : "PR Review"], ...(who || now === "helper" ? [["helper", who?.name ?? "Subagent"]] : [])].map(([id, label]) => { const on = id === now;
+      return h_flex().id("v-" + id).h(26).px(11).items_center().flex_none().rounded(6).text_size(12.5).bg(on ? t.selected : t.background).text_color(on ? t.foreground : t.muted).cursor_pointer().hover((x) => x.bg(t.hover)).on_click(() => go(id)).child(label)
+        .when(id === "changes" && diff?.add > 0, (el) => el.child(div().pl(7).text_color(MARK.A).child(`+${diff.add}`))).when(id === "changes" && diff?.del > 0, (el) => el.child(div().pl(5).text_color(MARK.D).child(`−${diff.del}`))); });
   }
 
-  strip(t, note, more) {
+  strip(t, note, more, last = more !== true) {
     return h_flex().w_full().h(44).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border).bg(t.background).children(this.tabs(t))
       .child(div().flex_1().min_w(0).truncate().px(10).text_size(12).text_color(t.dim).child(note.filter(Boolean).join(" · ")))
-      .child(h_flex().id("find").size(28).flex_none().items_center().justify_center().rounded(6).text_color(t.muted).cursor_pointer().tooltip("Search files and text").hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => run("coffee-bar-work.find-text")).child(svg("mods/workspace-chrome/search.svg").size(15))).when(!more, (el) => el.child(this.fold(t)));
+      .child(h_flex().id("find").size(28).flex_none().items_center().justify_center().rounded(6).text_color(t.muted).cursor_pointer().tooltip("Search files and text").hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => run("coffee-bar-work.find-text")).child(svg("mods/workspace-chrome/search.svg").size(15))).when(!!more && more !== true, (el) => el.child(more)).when(last, (el) => el.child(this.fold(t)));
   }
 
   /** Hides or shows the café. While it's away, a dot tells that someone needs you, or is ready. */
@@ -202,7 +231,7 @@ export default class CoffeeBarWork extends View {
       .on_click((_e, cx) => { this.scope = id; this.at = 0; this.wait = 0; this.pick(null, cx); }).child(label); };
     return this.strip(t, [this.root?.split("/").pop(), this.branch], true)
       .when(this.view === "changes" && !!this.base, (el) => el.child(scope("now", "Uncommitted", "Not committed yet")).child(scope("branch", "Whole branch", "Everything since the branch began, committed or not")))
-      .when(this.view === "changes" && this.files.length > 0, (el) => el.child(h_flex().flex_none().pl(8).gap(7).text_size(12).child(div().text_color(MARK.A).child(`+${add}`)).child(div().text_color(MARK.D).child(`−${del}`))))
+      .when(this.view === "changes" && this.scope === "branch" && this.files.length > 0, (el) => el.child(h_flex().flex_none().pl(8).gap(7).text_size(12).child(div().text_color(MARK.A).child(`+${add}`)).child(div().text_color(MARK.D).child(`−${del}`))))
       .child(this.fold(t));
   }
 
@@ -254,9 +283,9 @@ export default class CoffeeBarWork extends View {
     const t = theme(), can = !!this.message.value().trim() && !this.committing, none = this.view === "changes" ? !this.files.length : !this.paths.length;
     const W = Math.round(Math.max(180, Math.min(320, ((this.width ?? 900) / settings().zoom) * 0.3)));
     return v_flex().id("work").track_focus(this.handle).size_full().min_h(0).overflow_hidden().bg(t.background).text_color(t.foreground).on_size_change((s, cx) => { if (s.width !== this.width) { this.width = s.width; cx.notify(); } })
-      .on_key_down((e, cx) => { if (e.key === "escape") go("terminal"); else if (e.key === "down" || e.key === "up") this.step(e.key === "down" ? 1 : -1, cx); })
-      .child(this.header(t))
-      .child(this.error || (none && this.view === "changes") ? div().flex_1().p(18).text_size(13).text_color(t.dim).child(this.error || (!this.loaded ? "Looking…" : this.base && this.scope === "now" ? "Everything is committed. Whole branch shows what was." : "Nothing has changed."))
+      .on_key_down((e, cx) => { if (e.key === "escape") go("terminal"); else if (SPECIAL[this.view]) { if (this.view === "comments" && (e.key === "down" || e.key === "up")) comments.step(this, e.key === "down" ? 1 : -1, cx); } else if (e.key === "down" || e.key === "up") this.step(e.key === "down" ? 1 : -1, cx); })
+      .child(this.view === "comments" ? this.strip(t, [this.pr && `PR #${this.pr.number}`, this.pr?.branch], comments.tools(this, t)) : this.view === "helper" ? this.strip(t, helper.note(this), helper.tools(this, t, () => go("terminal"))) : this.header(t))
+      .child(SPECIAL[this.view] ? SPECIAL[this.view].body(this, t, W) : this.error || (none && this.view === "changes") ? div().flex_1().p(18).text_size(13).text_color(t.dim).child(this.error || (!this.loaded ? "Looking…" : this.base && this.scope === "now" ? "Everything is committed. Whole branch shows what was." : "Nothing has changed."))
         : h_flex().w_full().flex_1().min_h(0).items_start().child(this.side(t, W)).child(this.sheet(t)))
       .when(this.view === "changes" && this.scope === "now" && this.files.length > 0, (el) => el.child(h_flex().w_full().flex_none().p(8).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).child(Input.new(this.message).h(30).px(10).rounded(7).border(1).border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground)))

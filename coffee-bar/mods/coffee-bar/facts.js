@@ -51,6 +51,7 @@ export const AT_API = "at API prices. On a subscription this isn't what you pay.
 export function chips({ git, pr, task, context, preview, cost, costWarn }) {
   const out = [];
   if (pr) { const [text, color] = prSays(pr); out.push({ id: "pr", label: `PR #${pr.number}`, text, color, url: pr.url }); }
+  if (pr?.open) out.push({ id: "comments", label: "", text: `${pr.open} comment${pr.open > 1 ? "s" : ""}`, color: WAIT, tip: "Unresolved review comments", view: true });
   if (task) { const [text, color] = task.says; out.push({ id: "task", label: task.name, text, color, url: task.url }); }
   if (preview) out.push({ id: "preview", label: "", text: "Preview", color: INFO, url: preview });
   if (git?.dirty) out.push({ id: "dirty", label: "", text: `${git.dirty} uncommitted`, color: CALM });
@@ -78,6 +79,10 @@ export function deployed(text) {
   const all = JSON.parse(text).data?.resource?.commits?.nodes?.[0]?.commit?.deployments?.nodes ?? [];
   return all.map((d) => d.latestStatus).filter((s) => s?.state === "SUCCESS" && /^https:\/\//.test(s.environmentUrl ?? "")).at(-1)?.environmentUrl ?? null;
 }
+
+/** How many review threads of a PR are unresolved. */
+export const OPEN = "query=query($url:URI!){resource(url:$url){... on PullRequest{reviewThreads(first:100){nodes{isResolved}}}}}";
+export const unresolved = (text) => JSON.parse(text).data?.resource?.reviewThreads?.nodes.filter((x) => !x.isResolved).length;
 
 /** Why a session could be closed, or null: its PR is finished and it has rested half an hour, or it has been idle for `hours`. */
 export function homeward(a, pr, now, hours = 24) {

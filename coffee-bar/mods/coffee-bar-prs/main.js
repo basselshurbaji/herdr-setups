@@ -109,7 +109,7 @@ export default class CoffeeBarPrs extends View {
     return h_flex().id(`${kind}-${p.url}`).w_full().px(10).py(7).gap(12).items_center().rounded(7).cursor_pointer().hover((x) => x.bg(t.hover)).tooltip("Open on GitHub").on_click(() => this.open(p.url))
       .child(v_flex().flex_1().min_w(0).gap(2).child(div().w_full().truncate().text_size(13).text_color(t.foreground).child(p.title))
         .child(h_flex().w_full().gap(6).text_size(11.5).text_color(t.dim).child(div().min_w(0).truncate().child(`${p.repo.split("/")[1]} #${p.number}${kind === "review" ? ` by ${p.author}` : ""}, ${ago(Date.now() - p.updated)}`))
-          .child(div().flex_none().text_color(TONE[tone] ?? t.muted).child(words))))
+          .child(div().flex_none().text_color(TONE[tone] ?? t.muted).child(words)).when(p.open > 0, (el) => el.child(div().flex_none().text_color(TONE.wait).child(`${p.open} unresolved`)))))
       .child(h_flex().id(`b-${kind}-${p.url}`).h(26).px(10).items_center().flex_none().rounded(7).border(1).border_color(t.input).bg(t.raised).text_size(12).text_color(busy ? t.dim : t.foreground).hover((x) => x.bg(t.hover)).tooltip(tip)
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => { cx.stop_propagation(); if (there) this.go(there); else this.start(p, cx); })

@@ -2,8 +2,8 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
 import { ROOM, CELL, POSES, ACT, OFF, wanted, settle, seat, stationOf, zoneOf, stance, track, project, spread, duration, ago, task } from "./logic.js";
-import { hire, release, repoName, folderName } from "./names.js";
-import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, homeward, money, AT_API } from "./facts.js";
+import { hire, assist, release, repoName, folderName } from "./names.js";
+import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting } from "./screen.js";
 import { TRACKERS, findTask, taskSays, request, unshared } from "./trackers.js";
@@ -17,7 +17,8 @@ const NORMAL = 600, BIG = 900;  // the café column, px
 const URGENT = { blocked: 0, done: 1, working: 2, idle: 3 };
 const DOOR = { x: 9.6, y: 9.5 }, BYE = 1800; // the way out, and how long the walk there takes
 const INK = "#1d1512";
-const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3 }; // how often to ask again
+const BESIDE = [[-10, 15], [CELL.w, 15], [-20, 18]]; // where helpers stand by the barista: from its left edge, and up from its feet
+const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3 }; // how often to ask again
 
 export default class CoffeeBar extends View {
   init(_props, cx) {
@@ -29,6 +30,7 @@ export default class CoffeeBar extends View {
     this.places = {};    // terminal -> { pose: station, since }
     this.spots = {};     // terminal -> floor spot
     this.walking = {};   // terminal -> walking until (ms)
+    this.aides = {};     // subagent -> [Latin, Arabic] name
     this.leaving = {};   // terminal -> { a, who, at }: sent home, on the way out
     this.sure = null;    // { id, until }: "Go home" was chosen once
     this.key = "";
@@ -121,6 +123,8 @@ export default class CoffeeBar extends View {
       const r = await exec("gh", ["pr", "view", url, "--json", PR_FIELDS], { timeout: 20000 });
       return r.code === 0 ? prFacts(JSON.parse(r.stdout)) : undefined;
     }));
+    const talks = linked.map((url) => this.ask("open:" + url, EVERY.open, async () => { const r = await exec("gh", ["api", "graphql", "-f", OPEN, "-f", `url=${url}`], { timeout: 20000 }); return r.code === 0 ? unresolved(r.stdout) : undefined; }));
+    Promise.all(talks).then(() => this.tell());
     const links = new Map(agents().map((a) => this.facts(a).task).filter((x) => ["asana", "github"].includes(x?.kind)).map((x) => [x.url, x]));
     const tasks = [...links.values()].map((x) => this.ask("task:" + x.url, EVERY.task, () => (x.kind === "asana" ? this.asana(x.id) : this.issue(x.url))));
     await Promise.all([...asked, windows, count, ...deploys, ...prs, ...tasks, ...agents().map(async (a) => {
@@ -132,6 +136,13 @@ export default class CoffeeBar extends View {
       await this.ask("origin:" + key, EVERY.repo, async () => repoOf((await sh("git", ["remote", "get-url", "origin"], 5000)).stdout));
       await this.ask("git:" + key, EVERY.git, async () => { const r = await sh("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch"], 10000); return r.code === 0 ? gitFacts(r.stdout) : undefined; });
     })]);
+  }
+
+  /** Shares each agent's PR and its unresolved comments with coffee-bar-work. That one changes the number itself on resolving, so only a newer answer from GitHub is told. */
+  tell() {
+    const all = Object.fromEntries(agents().map((a) => [a.address, this.act(a)?.pr]).filter(([, url]) => url && this.known["open:" + url]?.value !== undefined).map(([id, url]) => [id, { url, open: this.known["open:" + url].value }])), news = JSON.stringify(Object.entries(all).map(([id, x]) => [id, x.url, this.known["open:" + x.url].at]));
+    if (news === this.told) return;
+    this.told = news; if (JSON.stringify(all) !== JSON.stringify(shared("coffee-bar.threads"))) setShared("coffee-bar.threads", all);
   }
 
   /** Which agents on this computer have a browser open. */
@@ -202,7 +213,7 @@ export default class CoffeeBar extends View {
     const cost = this.spent(a), costWarn = Number(this.own.costWarn) || 0;
     if (a.demo) return { ...a.facts, cost, costWarn };
     const { key } = this.where(a), get = (k) => this.known[k]?.value ?? null, git = get("git:" + key);
-    const act = this.act(a), pr = act?.pr ? get("pr:" + act.pr) : null, link = act?.task || act?.asana ? findTask(act.task ?? `https://app.asana.com/0/0/${act.asana}`) : findTask(pr?.body, this.tracker);
+    const act = this.act(a), found = act?.pr ? get("pr:" + act.pr) : null, pr = found && { ...found, open: found.state === "MERGED" || found.state === "CLOSED" ? 0 : shared("coffee-bar.threads")?.[a.address]?.open ?? 0 }, link = act?.task || act?.asana ? findTask(act.task ?? `https://app.asana.com/0/0/${act.asana}`) : findTask(pr?.body, this.tracker);
     const task = link && { ...link, name: TRACKERS[link.kind].name, says: taskSays(link, get("task:" + link.url)) };
     const preview = pr?.state === "MERGED" || pr?.state === "CLOSED" ? null : pr ? previewUrl(this.own.previews, repoOf(pr.url), pr.branch) ?? get("deploy:" + act.pr) : null;
     return { git, pr, task, context: act?.ctx, preview, cost, costWarn };
@@ -249,6 +260,25 @@ export default class CoffeeBar extends View {
     return act && (a.demo || !a.app || /claude/i.test(a.app)) ? act : null;
   }
 
+  /** An agent's subagents at work, oldest first. They may go on after its own turn ends. */
+  helpers(a) {
+    return Object.entries(this.act(a)?.helpers ?? {}).map(([id, h]) => ({ id, ...h })).filter((h) => !h.end && Date.now() - h.t < 900e3).slice(-8);
+  }
+  /** The ones drawn beside it, up to three. */
+  beside(a) { return this.helpers(a).slice(0, 3); }
+  aide(h) { return this.aides[h.id]?.[layoutOptions().names === "arabic" ? 1 : 0] ?? ""; }
+  /** Shows a subagent's session where its agent's terminal is. */
+  peek(a, h) { if (a.demo) return; setShared("coffee-bar.peek", { terminal: a.address, id: h.id, name: this.aide(h), log: h.log }); run("agent.focus", { terminal: a.address }); run("coffee-bar-work.to-helper"); }
+
+  /** Its subagents on the ticket, a row each. */
+  crewed(a, t, now) {
+    const all = this.helpers(a); if (!all.length) return null;
+    return v_flex().w_full().pt(2).gap(1).children(all.map((h) => h_flex().id(`h-${h.id}`).w_full().h(24).px(6).ml(-6).gap(8).items_center().rounded(5).text_size(12).cursor_pointer().tooltip("See its session").hover((x) => x.bg(t.raised))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.peek(a, h); })
+      .child(image(`${ART}trainee.svg`).w(11).h(16.5).flex_none()).child(div().flex_none().text_color(t.foreground).child(this.aide(h)))
+      .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(h.what || "Subagent")).child(div().flex_none().text_size(11).text_color(ACT.brew.color).child(ago(now - h.from)))));
+  }
+
   /** Works out poses and places; true when the picture changed. */
   step() {
     const now = Date.now(), list = this.list(), shown = {}, ids = list.map((a) => a.address);
@@ -263,8 +293,9 @@ export default class CoffeeBar extends View {
       else if (this.walking[id] > now) walking[id] = this.walking[id];
     }
     this.shown = shown; this.places = places; this.spots = spots; this.walking = walking;
+    this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.act(a)?.subs, this.act(a)?.steps, this.act(a)?.phase, chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walking), this.sure?.until > now, Object.values(this.leaving).map((l) => [now - l.at < BYE, now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walking), this.sure?.until > now, Object.values(this.leaving).map((l) => [now - l.at < BYE, now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -301,12 +332,11 @@ export default class CoffeeBar extends View {
   barista(a, s) {
     const id = a.address, spot = this.spots[id], [x, y] = project(spot.x, spot.y), k = s * this.tall(a), w = CELL.w * k, h = CELL.h * k;
     const act = this.act(a), pose = this.shown[id].pose, still = layoutOptions().animations === false;
-    const subs = Math.min(3, a.status === "working" ? act?.subs ?? 0 : 0);
     const sign = act?.mode === "review" && ["approved", "changes"].includes(act.verdict) ? act.verdict : act?.commitT && Date.now() - act.commitT < 20000 ? "commit" : null;
     return div().id(`b-${id}`).absolute().left(x * s - w / 2).top(y * s - h + 2 * k).w(w).h(h).cursor_pointer()
       .transition("left", { duration: WALK, easing: "ease-in-out" }).transition("top", { duration: WALK, easing: "ease-in-out" })
       .tooltip(`${this.name(a)}: ${Object.values(this.label(a)).filter(Boolean).join(" - ")}`).on_click(() => this.go(a))
-      .children(Array.from({ length: subs }, (_, i) => image(`${ART}trainee.svg`).absolute().left(-10 * k + i * 15 * k).top(h - 15 * k).w(10 * k).h(15 * k)))
+      .children(this.beside(a).map((x, i) => [x, ...BESIDE[i]]).map(([x, dx, up]) => div().id(`y-${x.id}`).cursor_pointer().tooltip(`${this.aide(x)}: ${x.what || "subagent"}`).on_click((_e, cx) => { cx.stop_propagation(); this.peek(a, x); }).child(image(`${ART}trainee.svg`).w(10 * k).h(15 * k)).absolute().left(dx * k).top(h - up * k).w(10 * k).h(15 * k)))
       .child(this.sprite(a, k))
       .when(pose === "rest" && !this.walking[id], (el) => el.child(div().id(`z-${id}`).absolute().left(w * 0.68).top(h * 0.06).text_size(5.5 * s).font_semibold().text_color("#aeb6d8").whitespace_nowrap().frames(still ? ["z z"] : ["z", "z z", "z z z", ""], 900)))
       .when(!!sign, (el) => el.child(image(`${ART}${sign}.svg`).absolute().left(w - 5 * k).top(6 * k).w(9 * k).h(11 * k)));
@@ -319,7 +349,12 @@ export default class CoffeeBar extends View {
       const spot = this.spots[a.address], [x, y] = project(spot.x, spot.y), name = this.name(a), web = a.status !== "idle" && !!this.browser(a);
       return { id: a.address, x: x * s, y: (y - CELL.h * this.tall(a) + (a.status === "blocked" ? -2 : 1)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
     });
+    for (const a of list) this.beside(a).forEach((h, i) => {
+      const spot = this.spots[a.address], [x, y] = project(spot.x, spot.y), k = s * this.tall(a), [dx, up] = BESIDE[i], name = this.aide(h);
+      boxes.push({ id: h.id, x: x * s + (dx + 5 - CELL.w / 2) * k, y: y * s + (2 - up) * k - 1, w: name.length * 5.2 + 8, h: 14, name, aide: true });
+    });
     return spread(boxes, ROOM.w * s).map((b) => { const loud = b.status === "blocked";
+      if (b.aide) return slide(h_flex().id(`p-${b.id}`)).absolute().left(b.x - b.w / 2).top(b.y - b.h).w(b.w).h(b.h).justify_center().items_center().rounded(4).bg(INK + "aa").child(div().text_size(9).whitespace_nowrap().text_color("#d9cbb8").child(b.name));
       return slide(h_flex().id(`p-${b.id}`)).absolute().left(b.x - b.w / 2).top(b.y - b.h).w(b.w).h(b.h).gap(5).justify_center().items_center().rounded(6).bg(loud ? ACT.blocked.color : INK + "cc")
         .when(!loud, (el) => el.child(b.cup ? image(`${ART}cup-${b.cup}.svg`).w(11).h(13.4).flex_none() : div().w(5).h(5).rounded_full().flex_none().bg("#e9c98f")))
         .child(div().text_size(11).whitespace_nowrap().text_color(loud ? INK : b.status === "done" ? ACT.done.color : "#eadfd2").child(b.name)).when(!!b.a, (el) => el.child(this.window(b.a, 14, theme()))); });
@@ -378,6 +413,7 @@ export default class CoffeeBar extends View {
     const all = chips(this.facts(a)), more = this.shown[a.address].pose === "rest" ? [] : this.missing(a, true);
     return all.length || more.length ? h_flex().w_full().flex_wrap().gap(5).children(all.map((c) => h_flex().id(`k-${c.id}-${a.address}`).px(7).py(2).gap(5).items_center().rounded(5).bg(t.raised).text_size(11)
       .when(!!c.label, (el) => el.child(div().text_color(t.foreground).child(c.label))).child(div().text_color(c.color).child(c.text)).when(!!c.tip, (el) => el.tooltip(c.tip))
+      .when(!!c.view && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: a.address }); run("coffee-bar-work.to-comments"); }))
       .when(!!c.url && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_click((_e, cx) => { cx.stop_propagation(); this.open(c.url); }))))
       .children(more.map(({ what, label }) => h_flex().id(`m-${what}-${a.address}`).px(7).py(1).gap(4).items_center().rounded(5).border(1).border_color(t.input).text_size(11).text_color(t.muted).cursor_pointer().tooltip(`Ask ${this.name(a)} for it`)
         .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.request(a, what); }).child(div().child("+")).child(div().child(label)))) : null;
@@ -440,7 +476,7 @@ export default class CoffeeBar extends View {
   }
 
   ticket(a, t, now) {
-    const { say, color, what } = this.says(a), act = this.act(a), line = this.track(a, t), row = this.chips(a, t), kit = this.kit(a, t);
+    const { say, color, what } = this.says(a), act = this.act(a), line = this.track(a, t), row = this.chips(a, t), kit = this.kit(a, t), crew = this.crewed(a, t, now);
     return h_flex().id(`t-${a.address}`).w_full().p(10).gap(12).items_start().rounded(8).cursor_pointer()
       .border(1).border_color(a.status !== "working" ? color : a.focused ? t.accent : t.border)
       .bg(a.focused ? t.selected : t.surface).hover((x) => x.bg(t.hover)).on_click(() => this.go(a))
@@ -453,7 +489,7 @@ export default class CoffeeBar extends View {
           .child(div().text_size(12).text_color(t.muted).flex_none().child(a.since ? ago(now - a.since) : "")))
         .child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!kit, (el) => el.child(kit)).when(a.status !== "working" && this.sure?.id !== a.address, (el) => el.child(this.answer(a, t))).child(this.corner(a, t)))
         .when(!!line, (el) => el.child(line))
-        .when(!!row, (el) => el.child(row)));
+        .when(!!row, (el) => el.child(row)).when(!!crew, (el) => el.child(crew)));
   }
 
   /** Pictures of the tools in hand: bright while running, dim just after. */
@@ -479,7 +515,7 @@ export default class CoffeeBar extends View {
   }
 
   offDuty(a, t, now) {
-    const row = this.chips(a, t), own = this.window(a, 18, t);
+    const row = this.chips(a, t), own = this.window(a, 18, t), crew = this.crewed(a, t, now);
     return h_flex().id(`o-${a.address}`).w_full().px(10).py(6).gap(10).items_start().rounded(6).cursor_pointer()
       .when(a.focused, (el) => el.bg(t.selected)).hover((x) => x.bg(t.hover)).on_click(() => this.go(a))
       .child(div().flex_none().opacity(0.6).child(this.portrait(a, 1.5, "#4a4a5c")))
@@ -488,7 +524,7 @@ export default class CoffeeBar extends View {
           .child(div().text_size(13).text_color(t.muted).flex_none().child(this.name(a)))
           .child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!own, (el) => el.child(own))
           .child(div().text_size(12).text_color(t.muted).flex_none().child(`${ACT[this.shown[a.address].pose].say.toLowerCase()}${a.since ? ` ${ago(now - a.since)}` : ""}`)).child(this.corner(a, t)))
-        .when(!!row, (el) => el.child(row)));
+        .when(!!row, (el) => el.child(row)).when(!!crew, (el) => el.child(crew)));
   }
 
   button(id, label, on, t, click) {

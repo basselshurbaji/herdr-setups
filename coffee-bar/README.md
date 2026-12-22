@@ -23,7 +23,7 @@ started afterwards show their stages. `tools/install.py --remove` takes everythi
 
 `--keys` adds these to `~/.config/herdr-app/keys.json` (backed up first, keys you already use are kept). They work in
 this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to the agent that has waited longest, ctrl-shift-r
-replies to it, ctrl-shift-p opens your pull requests, ctrl-shift-e the files and ctrl-shift-g the changes. The search keys are under [Search](#search). For a made-up shift to look at, run
+replies to it, ctrl-shift-p opens your pull requests, ctrl-shift-e the files, ctrl-shift-g the changes and ctrl-shift-m the review comments. The search keys are under [Search](#search). For a made-up shift to look at, run
 `herdr-app do coffee-bar.demo`, and again to end it.
 
 ## How far along they are
@@ -48,7 +48,8 @@ sign above it (Order, Grind, Brew, Taste, Serve) lights up. The cup on their nam
 - Changes made by commands are recognised where possible (`sed -i`, `cat > file`, small scripts). Scratch files don't count.
 
 The word beside the name is what it's doing right now: Thinking, Reading, Running, Editing, Testing, Reviewing,
-Benchmarking, Tuning, Compacting or Hit an error. Subagents are trainees alongside, up to three. A commit is a to-go cup
+Benchmarking, Tuning, Compacting or Hit an error. Subagents are trainees alongside, up to three, each with a name.
+The ticket lists them too, while they work. Click one to see its session live, for reading only. A commit is a to-go cup
 for 20 seconds, a review verdict a stamped bag.
 
 Idle, Needs you and Ready come from Herdr and work for any agent that reports its status to it. The rest need
@@ -98,7 +99,7 @@ The button beside each one continues the work:
 
 ## Files and changes
 
-**Claude / Files / Changes** is always above the terminal. Files and Changes open in the terminal's place, at full size beside the café, for the folder of
+**Hatim / Files / Changes / PR Review** (the agent's own name first), with the lines added and removed, is always above the terminal. Files and Changes open in the terminal's place, at full size beside the café, for the folder of
 the agent you're on. The first one is named after the agent, or **Terminal** for a plain shell. Pressing it, Escape, a ticket or a tab brings the terminal back.
 
 - **Changes** lists what's not committed by folder, with the diff beside it. On a branch, **Whole branch** shows everything since it began, also what
@@ -108,6 +109,19 @@ the agent you're on. The first one is named after the agent, or **Terminal** for
 The last button of that bar, or ctrl-shift-c, hides the café and brings it back. While it's hidden, a dot there means an agent needs you or is ready.
 
 Herdr's own Files and Changes buttons, at the end of the tab row, are hidden while this layout shows. Other layouts keep them.
+
+## PR Review
+
+**PR Review**, in the same bar (ctrl-shift-m), has the unresolved review threads of the agent's PR. The ticket also says `3 comments` while there are some. It looks
+again every 20 seconds while open, or when you press **Refresh**. It shows each thread
+with the code it's about. Tick the ones you want, then:
+
+- **Send** them to the agent you're on, in the same session. With **One subagent per comment** it splits them over subagents of its own.
+- **Resolve** them on GitHub, with an undo. **Reply** answers the thread you're reading.
+
+The agent is told to change the code only, and not to commit, push or post: replying and resolving is yours. The comments go to it as quotes, without
+parts GitHub hides. General PR comments aren't listed, since GitHub can't resolve them. Your PRs in the pull requests list show how many are unresolved.
+Nothing is sent, posted or resolved by itself.
 
 ## Search
 

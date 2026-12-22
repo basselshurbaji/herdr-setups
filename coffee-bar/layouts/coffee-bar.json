@@ -538,6 +538,26 @@
                               "view": "changes"
                             }
                           }
+                        },
+                        {
+                          "id": "comments",
+                          "type": "block",
+                          "content": {
+                            "mod": "coffee-bar-work",
+                            "props": {
+                              "view": "comments"
+                            }
+                          }
+                        },
+                        {
+                          "id": "helper",
+                          "type": "block",
+                          "content": {
+                            "mod": "coffee-bar-work",
+                            "props": {
+                              "view": "helper"
+                            }
+                          }
                         }
                       ]
                     }

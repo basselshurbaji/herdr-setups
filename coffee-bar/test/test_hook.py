@@ -35,7 +35,11 @@ class T(unittest.TestCase):
         self.assertEqual(hook.timing("goos: darwin\nBenchmarkParse-10   \t  1000\t   1234.5 ns/op\t 3 B/op\n"), ("BenchmarkParse", 1234.5))
         self.assertEqual(play(pre("Bash", command="go test -bench . ./x"))["act"], "pull")
     def test_helpers_and_failures(self):
-        s = play(dict(hook_event_name="SubagentStart"), dict(pre("Edit"), agent_id="a")); self.assertEqual(s, {"subs": 1})
+        on, off = (lambda i: dict(hook_event_name="SubagentStart", agent_id=i)), (lambda i: dict(hook_event_name="SubagentStop", agent_id=i))
+        s = play(on("a"), dict(pre("Edit"), agent_id="a")); self.assertEqual((list(s), s["helpers"]["a"]["t"]), (["helpers"], 1))
+        play(on("b"), dict(hook_event_name="Stop"), s=s); self.assertEqual(list(s["helpers"]), ["a", "b"])  # they go on in the background
+        play(off("a"), dict(pre("Edit"), agent_id="a"), s=s); self.assertEqual([k for k, h in s["helpers"].items() if not h.get("end")], ["b"])  # done, still listed
+        hook.update(s, dict(hook_event_name="Stop"), 1_000_000); self.assertEqual(s["helpers"], {})  # cut off, never said so
         self.assertEqual(play(dict(hook_event_name="PostToolUseFailure"))["errT"], 1)
     def test_tools_in_use(self):
         use = lambda tool, i, **k: dict(pre(tool, **k), tool_use_id=i)

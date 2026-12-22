@@ -12,17 +12,17 @@ export function offer({ there, session, known }) {
   return session.busy ? ["Stop and move", `${session.title}. It's working ${where} now. Moving it here stops that.`] : ["Move here", `${session.title}. Closes it ${where}, then opens it here.`];
 }
 
-const FIELDS = `issueCount nodes{... on PullRequest{number url title isDraft updatedAt headRefName mergeable reviewDecision author{login} repository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}`;
+const fields = (more = "") => `issueCount nodes{... on PullRequest{${more}number url title isDraft updatedAt headRefName mergeable reviewDecision author{login} repository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}`;
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 /** Arguments for `gh`. `hide` leaves out repos, or whole owners. */
 export function request(hide = []) {
   const less = hide.map((h) => (REPO.test(h) ? ` -repo:${h}` : /^[\w.-]+$/.test(h) ? ` -org:${h}` : "")).join(""), base = `is:pr is:open archived:false sort:updated-desc${less}`;
-  return ["api", "graphql", "-f", `query=query($review:String!,$mine:String!){review:search(query:$review,type:ISSUE,first:50){${FIELDS}} mine:search(query:$mine,type:ISSUE,first:50){${FIELDS}}}`,
+  return ["api", "graphql", "-f", `query=query($review:String!,$mine:String!){review:search(query:$review,type:ISSUE,first:50){${fields()}} mine:search(query:$mine,type:ISSUE,first:50){${fields("reviewThreads(first:50){nodes{isResolved}} ")}}}`,
     "-f", `review=${base} review-requested:@me`, "-f", `mine=${base} author:@me`];
 }
 export function answer(text) {
   const d = JSON.parse(text).data, list = (s) => s.nodes.filter((p) => p?.url).map((p) => ({ number: p.number, url: p.url, title: p.title, draft: p.isDraft, updated: Date.parse(p.updatedAt), author: p.author?.login ?? "",
-    repo: p.repository.nameWithOwner, conflict: p.mergeable === "CONFLICTING", review: p.reviewDecision ?? "", checks: p.commits.nodes[0]?.commit.statusCheckRollup?.state ?? "" }));
+    repo: p.repository.nameWithOwner, conflict: p.mergeable === "CONFLICTING", review: p.reviewDecision ?? "", open: (p.reviewThreads?.nodes ?? []).filter((x) => !x.isResolved).length, checks: p.commits.nodes[0]?.commit.statusCheckRollup?.state ?? "" }));
   return { review: list(d.review), mine: list(d.mine), counts: [d.review.issueCount, d.mine.issueCount] };
 }
 /** [words, tone]: the first thing in the way, tone being bad, wait, good or calm. */
@@ -56,7 +56,7 @@ export function sift(list, { repo, author, text } = {}) {
   const words = String(text ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   return list.filter((p) => {
     if ((repo && p.repo !== repo) || (author && p.author !== author)) return false;
-    const all = `${p.title} ${p.repo} #${p.number} ${p.author} ${says(p)[0]}${p.draft ? " draft" : ""}`.toLowerCase();
+    const all = `${p.title} ${p.repo} #${p.number} ${p.author} ${says(p)[0]}${p.draft ? " draft" : ""}${p.open ? " unresolved comments" : ""}`.toLowerCase();
     return words.every((w) => all.includes(w));
   });
 }

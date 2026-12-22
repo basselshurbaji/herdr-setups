@@ -54,7 +54,7 @@ The café column, top to bottom:
   dots hold the same actions and **Go home**, which asks once more and then ends the program.
 - **Files and Changes** take the terminal's place at full size: list on the left, file or diff on the right, a Terminal / Files / Changes switch on top.
   An invisible copy of `coffee-bar-work` in the 8px strip under the sheet hides `main` while `panel` shows, since the tab row only toggles `panel`.
-- **Dialogs:** New agent (device, agent or a plain terminal, folder, earlier Claude sessions, first task), Reply (the end of the agent's screen, its choices as buttons, or
+- **Dialogs:** New agent (device, agent or a plain terminal, folder, earlier Claude sessions; no folder is preselected), Reply (the end of the agent's screen, its choices as buttons, or
   a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), and Going home (close agents idle for a day or whose PR is merged).
 - **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes.
 - **Outside Herdr:** the Dock icon counts agents that need you, and alerts also become system notifications. One setting turns both off.

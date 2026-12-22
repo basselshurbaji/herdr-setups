@@ -1,4 +1,4 @@
-// Starts an agent: on which device, which one, in which folder, afresh or from an earlier session, and its first task.
+// Starts an agent: on which device, which one, in which folder, afresh or from an earlier session.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, machines, knownAgents, exec, home, pickFolder, shared, setShared, checking, readTextFile, appHome, terminals } from "herdr";
@@ -13,7 +13,7 @@ const TERMINAL = { key: "terminal", name: "Terminal" }; // a plain shell, offere
 
 export default class CoffeeBarNew extends View {
   init(_props, cx) {
-    const pane = panes().find((p) => p.focused), space = spaces().find((s) => s.active);
+    const space = spaces().find((s) => s.active);
     this.machine = space?.machine ?? null;
     this.homes = { "": home() };
     this.agents = {};  // device -> what can be started there, or "failed"
@@ -25,18 +25,16 @@ export default class CoffeeBarNew extends View {
     this.sessions = {}; // "device:folder" -> its Claude Code sessions, or "failed"
     this.session = null; // the one to continue, null to start afresh
     this.folder = InputState.new({ placeholder: "Search, or type a path" });
-    this.task = InputState.new({ placeholder: "Optional" });
     this.folder.on("change", (_e, cx) => {
       const text = this.folder.value();
       if (text === this.chosen) return;
-      this.chosen = null; this.query = text; this.at = text.trim() ? 0 : -1; this.error = ""; this.session = null;
+      this.chosen = null; this.query = text; this.at = -1; this.error = ""; this.session = null;
       this.fetch(cx); cx.notify();
     });
-    this.folder.on("submit", (_e, cx) => { const row = this.rows()[this.at]; if (row && !this.chosen) this.choose(row, cx); else this.start(cx); });
-    this.task.on("submit", (_e, cx) => this.start(cx));
+    this.folder.on("submit", (_e, cx) => this.start(cx));
     this.handle = cx.focus_handle();
     if (checking()) return;
-    this.use(this.machine, cx, pane?.cwd ?? space?.folder);
+    this.use(this.machine, cx);
     this.folder.focus();
     cx.timer.after(300, () => this.folder.focus());
   }
@@ -45,10 +43,10 @@ export default class CoffeeBarNew extends View {
   get home() { return this.homes[this.on] ?? null; }
   last() { return shared(LAST)?.[this.on] ?? {}; }
 
-  /** Switches to a device, with a folder that exists there. */
-  use(machine, cx, folder) {
+  /** Switches to a device. The folder is left for you to choose. */
+  use(machine, cx) {
     this.machine = machine; this.error = ""; this.query = ""; this.at = -1; if (this.agent !== TERMINAL.key) this.agent = this.last().agent ?? "claude";
-    this.set(folder || this.recent()[0] || "~");
+    this.chosen = null; this.session = null; this.folder.set_value("");
     this.fetch(cx);
   }
 
@@ -121,7 +119,7 @@ export default class CoffeeBarNew extends View {
   device() { return this.machine ?? "this computer"; }
 
   start(cx) {
-    const agent = this.picked(), folder = expand(this.folder.value(), this.home), machine = this.machine, on = this.on, first = agent === TERMINAL ? "" : this.task.value().trim(), s = this.session, there = this.open(s);
+    const agent = this.picked(), folder = expand(this.folder.value(), this.home), machine = this.machine, on = this.on, s = this.session, there = this.open(s);
     if (this.busy) return;
     if (there) { closeOverlay(props()?.overlay); return run("agent.focus", { terminal: there }); }
     this.error = !agent ? "No agent to start on this device." : !folder ? "Choose a folder from the list, or type a path that starts with / or ~." : "";
@@ -145,7 +143,7 @@ export default class CoffeeBarNew extends View {
       if (this.error) return cx.notify();
       const old = shared(LAST) ?? {};
       setShared(LAST, { ...old, [on]: { agent: agent === TERMINAL ? old[on]?.agent : agent.key, folders: [folder, ...(old[on]?.folders ?? []).filter((f) => f !== folder)].slice(0, 8) } });
-      const what = { folder, ...(agent === TERMINAL ? {} : { argv: [...agent.run, ...(s ? ["--resume", s.id] : [])] }), ...(first ? { task: first } : {}) }, space = this.space(folder);
+      const what = { folder, ...(agent === TERMINAL ? {} : { argv: [...agent.run, ...(s ? ["--resume", s.id] : [])] }) }, space = this.space(folder);
       closeOverlay(props()?.overlay);
       if (space) run("tab.new", { space: space.id, ...what }); else run("space.new", { machine: on, ...what });
     });
@@ -210,7 +208,6 @@ export default class CoffeeBarNew extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(tilde(parent(path), this.home)))))
         .when(!!looking, (el) => el.child(div().px(10).pt(6).text_size(12.5).text_color(t.dim).child(looking))))
       .when(now?.key === "claude", (el) => el.child(label("Session")).child(this.history(t, full)))
-      .when(now !== TERMINAL, (el) => el.child(label(this.session ? "Next message" : "First task")).child(field(this.task)))
       .child(h_flex().pt(18).gap(8).items_center()
         .child(div().flex_1().min_w(0).text_size(12).text_color(this.error ? t.blocked ?? "#ff7a5c" : t.dim).child(this.error || word))
         .child(button("cancel", "Cancel", false, () => closeOverlay(props()?.overlay)))

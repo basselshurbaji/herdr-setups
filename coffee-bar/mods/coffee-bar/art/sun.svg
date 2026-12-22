@@ -5,5 +5,5 @@
 <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
 <radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
 <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
-</defs><polygon points="115.6,87 145.6,110.4 122.8,121.8 92.8,98.4" fill="#fff3c4" stroke="#fff3c4" stroke-width=".35" stroke-linejoin="round" opacity=".3"/>
-<polygon points="89.2,100.2 119.2,123.6 96.4,135 66.4,111.6" fill="#fff3c4" stroke="#fff3c4" stroke-width=".35" stroke-linejoin="round" opacity=".3"/></svg>
+</defs><polygon points="78.4,105.6 101.2,123 88,129.6 65.2,112.2" fill="#fff3c4" stroke="#fff3c4" stroke-width=".35" stroke-linejoin="round" opacity=".3"/>
+<polygon points="62.8,113.4 85.6,130.8 72.4,137.4 49.6,120" fill="#fff3c4" stroke="#fff3c4" stroke-width=".35" stroke-linejoin="round" opacity=".3"/></svg>

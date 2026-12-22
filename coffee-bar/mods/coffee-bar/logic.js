@@ -21,21 +21,37 @@ export const ACT = {
   idle: { say: "Idle", color: "#77707c" }, rest: { say: "Asleep", color: "#77707c" },
 };
 export const OFF = ["idle", "rest"];
-// Floor spots per zone, in tiles. Overflow repeats them a little to the side.
-const SPOTS = {
-  lounge: [[1.75, 5.4], [1.75, 4.2], [1.75, 6.6], [1.75, 3], [1.75, 7.8], [1.75, 8.8], [2.9, 3.9], [2.9, 5.1], [2.9, 6.3], [2.9, 7.5]],
-  order: [[3.7, 7.8], [4.4, 7], [3.2, 7]],
-  weigh: [[2.3, 2.4], [3.2, 2.5], [2.8, 3.3]],
-  grind: [[4.6, 2.4], [5.4, 2.6], [4.9, 3.3]],
-  brew: [[6.7, 2.4], [7.6, 2.4], [7.1, 3.3]],
-  measure: [[8.9, 2.4], [8.5, 3.3], [9.4, 3.2]],
-  cup: [[4.2, 4.4], [5.9, 4], [3.9, 5.8]],
-  dial: [[7, 4.6], [6.9, 5.7], [6.8, 6.6]],
-  blocked: [[8.2, 7.8], [7.3, 7.8], [7.6, 7]],
-  done: [[5.3, 7.8], [6.2, 7.8], [5.7, 7]],
+/** The counter, left to right: how far along a request is. The hook's phase counts from 1. */
+export const STATIONS = [["order", "Understand"], ["gather", "Gather"], ["build", "Build"], ["check", "Check"], ["serve", "Finish"]].map(([key, say]) => ({ key, say }));
+// Floor spots per station, in tiles, the first one right at the counter, the second a step before it. Overflow repeats them a little to the side.
+export const SPOTS = {
+  order: [[2.5, 8.3], [2.3, 9.6], [3.6, 9.2]],
+  gather: [[2.5, 5], [2.5, 6.7], [3.6, 6]],
+  build: [[2.9, 2.5], [2.5, 3.8], [3.9, 3.5]],
+  check: [[5.9, 2.5], [5.2, 3.5], [6.9, 3.6]],
+  serve: [[8.7, 2.5], [7.8, 3.3], [9.6, 3.6]],
+  lounge: [[6.6, 7.4], [7.4, 6.6], [6.6, 8.6], [8.6, 6.6], [7.7, 7.9], [9, 7.7], [7.7, 9.1], [9, 8.9], [6.6, 9.5], [9.5, 6.6]],
 };
-const AT = { pull: "dial", fail: "brew", knock: "measure", idle: "lounge", rest: "lounge" };
-export const zoneOf = (pose) => AT[pose] ?? pose;
+
+/** Where an agent belongs: "idle" on the sofa, "done" at the end, else its phase. Without the hook a working agent is simply building. */
+export function stationOf(status, act) {
+  if (status === "idle" || status === "done") return status;
+  return STATIONS[(act?.phase?.at ?? 3) - 1]?.key ?? "build";
+}
+export const zoneOf = (station) => ({ idle: "lounge", done: "serve" })[station] ?? station;
+
+/** What the barista is seen doing there. The exact activity is in the ticket. */
+export function stance(pose, station) {
+  if (["idle", "rest", "done", "blocked", "fail", "knock"].includes(pose)) return pose;
+  return { order: "order", gather: pose === "grind" ? "grind" : "weigh", build: "brew", check: ["cup", "dial", "pull"].includes(pose) ? pose : "measure", serve: "done" }[station] ?? pose;
+}
+
+/** The five steps for a ticket: past, now, skipped or ahead. Null when the hook hasn't seen this request. */
+export function track(status, phase) {
+  if (!phase?.at || status === "idle") return null;
+  const at = status === "done" ? 5 : phase.at;
+  return STATIONS.map(({ key, say }, i) => ({ key, say, round: i + 1 === at && status !== "done" && phase.round > 1 ? phase.round : 0, state: i + 1 === at ? "now" : i + 1 > at ? "ahead" : phase.seen.includes(i + 1) ? "past" : "skipped" }));
+}
 
 export const hash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
@@ -66,24 +82,26 @@ export function settle(cur, want, now) {
   return { pose: want, since: now };
 }
 
-/** Gives each barista a spot; `list` is [{ id, pose, prev? }]. Someone already at a station keeps their place. */
+/** Gives each barista a spot; `list` is [{ id, zone }]. Someone already at a station keeps their place. */
 export function seat(list, before = {}) {
   const out = {}, used = {};
-  const zone = zoneOf, take = (z, i) => (used[z] ??= new Set()).add(i);
+  const take = (z, i) => (used[z] ??= new Set()).add(i);
   for (const a of list) {
-    const z = zone(a.pose), old = before[a.id];
+    const z = a.zone, old = before[a.id];
     if (old?.zone === z && !used[z]?.has(old.i)) { take(z, old.i); out[a.id] = old; }
   }
   for (const a of list) {
     if (out[a.id]) continue;
-    const z = zone(a.pose); let i = 0; while (used[z]?.has(i)) i++;
+    const z = a.zone; let i = 0; while (used[z]?.has(i)) i++;
     take(z, i);
     const spots = SPOTS[z], [x, y] = spots[i % spots.length], lap = Math.floor(i / spots.length);
-    out[a.id] = { zone: z, i, x: x - (lap % 5) * 0.45, y: y - (lap % 5) * 0.3 };
+    out[a.id] = { zone: z, i, x: x + (lap % 5) * 0.12, y: y + (lap % 5) * 0.17 };
   }
   return out;
 }
 
+/** Where a station's sign hangs on the wall: straight above its first spot, under the string lights. */
+export const signAt = (key) => { const [x] = project(...SPOTS[key][0]); return [x, ROOM.oy + Math.abs(x - ROOM.ox) / 2 - 33]; };
 export const project = (x, y) => [ROOM.ox + (x - y) * ROOM.hw, ROOM.oy + (x + y) * ROOM.hh];
 
 export function duration(ns) {
@@ -95,20 +113,6 @@ export const task = (title) => String(title ?? "").replace(/^[^\p{L}\p{N}~/]+/u,
 export function ago(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : s < 172800 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
-}
-
-/** The last `span` ms as [{ pose, share }], oldest first, from the hook's [[start, pose], ...]. */
-export function timeline(hist, now, span = 900e3) {
-  const from = now - span, out = [];
-  if (!hist?.length) return out;
-  if (hist[0][0] > from) out.push({ pose: null, share: (hist[0][0] - from) / span });
-  hist.forEach(([t, pose], i) => {
-    const a = Math.max(t, from), b = Math.min(hist[i + 1]?.[0] ?? now, now);
-    if (b <= a) return;
-    const last = out[out.length - 1];
-    if (last && last.pose === pose) last.share += (b - a) / span; else out.push({ pose, share: (b - a) / span });
-  });
-  return out;
 }
 
 /** Moves name tags up until none overlap. All are { id, x, y, w, h }: x the middle, y the bottom. */

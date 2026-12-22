@@ -140,6 +140,9 @@ def main():
                 put(f, APP / f.relative_to(SRC))
     for old in (APP / "mods/coffee-bar").rglob("*.png"):  # pictures from earlier versions
         old.unlink()
+    for old in (APP / "mods/coffee-bar/art").glob("*.svg"):
+        if not (SRC / "mods/coffee-bar/art" / old.name).exists():
+            old.unlink()
     (APP / "layouts/coffee-bar.png").unlink(missing_ok=True)
     for f in FILES:  # the layout last, once what it needs is there
         put(SRC / f, APP / f)

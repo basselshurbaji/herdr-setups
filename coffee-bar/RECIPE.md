@@ -14,35 +14,39 @@ The window's chrome is `#261b16`, the terminals `#1d1512`, text `#eadfce`, the a
 The café column, top to bottom:
 
 1. **Header:** "Coffee Bar", a count per state ("4 working, 3 idle"), and **Expand** (600 to 900px and back).
-2. **The room:** a 10 by 10 tile isometric café, two walls, a window, string lights, a blackboard. Back counter: scales, grinder, espresso
-   machine, tap. Left wall: a blue sofa. Middle: a round tasting table on a rug. Front: the till, the pickup counter with a bell. Right: a test
-   bench. The room is dim; a station lights up only while someone works at it. Each working barista has a small dark name tag.
+2. **The room:** a 10 by 10 tile isometric café, two walls, a window, string lights. One counter along both walls with five stations, left to
+   right: Understand (till), Gather (jars, scales, grinder), Build (espresso machine, in the corner), Check (timer and cups), Finish (to-go cups and
+   a bell). Each has a sign on the wall. The room is dim; a station and its sign light up only while someone is there. In front, two blue sofas in an L
+   around a rug. Each working barista has a small dark name tag with a cup that fills from station to station.
 3. **Tickets**, one per agent that isn't idle, most urgent first (needs you, ready, working): face, name, state in its colour, what's in hand, how
-   long; session and repo; tool icons and three dots; a to-do progress bar; a strip of the last 15 minutes; small chips for PR, task, uncommitted
+   long; session and repo; tool icons and three dots; the five steps with the current one lit, skipped ones as a thin line, "round 2" when it went back to building, and the to-do count; small chips for PR, task, uncommitted
    files, context size, cost and preview.
 4. **Off duty:** idle agents as one-line rows. **Other spaces:** spaces without an agent.
 5. **Footer**, always visible: a small **+ New** button (agent or terminal) on the left; on the right pull requests with a count, search, devices, settings.
 
-| State | Colour | Pose and place |
+| State | Colour | Pose |
 |---|---|---|
-| Thinking | `#b3a8d6` | at the till |
+| Thinking | `#b3a8d6` | takes the order |
 | Reading | `#8fb4d4` | weighs beans |
 | Running | `#d9a077` | grinds |
-| Editing | `#e3c27a` | espresso machine |
+| Editing | `#e3c27a` | pours |
 | Testing | `#86bfa3` | measures the shot |
-| Reviewing | `#d29ab8` | tasting table |
-| Benchmarking, Tuning | `#82bcc4` | test bench |
+| Reviewing | `#d29ab8` | tastes |
+| Benchmarking, Tuning | `#82bcc4` | times a shot |
 | Compacting | `#b5aba2` | empties the knock box |
 | Hit an error | `#ff7a5c` | spills the shot, 4 s |
-| Needs you | `#ff6250` | holds up a ticket by the bell |
-| Ready | `#a3c98a` | pickup counter with a finished cup |
+| Needs you | `#ff6250` | holds up a ticket, at the station where it got stuck |
+| Ready | `#a3c98a` | at Finish with a finished cup |
 | Idle, Asleep | `#77707c` | on the sofa; asleep after an hour |
 
 ## How it behaves
 
 - **Status:** Herdr's own status decides. `idle`, `blocked` and `done` are Idle, Needs you and Ready. `working` is refined by the file the Claude Code
-  hook writes; without the hook it is plain "Working" at the espresso machine. A stage holds for at least 3 s, and 6 s after the last tool
+  hook writes; without the hook it is plain "Working" at Build. A stage holds for at least 3 s, and 6 s after the last tool
   ended an agent counts as thinking. Baristas walk between stations in 0.9 s.
+- **Phase:** the hook keeps `phase: {at, seen, round}`. A prompt starts at 1 unless the last request is still going. The first tool is 2. A change to a project
+  file is 3, also through `sed -i`, `cat >` or a script; scratch folders don't count. Tests, linters and benchmarks after a change, or a review, are 4. Commit, push
+  and PR commands are 5. Reading never moves back; a change after a check does and adds a round. The barista's place follows the phase, the ticket's word the activity.
 - **Names:** each agent gets an old Arabic name and a face, kept until its terminal closes. A setting writes them in Arabic script.
 - **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
   front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three

@@ -70,11 +70,30 @@ class T(unittest.TestCase):
     def test_asana_link(self):
         for url in ("https://app.asana.com/1/88/project/12/task/345?focus=true", "https://app.asana.com/0/12/345/f"):
             self.assertEqual(play(dict(hook_event_name="UserPromptSubmit", prompt="do " + url))["task"].rsplit("/", 1)[1], "345")
-    def test_history(self):
-        s = {}
-        for t, ev in [(0, pre("Read")), (5000, pre("Read")), (9000, pre("Edit")), (12000, dict(hook_event_name="PostToolUseFailure")), (13000, pre("Read")), (20000, dict(hook_event_name="Stop"))]: hook.update(s, ev, t)
-        self.assertEqual(s["hist"], [[0, "weigh"], [9000, "brew"], [12000, "fail"], [16000, "weigh"], [20000, "idle"]])
-        self.assertLess(len(play(pre("Read"), s=dict(hist=[[0, "brew"]] * 500))["hist"]), 201)
+    def test_phases(self):
+        ask, stop, sh = dict(hook_event_name="UserPromptSubmit", prompt="add it"), dict(hook_event_name="Stop"), lambda c: pre("Bash", command=c)
+        at = lambda *e, s=None: play(*e, s=s)["phase"]
+        self.assertEqual(at(ask), {"at": 1, "seen": [1]})
+        self.assertEqual(at(ask, pre("Read"), sh("npm test"))["at"], 2)  # tests before a change are still finding out
+        s = play(ask, pre("Read"), pre("Edit", file_path="/w/a.js")); self.assertEqual(s["phase"], {"at": 3, "seen": [1, 2, 3]})
+        self.assertEqual(at(pre("Read"), sh("ls"), s=s)["at"], 3)  # one more look moves nobody back
+        self.assertEqual(at(sh("npx eslint ."), s=s)["at"], 4)
+        self.assertEqual(at(pre("Edit", file_path="/w/a.js"), s=s), {"at": 3, "seen": [1, 2, 3, 4], "round": 2})
+        self.assertEqual(at(sh("npm test"), sh("git commit -m 'x'"), s=s)["at"], 5)
+        self.assertEqual(at(ask, s=s)["at"], 5)  # said while it works: the same request
+        self.assertEqual(at(stop, ask, s=s), {"at": 1, "seen": [1]})
+        self.assertNotIn("phase", play(pre("Edit", file_path="/w/a.js")))  # started before the hook was there
+    def test_phases_of_one_command(self):
+        ask, cmd = dict(hook_event_name="UserPromptSubmit", prompt="x"), "sed -i '' 's/a/b/' x.js && npm test && git commit -qm y"
+        s = play(ask, pre("Bash", command=cmd)); self.assertEqual(s["phase"]["at"], 3)
+        self.assertEqual(play(post(cmd), s=s)["phase"], {"at": 5, "seen": [1, 3, 4, 5]})
+        for c, want in [("cat > /tmp/x <<'E'\nhi\nE", 2), ("cat > src/x.js <<'E'\nhi\nE", 3), ("cd /private/tmp/a && cat > x.py <<'E'\nhi\nE", 2), ("python3 - <<'E'\nopen('a','w').write('')\nE", 3), ("python3 - <<'E'\nprint(1)\nE", 2),
+                        ("ls 2>/dev/null", 2), ("echo 'git push'", 2), ("git push", 5), ("gh pr diff 3", 4), ("cd ~/w && tsc", 2)]:
+            self.assertEqual(play(ask, pre("Bash", command=c))["phase"]["at"], want, c)
+        self.assertEqual(play(ask, pre("Edit", file_path="/private/tmp/a.py"))["phase"]["at"], 2)
+        self.assertEqual(play(ask, dict(pre("Edit", file_path="/w/a.js"), permission_mode="plan"))["phase"]["at"], 2)
+        self.assertEqual(play(ask, dict(pre("Edit", file_path="/w/a.js"), agent_id="h"))["phase"]["at"], 3)
+        self.assertEqual(play(dict(ask, prompt="/code-review 12"))["phase"]["at"], 4)
     def test_context(self):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d, "x.jsonl"); u = lambda n, side: json.dumps(dict(isSidechain=side, message=dict(usage=dict(input_tokens=n, cache_read_input_tokens=5))))

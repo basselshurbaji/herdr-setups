@@ -5,9 +5,9 @@
 <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
 <radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
 <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
-</defs><polygon points="90.4,31.8 65.2,44.4 65.2,62.4 90.4,49.8" fill="url(#sky)" />
-<path d="M90.4 49.8L90.4 41.8Q77.8 44.1 65.2 56.4L65.2 62.4Z" fill="#a5d0a4" />
-<path d="M90.4 49.8L90.4 46.8Q73 49.5 65.2 58.4L65.2 62.4Z" fill="#7fb98a" />
-<polygon points="62.8,45.6 37.6,58.2 37.6,76.2 62.8,63.6" fill="url(#sky)" />
-<path d="M62.8 63.6L62.8 55.6Q50.2 57.9 37.6 70.2L37.6 76.2Z" fill="#a5d0a4" />
-<path d="M62.8 63.6L62.8 60.6Q45.4 63.3 37.6 72.2L37.6 76.2Z" fill="#7fb98a" /></svg>
+</defs><polygon points="37.6,58.2 23.8,65.1 23.8,83.1 37.6,76.2" fill="url(#sky)" />
+<path d="M37.6 76.2L37.6 68.2Q30.7 67.65 23.8 77.1L23.8 83.1Z" fill="#a5d0a4" />
+<path d="M37.6 76.2L37.6 73.2Q28.3 71.85 23.8 79.1L23.8 83.1Z" fill="#7fb98a" />
+<polygon points="22,66 8.2,72.9 8.2,90.9 22,84" fill="url(#sky)" />
+<path d="M22 84L22 76Q15.1 75.45 8.2 84.9L8.2 90.9Z" fill="#a5d0a4" />
+<path d="M22 84L22 81Q12.7 79.65 8.2 86.9L8.2 90.9Z" fill="#7fb98a" /></svg>

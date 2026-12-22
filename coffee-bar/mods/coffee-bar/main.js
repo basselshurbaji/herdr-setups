@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
-import { ROOM, CELL, POSES, ACT, OFF, wanted, settle, seat, zoneOf, project, spread, timeline, duration, ago, task } from "./logic.js";
+import { ROOM, CELL, POSES, ACT, OFF, wanted, settle, seat, STATIONS, signAt, stationOf, zoneOf, stance, track, project, spread, duration, ago, task } from "./logic.js";
 import { hire, release, repoName, folderName } from "./names.js";
 import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, homeward, money, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
@@ -26,6 +26,7 @@ export default class CoffeeBar extends View {
     this.acts = {};      // terminal -> what the hook last wrote
     this.costs = {};     // terminal -> dollars so far, from the status line
     this.shown = {};     // terminal -> { pose, since }
+    this.places = {};    // terminal -> { pose: station, since }
     this.spots = {};     // terminal -> floor spot
     this.walking = {};   // terminal -> walking until (ms)
     this.leaving = {};   // terminal -> { a, who, at }: sent home, on the way out
@@ -253,16 +254,17 @@ export default class CoffeeBar extends View {
     const now = Date.now(), list = this.list(), shown = {}, ids = list.map((a) => a.address);
     if (this.demo) this.demoCrew = hire(this.demoCrew, ids); else this.crew = hire(this.crew, ids);
     for (const a of list) shown[a.address] = settle(this.shown[a.address], wanted(a.status, this.act(a), now, a.since), now);
-    const spots = seat(list.map((a) => ({ id: a.address, pose: shown[a.address].pose })), this.spots);
+    const places = Object.fromEntries(list.map((a) => [a.address, settle(this.places[a.address], stationOf(a.status, this.act(a)), now)]));
+    const spots = seat(list.map((a) => ({ id: a.address, zone: zoneOf(places[a.address].pose) })), this.spots);
     const walking = {};
     for (const a of list) {
       const id = a.address, old = this.spots[id], s = spots[id];
       if (old && (old.x !== s.x || old.y !== s.y)) walking[id] = now + WALK;
       else if (this.walking[id] > now) walking[id] = this.walking[id];
     }
-    this.shown = shown; this.spots = spots; this.walking = walking;
+    this.shown = shown; this.places = places; this.spots = spots; this.walking = walking;
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.act(a)?.subs, this.act(a)?.steps, chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walking), this.sure?.until > now, Object.values(this.leaving).map((l) => [now - l.at < BYE, now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.act(a)?.subs, this.act(a)?.steps, this.act(a)?.phase, chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walking), this.sure?.until > now, Object.values(this.leaving).map((l) => [now - l.at < BYE, now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -284,7 +286,7 @@ export default class CoffeeBar extends View {
   tall(a) { return a.status === "idle" ? 1.05 : 1.22; }
 
   sprite(a, k) {
-    const id = a.address, pose = this.walking[id] ? "walk" : this.shown[id].pose, off = OFF.includes(pose);
+    const id = a.address, pose = this.walking[id] ? "walk" : stance(this.shown[id].pose, this.places[id].pose), off = OFF.includes(pose);
     const look = this.who(a).look, col = POSES.indexOf(pose) * 2, w = CELL.w * k, h = CELL.h * k, still = layoutOptions().animations === false;
     const period = pose === "walk" ? 260 : off ? 3600 : pose === "done" ? 1300 : 560;
     const frame = (f) => div().id(`f${f}-${id}`).absolute().left(0).top(0).w(w).h(h).overflow_hidden()
@@ -315,12 +317,12 @@ export default class CoffeeBar extends View {
     const arabic = layoutOptions().names === "arabic", slide = (el) => el.transition("left", { duration: WALK, easing: "ease-in-out" }).transition("top", { duration: WALK, easing: "ease-in-out" });
     const boxes = list.filter((a) => a.status !== "idle").map((a) => {
       const spot = this.spots[a.address], [x, y] = project(spot.x, spot.y), name = this.name(a), web = a.status !== "idle" && !!this.browser(a);
-      return { id: a.address, x: x * s, y: (y - CELL.h * this.tall(a) + (a.status === "blocked" ? -2 : 1)) * s, w: name.length * (arabic ? 6 : 6.6) + 26 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status };
+      return { id: a.address, x: x * s, y: (y - CELL.h * this.tall(a) + (a.status === "blocked" ? -2 : 1)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
     });
     return spread(boxes, ROOM.w * s).map((b) => { const loud = b.status === "blocked";
       return slide(h_flex().id(`p-${b.id}`)).absolute().left(b.x - b.w / 2).top(b.y - b.h).w(b.w).h(b.h).gap(5).justify_center().items_center().rounded(6).bg(loud ? ACT.blocked.color : INK + "cc")
-        .when(!loud, (el) => el.child(div().w(5).h(5).rounded_full().flex_none().bg(b.status === "done" ? ACT.done.color : "#e9c98f")))
-        .child(div().text_size(11).whitespace_nowrap().text_color(loud ? INK : "#eadfd2").child(b.name)).when(!!b.a, (el) => el.child(this.window(b.a, 14, theme()))); });
+        .when(!loud, (el) => el.child(b.cup ? image(`${ART}cup-${b.cup}.svg`).w(11).h(13.4).flex_none() : div().w(5).h(5).rounded_full().flex_none().bg("#e9c98f")))
+        .child(div().text_size(11).whitespace_nowrap().text_color(loud ? INK : b.status === "done" ? ACT.done.color : "#eadfd2").child(b.name)).when(!!b.a, (el) => el.child(this.window(b.a, 14, theme()))); });
   }
 
   goodbye({ a, who }, s) {
@@ -335,16 +337,17 @@ export default class CoffeeBar extends View {
   scene(list, s) {
     const full = (name) => image(`${ART}${name}.svg`).absolute().left(0).top(0).w(ROOM.w * s).h(ROOM.h * s);
     // Light follows work: a station is lit only while someone is at it.
-    const lit = new Set(list.map((a) => zoneOf(this.shown[a.address].pose))), open = list.some((a) => a.status !== "idle");
-    const hour = new Date().getHours(), night = hour < 6 || hour >= 18, front = ["order", "done", "blocked"].some((z) => lit.has(z));
-    const things = list.map((a) => ({ d: this.spots[a.address].x + this.spots[a.address].y, el: () => this.barista(a, s) }));
-    for (const l of Object.values(this.leaving)) if (Date.now() - l.at < BYE) things.push({ d: 19, el: () => this.goodbye(l, s) });
-    things.push({ d: 10.5, el: () => full(lit.has("cup") ? "table-lit" : "table") }, { d: 14.2, el: () => full(lit.has("dial") ? "dial-lit" : "dial") }, { d: 18, el: () => full(front ? "front-lit" : "front") });
-    things.sort((a, b) => a.d - b.d); // painter's order: whatever stands further away goes first
+    const at = (a) => zoneOf(this.places[a.address].pose), lit = new Set(list.map(at)), open = list.some((a) => a.status !== "idle");
+    const hour = new Date().getHours(), night = hour < 6 || hour >= 18, deep = (a) => this.spots[a.address].x + this.spots[a.address].y;
+    // Painter's order: whatever stands further away goes first. The sofas stand between the counter and the people on them.
+    const people = [...list].sort((a, b) => deep(a) - deep(b)), off = people.filter((a) => at(a) === "lounge"), busy = people.filter((a) => at(a) !== "lounge");
     return div().relative().w(ROOM.w * s).h(ROOM.h * s).flex_none().child(full("room")).child(full(night ? "night" : "day"))
       .when(!night, (el) => el.child(full("sun"))).when(open, (el) => el.child(full("bulbs")))
-      .children(["weigh", "grind", "brew", "measure"].filter((z) => lit.has(z)).map((z) => full("lit-" + z)))
-      .children(things.map((x) => x.el())).children(this.tags(list, s));
+      .children(["build", "gather", "order", "check", "serve"].filter((z) => lit.has(z)).map((z) => full("lit-" + z)))
+      .children(STATIONS.map(({ key, say }) => { const [x, y] = signAt(key), on = lit.has(key); return div().absolute().left(x * s - 60).top(y * s - 10).w(120).h(20).flex().justify_center()
+        .child(h_flex().h(20).px(8).items_center().rounded(5).border(1).border_color(on ? "#ffe9b8" : "#6b4a35").bg(on ? "#f6d99a" : "#3a2820").text_size(11).font_medium().whitespace_nowrap().text_color(on ? INK : "#b39a84").child(say)); }))
+      .children(busy.map((a) => this.barista(a, s))).child(full("lounge")).children(off.map((a) => this.barista(a, s)))
+      .children(Object.values(this.leaving).filter((l) => Date.now() - l.at < BYE).map((l) => this.goodbye(l, s))).children(this.tags(list, s));
   }
 
   // ---------- the tickets ----------
@@ -397,7 +400,7 @@ export default class CoffeeBar extends View {
   reply(a, text) { if (!a.demo) openOverlay({ mod: "coffee-bar-reply", kind: "dialog", width: 640, height: 560, props: { terminal: a.address, title: `${this.name(a)}: ${this.label(a).session}`, quick: this.own.quickReplies, text } }); }
   pulls() { openOverlay({ mod: "coffee-bar-prs", kind: "dialog", width: 760, height: 640, props: { agents: Object.fromEntries(agents().map((a) => [this.act(a)?.pr, a.address]).filter(([url]) => url)) } }); }
   /** The made-up shift, on or off. Hidden: herdr-app do coffee-bar.demo, for pictures and for trying things out. */
-  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.spots = {}; this.walking = {}; cx.notify(); }
+  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.places = {}; this.spots = {}; this.walking = {}; cx.notify(); }
   /** To whoever has waited longest; again for the one after. */
   next() { const all = waiting(agents()), a = all.find((x) => !x.focused); if (a) this.go(a); }
 
@@ -439,7 +442,7 @@ export default class CoffeeBar extends View {
   }
 
   ticket(a, t, now) {
-    const { say, color, what } = this.says(a), act = this.act(a), steps = act?.steps, bar = timeline(act?.hist, now), row = this.chips(a, t), kit = this.kit(a, t);
+    const { say, color, what } = this.says(a), act = this.act(a), line = this.track(a, t), row = this.chips(a, t), kit = this.kit(a, t);
     return h_flex().id(`t-${a.address}`).w_full().p(10).gap(12).items_start().rounded(8).cursor_pointer()
       .border(1).border_color(a.status !== "working" ? color : a.focused ? t.accent : t.border)
       .bg(a.focused ? t.selected : t.surface).hover((x) => x.bg(t.hover)).on_click(() => this.go(a))
@@ -451,11 +454,7 @@ export default class CoffeeBar extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(what))
           .child(div().text_size(12).text_color(t.muted).flex_none().child(a.since ? ago(now - a.since) : "")))
         .child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!kit, (el) => el.child(kit)).when(a.status !== "working" && this.sure?.id !== a.address, (el) => el.child(this.answer(a, t))).child(this.corner(a, t)))
-        .when(!!steps?.[1], (el) => el.child(h_flex().w_full().gap(8).items_center()
-          .child(div().relative().flex_1().h(4).rounded(2).overflow_hidden().bg(t.raised).child(div().absolute().left(0).top(0).h(4).w_full().child(h_flex().w_full().h(4)
-            .when(steps[0] > 0, (x) => x.child(div().flex_grow(steps[0]).h(4).bg(color))).when(steps[1] > steps[0], (x) => x.child(div().flex_grow(steps[1] - steps[0]).h(4))))))
-          .child(div().text_size(11).text_color(t.muted).flex_none().child(`${steps[0]} of ${steps[1]} steps`))))
-        .when(bar.length > 0, (el) => el.child(this.roast(a, bar, t)))
+        .when(!!line, (el) => el.child(line))
         .when(!!row, (el) => el.child(row)));
   }
 
@@ -471,11 +470,14 @@ export default class CoffeeBar extends View {
       .hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.reply(a); }).child("Reply");
   }
 
-  /** The last 15 minutes, colored by what the agent was doing. */
-  roast(a, bar, t) {
-    const width = this.inner - 12 * 2 - 10 * 2 - 2 - 16 * 2.9 - 12;
-    return h_flex().id(`r-${a.address}`).w_full().h(4).rounded(2).overflow_hidden().opacity(0.55).bg(t.raised).tooltip("Last 15 minutes")
-      .children(bar.map((b) => div().flex_none().h(4).w(Math.max(0, b.share * width)).when(!!b.pose, (el) => el.bg(OFF.includes(b.pose) ? t.border : ACT[b.pose]?.color ?? t.border))));
+  /** The way along the counter: done steps, the one it's at, and what's ahead. A thin line is a step it didn't need. */
+  track(a, t) {
+    const act = this.act(a), all = track(a.status, act?.phase), steps = act?.steps, color = (ACT[a.status] ?? ACT.brew).color;
+    if (!all) return null;
+    return h_flex().id(`r-${a.address}`).w_full().gap(4).pt(3).items_start()
+      .children(all.map(({ say, state, round }) => v_flex().flex_1().min_w(0).gap(3).child(h_flex().w_full().h(4).items_center().child(div().w_full().h(state === "skipped" ? 1 : 4).rounded(2).bg(state === "now" ? color : state === "past" ? color + "70" : state === "skipped" ? t.border : t.raised)))
+        .child(div().w_full().truncate().text_size(11).text_color(state === "now" ? t.foreground : state === "past" ? t.muted : t.dim).when(state === "now", (el) => el.font_medium()).child(round ? `${say}, round ${round}` : say))))
+      .when(!!steps?.[1], (el) => el.child(div().id(`l-${a.address}`).flex_none().pl(6).text_size(11).text_color(t.muted).tooltip("Its to-do list").child(`${steps[0]} of ${steps[1]}`)));
   }
 
   offDuty(a, t, now) {

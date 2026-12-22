@@ -1,7 +1,7 @@
 // Draws every picture in the café as vector art. No dependencies: node tools/art.mjs
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { POSES, ROOM, CELL, LOOKS, OFF } from "../mods/coffee-bar/logic.js";
+import { POSES, ROOM, CELL, LOOKS, OFF, SPOTS, signAt } from "../mods/coffee-bar/logic.js";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const n2 = (v) => +v.toFixed(2);
@@ -75,11 +75,11 @@ const machine = (g, x, y, z, dx) => {
   for (let i = 0; i < 3; i++) cup(g, x + 0.4 + i * 0.6, y + 0.35, z + 16.5, 0.75);
 };
 const N = ROOM.n, H = 46;
-const panes = (g, sky, hill, far) => { for (const [a, b] of [[2.8, 4.9], [5.1, 7.2]]) {
+const panes = (g, sky, hill, far) => { for (const [a, b] of [[7.2, 8.35], [8.5, 9.65]]) {
   g.poly([P(0, a, 39), P(0, b, 39), P(0, b, 21), P(0, a, 21)], sky);
   const p = (y, z) => P(0, y, z).map(n2).join(" "), m = (a + b) / 2;
   g.path(`M${p(a, 21)}L${p(a, 29)}Q${p(m, 33)} ${p(b, 27)}L${p(b, 21)}Z`, far);
-  g.path(`M${p(a, 21)}L${p(a, 24)}Q${p(m + 0.4, 30)} ${p(b, 25)}L${p(b, 21)}Z`, hill);
+  g.path(`M${p(a, 21)}L${p(a, 24)}Q${p(m + 0.2, 30)} ${p(b, 25)}L${p(b, 21)}Z`, hill);
 } };
 const room = new Art(ROOM.w, ROOM.h, 3);
 box(room, 0, 0, -8, N, N, 8, ["#e6c79b", "#7a4b30", "#623b26"]);
@@ -96,20 +96,15 @@ room.line(`M${P(0, N, 14).join(" ")}L${P(0, 0, 14).join(" ")}L${P(N, 0, 14).join
 room.line(`M${P(0, N, H).join(" ")}L${P(0, 0, H).join(" ")}L${P(N, 0, H).join(" ")}`, "#fff0d4", 2.2);
 room.line(`M${P(0, 0, H - 1).join(" ")}L${P(0, 0).join(" ")}`, "#2f4c42", 0.6, 'opacity=".5"');
 // window, and the light it throws
-room.poly([P(0, 2.5, 41.5), P(0, 7.5, 41.5), P(0, 7.5, 18.5), P(0, 2.5, 18.5)], "#fff6e3");
+room.poly([P(0, 7, 40.5), P(0, 9.85, 40.5), P(0, 9.85, 19.5), P(0, 7, 19.5)], "#fff6e3");
 panes(room, "url(#sky)", "#7fb98a", "#a5d0a4");
 const sun = new Art(ROOM.w, ROOM.h, 3);
-for (const [a, b] of [[3.1, 5], [5.3, 7.2]]) sun.poly([P(2.4, a), P(5.6, a + 0.7), P(5.6, b + 0.7), P(2.4, b)], "#fff3c4", 'opacity=".3"');
+for (const [a, b] of [[6.2, 7.3], [7.5, 8.6]]) sun.poly([P(2.4, a), P(4.8, a + 0.5), P(4.8, b + 0.5), P(2.4, b)], "#fff3c4", 'opacity=".3"');
 sun.save("sun");
-// menu board and shelf
-room.poly([P(1, 0, 42), P(4, 0, 42), P(4, 0, 25), P(1, 0, 25)], "#c08a5c"); room.poly([P(1.2, 0, 40.5), P(3.8, 0, 40.5), P(3.8, 0, 26.5), P(1.2, 0, 26.5)], "#2b3a34");
-for (let i = 0; i < 4; i++) {
-  const l = (x, X, c) => room.line(`M${P(x, 0, 37.5 - i * 3).map(n2).join(" ")}L${P(X, 0, 37.5 - i * 3).map(n2).join(" ")}`, c, 0.8);
-  i ? (l(1.5, 2.5 + (i % 2) * 0.35, "#e8dcc2"), l(3.2, 3.5, "#f2c14e")) : l(1.9, 3.1, "#f2c14e");
-}
-box(room, 5, 0, 28.5, 4.3, 0.4, 1.6, WOOD);
-[["#fff0d4", "#c9523a"], ["#c9523a", "#fff0d4"], ["#6f9f7a", "#fff0d4"], ["#a8703f", "#fff0d4"], ["#fff0d4", "#6f9f7a"], ["#c9523a", "#fff0d4"]].forEach(([bag, label], i) => {
-  const [a, b] = P(5.45 + i * 0.68, 0.22, 30.1), h = 8 + (i % 3);
+// shelf
+box(room, 7.6, 0, 26.5, 2.1, 0.4, 1.6, WOOD);
+[["#fff0d4", "#c9523a"], ["#c9523a", "#fff0d4"], ["#6f9f7a", "#fff0d4"]].forEach(([bag, label], i) => {
+  const [a, b] = P(8 + i * 0.68, 0.22, 28.1), h = 8 + (i % 3);
   room.path(`M${n2(a - 2.6)} ${n2(b)}V${n2(b - h + 1.4)}Q${n2(a - 2.6)} ${n2(b - h)} ${n2(a - 1.4)} ${n2(b - h)}H${n2(a + 1.4)}Q${n2(a + 2.6)} ${n2(b - h)} ${n2(a + 2.6)} ${n2(b - h + 1.4)}V${n2(b)}Q${n2(a)} ${n2(b + 1.4)} ${n2(a - 2.6)} ${n2(b)}Z`, bag);
   room.rect(a - 1.5, b - h * 0.6, 3, 2.8, 0.6, label);
 });
@@ -119,39 +114,55 @@ const bulbs = (g, lit) => { for (const side of [(i) => P(0, i, H - 3), (i) => P(
   for (const t of [0.17, 0.5, 0.83]) { const [x, y] = q(t); if (lit) g.oval(x, y + 1.2, 5, 5, "url(#glow)"); g.oval(x, y + 1.2, 1, 1.2, lit ? "#ffe08a" : "#9a8f78"); }
 } };
 bulbs(room, false);
-// soft shadows, then furniture
-shade(room, 0.8, 1.5, 8.9, 0.55); shade(room, 1.6, 2.6, 0.5, 6.7); shade(room, 8.2, 4.1, 0.4, 2.9); shade(room, 8.5, 6.8, 1.2, 0.4); shade(room, 2.9, 9.5, 6.4, 0.3); shade(room, 2.9, 8.4, 6.3, 0.35);
-const slab = (g, x, dx) => { box(g, x, 0.4, 0, dx, 1.1, 14, WOOD); box(g, x === 0.8 ? 0.7 : x, 0.3, 14, x === 0.8 ? dx + 0.1 : dx, 1.3, 1.8, CREAM); };
-slab(room, 0.8, 8.6); box(room, 9.4, 0.3, 14, 0.1, 1.3, 1.8, CREAM);
+// one counter along both walls, five stations from left to right: order, gather, build, check, serve
+shade(room, 0.8, 1.5, 9, 0.55); shade(room, 1.5, 1.5, 0.55, 8.4);
+/** A stretch of counter along the left wall (from y to Y) or the right one (from x to X): top and front only, so stretches join. */
+const left = (g, y, Y) => { g.poly([P(1.5, y, 14), P(1.5, Y, 14), P(1.5, Y), P(1.5, y)], WOOD[2]); g.poly([P(1.6, y, 15.8), P(1.6, Y, 15.8), P(1.6, Y, 14), P(1.6, y, 14)], CREAM[2]); g.poly([P(0.3, y, 15.8), P(1.6, y, 15.8), P(1.6, Y, 15.8), P(0.3, Y, 15.8)], CREAM[0]); };
+const right = (g, x, X) => { g.poly([P(x, 1.5, 14), P(X, 1.5, 14), P(X, 1.5), P(x, 1.5)], WOOD[1]); g.poly([P(x, 1.6, 15.8), P(X, 1.6, 15.8), P(X, 1.6, 14), P(x, 1.6, 14)], CREAM[1]); g.poly([P(x, 0.3, 15.8), P(X, 0.3, 15.8), P(X, 1.6, 15.8), P(x, 1.6, 15.8)], CREAM[0]); };
+const jar = (g, x, y) => { drum(g, x, y, 15.8, 3.2, 8, "#8a5735", "#5d3823"); drum(g, x, y, 23.8, 3.3, 1.4, "#cfc7b6", "#e8e2d4"); };
+const togo = (g, x, y) => { const [a, b] = P(x, y, 15.8); g.path(`M${n2(a - 2.3)} ${n2(b - 6.4)}L${n2(a - 1.6)} ${n2(b)}Q${n2(a)} ${n2(b + 1)} ${n2(a + 1.6)} ${n2(b)}L${n2(a + 2.3)} ${n2(b - 6.4)}Z`, WHITE); g.path(`M${n2(a - 2.1)} ${n2(b - 4.6)}L${n2(a - 1.8)} ${n2(b - 1.8)}Q${n2(a)} ${n2(b - 1)} ${n2(a + 1.8)} ${n2(b - 1.8)}L${n2(a + 2.1)} ${n2(b - 4.6)}Q${n2(a)} ${n2(b - 3.8)} ${n2(a - 2.1)} ${n2(b - 4.6)}Z`, "#d19a64"); g.oval(a, b - 6.6, 2.6, 1.2, INK); g.oval(a, b - 7.2, 2, 0.9, "#4a3a36"); };
+// station: [its stretches of counter, what stands on it]; the furthest first
 const GEAR = {
-  weigh: [0.8, 2.6, 2.3, (g) => { for (let i = 0; i < 2; i++) { drum(g, 1.15 + i * 0.6, 0.75, 15.8, 3.2, 8, "#8a5735", "#5d3823"); drum(g, 1.15 + i * 0.6, 0.75, 23.8, 3.3, 1.4, "#cfc7b6", "#e8e2d4"); } box(g, 2.3, 0.65, 15.8, 0.85, 0.75, 1.6, BLACK); cup(g, 2.72, 1, 17.4); }],
-  grind: [3.4, 2.1, 4.5, (g) => grinder(g, 4.2, 0.6, 15.8)],
-  brew: [5.5, 2.65, 6.8, (g) => machine(g, 5.9, 0.5, 15.8, 2.1)],
-  measure: [8.15, 1.25, 8.85, (g) => { drum(g, 8.55, 0.8, 15.8, 1.6, 7, "#8fd0c4", "#c8f0e6", 'opacity=".9"'); drum(g, 8.95, 0.7, 15.8, 1.3, 5, "#f29a56", "#ffd0a0", 'opacity=".9"'); box(g, 8.7, 1, 15.8, 0.5, 0.4, 2.4, STEEL); }],
+  build: [(g) => { left(g, 0.3, 3.5); right(g, 1.5, 4.4); }, (g) => { machine(g, 0.95, 0.5, 15.8, 2.1); cup(g, 0.95, 2.6, 15.8); cup(g, 0.95, 3.1, 15.8); }],
+  gather: [(g) => left(g, 3.5, 6.7), (g) => { grinder(g, 0.6, 3.7, 15.8); box(g, 0.6, 4.75, 15.8, 0.75, 0.85, 1.6, BLACK); cup(g, 0.95, 5.15, 17.4); jar(g, 0.9, 5.95); jar(g, 0.9, 6.45); }],
+  order: [(g) => left(g, 6.7, 9.7), (g) => { box(g, 0.6, 7.6, 15.8, 0.6, 0.8, 6, BLACK); g.poly([P(1.21, 7.7, 21), P(1.21, 8.3, 21), P(1.21, 8.3, 17.4), P(1.21, 7.7, 17.4)], "#8fd0c4"); g.poly([P(0.7, 8.8, 15.9), P(1.3, 8.8, 15.9), P(1.3, 9.25, 15.9), P(0.7, 9.25, 15.9)], "#c9523a"); }],
+  check: [(g) => right(g, 4.4, 7.2), (g) => { box(g, 4.8, 0.65, 15.8, 0.7, 0.65, 7, STEEL); const [a, b] = P(5.15, 1.3, 19.6); g.oval(a, b, 1.9, 2.1, "#37363f"); g.line(`M${n2(a)} ${n2(b)}l.9 -1.1`, "#f2c14e", 0.6); for (let i = 0; i < 3; i++) cup(g, 5.95 + i * 0.5, 0.95, 15.8, 0.9); }],
+  serve: [(g) => right(g, 7.2, 9.7), (g) => { togo(g, 7.6, 0.8); togo(g, 8.05, 0.8); const [a, b] = P(8.95, 1, 15.8); g.oval(a, b, 4, 1.8, "#6a422b"); g.path(`M${n2(a - 3)} ${n2(b - 0.6)}a3 3.4 0 0 1 6 0Z`, "#f2c14e"); g.oval(a - 1.1, b - 2.2, 0.6, 0.9, "#ffe9a8"); g.oval(a, b - 4.3, 0.7, 0.7, "#c98a1f"); }],
 };
-/** A hanging lamp; lit, it throws a cone and a pool of light. */
-const lamp = (g, x, y, lit, h = 47) => {
-  const [a, b] = P(x, y, h), [, floor] = P(x, y + 1.3, 0);
-  if (lit) { g.path(`M${n2(a - 4)} ${n2(b)}L${n2(a - 17)} ${n2(floor)}A17 7.5 0 0 0 ${n2(a + 17)} ${n2(floor)}L${n2(a + 4)} ${n2(b)}Z`, "url(#cone)"); g.oval(a, b, 11, 9, "url(#glow)"); }
-  g.line(`M${n2(a)} ${n2(b - 4)}V${n2(b - 11)}`, "#2b2a31", 0.6); g.path(`M${n2(a - 4.4)} ${n2(b)}Q${n2(a - 3.6)} ${n2(b - 5)} ${n2(a)} ${n2(b - 5)}Q${n2(a + 3.6)} ${n2(b - 5)} ${n2(a + 4.4)} ${n2(b)}Z`, "#c9523a"); g.oval(a, b, 4.4, 1.5, lit ? "#fff3c4" : "#7a3526");
+/** The light under a lit sign, down to the floor of its station. The sign itself is drawn by the mod. */
+const light = (g, key) => {
+  const [a, b] = signAt(key), [, floor] = P(...SPOTS[key][0]);
+  g.path(`M${n2(a - 9)} ${n2(b)}L${n2(a - 19)} ${n2(floor)}A19 7.5 0 0 0 ${n2(a + 19)} ${n2(floor)}L${n2(a + 9)} ${n2(b)}Z`, "url(#cone)"); g.oval(a, b, 24, 11, "url(#glow)");
 };
-for (const [name, [x, dx, lx, gear]] of Object.entries(GEAR)) {
+const END = (g) => { box(g, 0.4, 9.6, 0, 1.1, 0.1, 14, WOOD); box(g, 9.6, 0.4, 0, 0.1, 1.1, 14, WOOD); };
+for (const [counter] of Object.values(GEAR)) counter(room);
+END(room);
+for (const [name, [counter, gear]] of Object.entries(GEAR)) {
   gear(room);
-  const g = new Art(ROOM.w, ROOM.h, 3); slab(g, x, dx); gear(g); lamp(g, lx, 1.4, true); g.save("lit-" + name);
+  const g = new Art(ROOM.w, ROOM.h, 3); counter(g); gear(g); light(g, name); g.save("lit-" + name);
 }
-for (const [, , lx] of Object.values(GEAR)) lamp(room, lx, 1.4, false);
-{ // the lounge: a long sofa under the window
-  const S = ["#5d7fa3", "#47668a", "#3a5674"], B = ["#6c8fb3", "#527398", "#42607f"];
-  box(room, 0.35, 2.5, 0, 1.25, 6.7, 5, S); box(room, 0.3, 2.45, 5, 0.42, 6.8, 11, B); box(room, 0.35, 2.4, 0, 1.25, 0.4, 9, B);
-  for (let i = 0; i < 6; i++) box(room, 0.75, 2.85 + i * 1.04, 5, 0.85, 0.98, 1.8, B);
-  box(room, 0.35, 9.1, 0, 1.25, 0.4, 9, B);
+{ // the way along it: small arrows between the stations
+  const arrow = (x, y, dx, dy) => { const p = (a, b) => P(x + dx * a - dy * b, y + dy * a + dx * b).map(n2).join(" "); room.line(`M${p(-0.16, -0.24)}L${p(0.12, 0)}L${p(-0.16, 0.24)}`, "#8d5a38", 0.9, 'opacity=".75"'); };
+  for (const y of [6.85, 6.5, 3.95, 3.6]) arrow(2.3, y, 0, -1);
+  for (const x of [4.2, 4.55, 7.1, 7.45]) arrow(x, 2.3, 1, 0);
 }
 { // rug
   const r = (a, b, c, d) => [P(a, b), P(c, b), P(c, d), P(a, d)];
-  room.poly(r(3.6, 3.6, 6.8, 6.8), "#bf4d38"); room.add(`<polygon points="${r(3.85, 3.85, 6.55, 6.55).map((p) => p.map(n2).join(",")).join(" ")}" fill="#d9775f" stroke="#f6d9b8" stroke-width=".7" stroke-linejoin="round"/>`);
+  room.poly(r(6.5, 6.5, 9.6, 9.6), "#bf4d38"); room.add(`<polygon points="${r(6.75, 6.75, 9.35, 9.35).map((p) => p.map(n2).join(",")).join(" ")}" fill="#d9775f" stroke="#f6d9b8" stroke-width=".7" stroke-linejoin="round"/>`);
 }
+const lounge = new Art(ROOM.w, ROOM.h, 3);
+{ // two sofas in a corner, for whoever is off
+  const S = ["#5d7fa3", "#47668a", "#3a5674"], B = ["#6c8fb3", "#527398", "#42607f"], O = 5.1;
+  shade(lounge, O, O, 4.7, 1.5); shade(lounge, O, O + 1.5, 1.5, 3.2);
+  box(lounge, O, O, 0, 4.5, 0.4, 13, B); box(lounge, O, O + 0.4, 0, 0.4, 4.1, 13, B);
+  box(lounge, O + 0.4, O + 0.4, 0, 4.1, 0.95, 5, S); box(lounge, O + 0.4, O + 1.35, 0, 0.95, 3.15, 5, S);
+  for (let i = 0; i < 4; i++) box(lounge, O + 0.42 + i * 1.02, O + 0.4, 5, 0.96, 0.9, 1.6, B);
+  for (let i = 0; i < 3; i++) box(lounge, O + 0.4, O + 1.4 + i * 1.03, 5, 0.9, 0.97, 1.6, B);
+  box(lounge, O + 4.5, O, 0, 0.3, 1.35, 8.5, B); box(lounge, O, O + 4.5, 0, 1.35, 0.3, 8.5, B);
+}
+lounge.save("lounge", 0.5);
 { // plant
-  const [a, b] = P(9.4, 8.2); room.oval(a, b + 0.5, 6, 2.8, "#3b1f12", 'opacity=".18"');
+  const [a, b] = P(9.65, 4.7); room.oval(a, b + 0.5, 6, 2.8, "#3b1f12", 'opacity=".18"');
   for (const [dx, dy, r] of [[-5, -15, -50], [5, -15, 50], [-3, -20, -22], [3.4, -20, 24], [0, -22, 0], [-6, -11, -75], [6, -11, 75]])
     room.add(`<ellipse cx="${n2(a + dx)}" cy="${n2(b + dy)}" rx="2.1" ry="5" fill="${dx % 2 ? "#6fa071" : "#85b583"}" transform="rotate(${r} ${n2(a + dx)} ${n2(b + dy)})"/>`);
   room.path(`M${n2(a - 4.6)} ${n2(b - 8)}L${n2(a - 3.4)} ${n2(b)}Q${n2(a)} ${n2(b + 2)} ${n2(a + 3.4)} ${n2(b)}L${n2(a + 4.6)} ${n2(b - 8)}Z`, "#c9523a"); room.oval(a, b - 8, 4.8, 2.2, "#e87a5f"); room.oval(a, b - 8, 3.8, 1.6, "#4a2c1d");
@@ -162,32 +173,9 @@ room.save("room", 0.5);
 
 const night = new Art(ROOM.w, ROOM.h, 3);
 panes(night, "url(#dusk)", "#1f3a38", "#2b4a4a");
-{ const [a, b] = P(0, 3.6, 35); night.path(`M${n2(a)} ${n2(b - 2.6)}a2.6 2.6 0 1 0 2.4 3.6a2.2 2.2 0 0 1 -2.4 -3.6Z`, "#ffefb8"); }
-for (const [y, z] of [[3, 35], [4.5, 36], [5.5, 37], [6.2, 35], [6.9, 37], [5.9, 34]]) { const [a, b] = P(0, y, z); night.oval(a, b, 0.4, 0.4, "#ffffff"); }
+{ const [a, b] = P(0, 7.7, 35); night.path(`M${n2(a)} ${n2(b - 2.6)}a2.6 2.6 0 1 0 2.4 3.6a2.2 2.2 0 0 1 -2.4 -3.6Z`, "#ffefb8"); }
+for (const [y, z] of [[7.4, 36], [8.1, 37], [8.8, 36], [9.3, 37], [9.5, 34]]) { const [a, b] = P(0, y, z); night.oval(a, b, 0.4, 0.4, "#ffffff"); }
 night.save("night");
-
-const table = new Art(ROOM.w, ROOM.h, 3);
-{
-  const [a, b] = P(5.2, 5.2); table.oval(a, b, 9, 4.4, "#3b1f12", 'opacity=".18"'); table.oval(a, b, 4, 2, "#37363f"); table.rect(a - 0.9, b - 10, 1.8, 10, 0.6, "#37363f");
-  table.oval(a, b - 9.2, 14, 7, "#855232"); table.oval(a, b - 10.6, 14, 7, "#d19a64"); table.oval(a, b - 10.6, 12.4, 6.1, "#dba873");
-  cup(table, 4.9, 5.25, 11); cup(table, 5.7, 5.2, 11);
-  cup(table, 5.5, 5.75, 11); cup(table, 4.75, 5.8, 11);
-}
-table.save("table", 0.5); lamp(table, 5.2, 4.6, true, 44); table.save("table-lit");
-
-const dial = new Art(ROOM.w, ROOM.h, 3);
-box(dial, 8.5, 3.9, 0, 1.1, 2.9, 9, DARK); box(dial, 8.4, 3.8, 9, 1.3, 3.1, 1.8, STEEL);
-grinder(dial, 8.7, 4, 10.8, RED); box(dial, 8.7, 5.1, 10.8, 0.7, 0.65, 7, STEEL);
-{ const [a, b] = P(9.05, 5.75, 14.6); dial.oval(a, b, 1.9, 2.1, "#37363f"); dial.line(`M${n2(a)} ${n2(b)}l.9 -1.1`, "#f2c14e", 0.6); }
-for (let i = 0; i < 2; i++) cup(dial, 9.05, 6.15 + i * 0.45, 10.8, 0.9);
-dial.save("dial", 0.5); lamp(dial, 9, 5, true, 40); dial.save("dial-lit");
-
-const front = new Art(ROOM.w, ROOM.h, 3);
-box(front, 2.9, 8.7, 0, 6.3, 0.8, 11, WOOD); box(front, 2.8, 8.6, 11, 6.5, 1, 1.8, CREAM);
-for (let i = 3.9; i < 9; i += 1) front.line(`M${P(i, 9.5, 9.5).map(n2).join(" ")}V${n2(P(i, 9.5, 1.5)[1])}`, "#8b5734", 0.4);
-box(front, 3.1, 8.8, 12.8, 0.65, 0.55, 5.5, BLACK); front.poly([P(3.15, 8.85, 18.6), P(3.7, 8.85, 18.6), P(3.7, 9.3, 18.6), P(3.15, 9.3, 18.6)], "#8fd0c4");
-{ const [a, b] = P(8.6, 9.1, 12.8); front.oval(a, b, 4, 1.8, "#6a422b"); front.path(`M${n2(a - 3)} ${n2(b - 0.6)}a3 3.4 0 0 1 6 0Z`, "#f2c14e"); front.oval(a - 1.1, b - 2.2, 0.6, 0.9, "#ffe9a8"); front.oval(a, b - 4.3, 0.7, 0.7, "#c98a1f"); }
-front.save("front", 0.45); front.save("front-lit");
 
 // ---------- baristas: one sheet per look, two frames per pose ----------
 const { w: CW, h: CH } = CELL;
@@ -254,4 +242,11 @@ sign("commit", (g) => { g.path("M1.6 3h5.8l-.7 6.6q-2.2 .8 -4.4 0Z", WHITE); g.p
 const bag = (g) => { g.path("M1.4 2.4Q4.5 1 7.6 2.4L8 9.4Q4.5 10.6 1 9.4Z", "#d19a64"); g.path("M1.4 2.4Q4.5 1 7.6 2.4L7.7 3.8H1.3Z", "#855232"); g.oval(4.5, 6.6, 2.5, 2.4, "#fff6e3"); };
 sign("approved", (g) => { bag(g); g.line("M3.3 6.7l.9 1l1.6 -2.1", "#2f8a45", 0.8); });
 sign("changes", (g) => { bag(g); g.line("M5.6 6.6H3.5M4.2 5.7L3.3 6.6l.9 .9", "#c23a24", 0.7); });
-bulbs(room, true); writeFileSync(at("../layouts/coffee-bar.svg"), room.svg());
+// the cup on a name tag: ordered, beans in, filling, full, to go
+for (let i = 1; i <= 5; i++) sign("cup-" + i, (g) => {
+  g.line("M7 4.4q1.9 .2 1.5 1.7t-2 1.5", WHITE, 0.7); g.path("M1 3.4h6.2l-.7 5.4q-2.4 1 -4.8 0Z", "#6b5a50");
+  if (i > 1) { const top = [0, 0, 7.4, 6, 4.6, 3.4][i], k = (top - 3.4) * 0.13; g.path(`M${n2(1 + k)} ${top}H${n2(7.2 - k)}L6.5 8.8q-2.4 1 -4.8 0Z`, i === 2 ? "#a8703f" : i === 5 ? "#d9a45f" : "#c08048"); }
+  g.path("M1 3.4h6.2l-.7 5.4q-2.4 1 -4.8 0Z", "none", `stroke="${WHITE}" stroke-width=".7" stroke-linejoin="round"`);
+  if (i === 5) g.line("M3 2.2q-.6 -.7 0 -1.5M5.2 2.2q-.6 -.7 0 -1.5", WHITE, 0.55);
+});
+lounge.out.forEach((x) => room.add(x)); bulbs(room, true); writeFileSync(at("../layouts/coffee-bar.svg"), room.svg());

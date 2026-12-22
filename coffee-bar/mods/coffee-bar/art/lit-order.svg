@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="552" viewBox="0 0 248 184"><defs>
+<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#47705f"/><stop offset="1" stop-color="#385a4e"/></linearGradient>
+<linearGradient id="wr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8a78"/><stop offset="1" stop-color="#487061"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fcfe0"/><stop offset="1" stop-color="#d5eef0"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
+</defs><polygon points="61.6,89.2 25.6,107.2 25.6,121.2 61.6,103.2" fill="#855232" stroke="#855232" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="62.8,88 26.8,106 26.8,107.8 62.8,89.8" fill="#d5c09a" stroke="#d5c09a" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="47.2,80.2 62.8,88 26.8,106 11.2,98.2" fill="#fff6e3" stroke="#fff6e3" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="30.4,86.2 37.6,89.8 37.6,95.8 30.4,92.2" fill="#37363f" stroke="#37363f" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="47.2,85 37.6,89.8 37.6,95.8 47.2,91" fill="#2a2931" stroke="#2a2931" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="40,81.4 47.2,85 37.6,89.8 30.4,86.2" fill="#55545e" stroke="#55545e" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="46.12,86.46 38.92,90.06 38.92,93.66 46.12,90.06" fill="#8fd0c4" stroke="#8fd0c4" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="26.8,95.1 34,98.7 28.6,101.4 21.4,97.8" fill="#c9523a" stroke="#c9523a" stroke-width=".35" stroke-linejoin="round" />
+<path d="M45.4 55.8L35.4 118.8A19 7.5 0 0 0 73.4 118.8L63.4 55.8Z" fill="url(#cone)" />
+<ellipse cx="54.4" cy="55.8" rx="24" ry="11" fill="url(#glow)" /></svg>

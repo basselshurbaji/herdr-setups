@@ -26,37 +26,40 @@ this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to the agent t
 replies to it, ctrl-shift-p opens your pull requests, ctrl-shift-e the files and ctrl-shift-g the changes. For a made-up shift to look at, run
 `herdr-app do coffee-bar.demo`, and again to end it.
 
-## Who's doing what
+## How far along they are
 
-Light follows work. The café is dim, and a station lights up only while someone is working at it. Idle agents
-sit on the sofa in the dark, asleep after an hour. The room shows names only; the tickets below it say the rest.
+One counter runs along the walls, left to right. A barista stands at the station of the phase their agent is in, and the
+sign above it lights up. The cup on their name tag fills on the way. Idle agents sit on the sofas, asleep after an hour.
 
-| Ticket says | Barista |
+| Station | The agent is |
 |---|---|
-| Idle, Asleep | On the sofa |
-| Needs you | Holds up a ticket by the bell, with a red name |
-| Ready | At the pickup counter with a finished cup |
-| Thinking | At the till, taking the order |
-| Reading | Weighs beans |
-| Running | Grinds |
-| Editing | At the espresso machine |
-| Testing | Measures the shot |
-| Reviewing | At the tasting table, with a stamped bag for the verdict |
-| Benchmarking, Tuning | At the test bench, with timings such as `420ms → 310ms` |
-| Hit an error | Spills the shot |
-| Compacting | Empties the knock box |
+| **Understand** | Thinking about what you asked, before touching anything |
+| **Gather** | Reading, searching and running things, before the first change (also plan mode) |
+| **Build** | Changing files |
+| **Check** | Running tests, linters, type checks or benchmarks on its changes, or reviewing a pull request |
+| **Finish** | Committing, pushing, opening or answering a pull request; then **Ready** for you |
 
-Subagents are trainees alongside, up to three. A commit is a to-go cup for 20 seconds.
+- The ticket shows the same five steps. A thin line is a step it didn't need: a question goes from Gather to Finish.
+- Reading one more file while building moves nobody back. Changing files again after a check does, and counts as a new
+  round ("Build, round 2").
+- An agent that needs you holds up a ticket at the station where it got stuck.
+- Something you add while it works belongs to the same request. A new request starts at Understand.
+- It's a phase, not a percentage. If the agent keeps a to-do list, its count ("3 of 7") is at the end of the steps.
+- Changes made by commands are recognised where possible (`sed -i`, `cat > file`, small scripts). Scratch files don't count.
+
+The word beside the name is what it's doing right now: Thinking, Reading, Running, Editing, Testing, Reviewing,
+Benchmarking, Tuning, Compacting or Hit an error. Subagents are trainees alongside, up to three. A commit is a to-go cup
+for 20 seconds, a review verdict a stamped bag.
 
 Idle, Needs you and Ready come from Herdr and work for any agent that reports its status to it. The rest need
-the Claude Code hook; other agents simply say "Working".
+the Claude Code hook; other agents simply say "Working" and stand at Build, without steps.
 
 - **Reviewing** starts with `gh pr diff`, `gh pr review`, `gh pr checkout`, a GitHub review tool or
   `/code-review`, and lasts until the agent edits a file or ends its turn.
 - **Benchmarking** starts with hyperfine, k6, wrk, autocannon, `go test -bench`, `cargo bench`,
   `vitest bench`, `pytest --benchmark-only` or an `npm run bench`, and lasts the whole turn. Timings
   are read from hyperfine and `go test -bench` only.
-- A stage stays on for at least 3 seconds, so nobody twitches between stations.
+- A station or a word stays for at least 3 seconds, so nobody twitches.
 
 ## New agent or terminal
 

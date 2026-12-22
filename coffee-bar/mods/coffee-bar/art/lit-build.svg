@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="552" viewBox="0 0 248 184"><defs>
+<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#47705f"/><stop offset="1" stop-color="#385a4e"/></linearGradient>
+<linearGradient id="wr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8a78"/><stop offset="1" stop-color="#487061"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fcfe0"/><stop offset="1" stop-color="#d5eef0"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
+</defs><polygon points="138.4,50.8 100,70 100,84 138.4,64.8" fill="#855232" stroke="#855232" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="139.6,49.6 101.2,68.8 101.2,70.6 139.6,51.4" fill="#d5c09a" stroke="#d5c09a" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="124,41.8 139.6,49.6 101.2,68.8 85.6,61" fill="#fff6e3" stroke="#fff6e3" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="124,58 158.8,75.4 158.8,89.4 124,72" fill="#a3683f" stroke="#a3683f" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="122.8,56.8 157.6,74.2 157.6,76 122.8,58.6" fill="#ead9b8" stroke="#ead9b8" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="138.4,49 173.2,66.4 157.6,74.2 122.8,56.8" fill="#fff6e3" stroke="#fff6e3" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="119.2,49 144.4,61.6 144.4,64.6 119.2,52" fill="#bcc4ca" stroke="#bcc4ca" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="154.6,56.5 144.4,61.6 144.4,64.6 154.6,59.5" fill="#98a2aa" stroke="#98a2aa" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="129.4,43.9 154.6,56.5 144.4,61.6 119.2,49" fill="#eef1f2" stroke="#eef1f2" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="125.2,38.6 149.2,50.6 149.2,58.6 125.2,46.6" fill="#37363f" stroke="#37363f" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="154,48.2 149.2,50.6 149.2,58.6 154,56.2" fill="#2a2931" stroke="#2a2931" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="130,36.2 154,48.2 149.2,50.6 125.2,38.6" fill="#55545e" stroke="#55545e" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="119.2,35.5 144.4,48.1 144.4,53.6 119.2,41" fill="#c9523a" stroke="#c9523a" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="154.6,43 144.4,48.1 144.4,53.6 154.6,48.5" fill="#a8412d" stroke="#a8412d" stroke-width=".35" stroke-linejoin="round" />
+<polygon points="129.4,30.4 154.6,43 144.4,48.1 119.2,35.5" fill="#e87a5f" stroke="#e87a5f" stroke-width=".35" stroke-linejoin="round" />
+<path d="M120.4 38.9L143.2 50.3" fill="none" stroke="#f6b8a4" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="123.2" y="43.1" width="2.8" height="2" rx="0.6" fill="#dfe4e7" />
+<path d="M124.6 44.9v3" fill="none" stroke="#7a4528" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="125.8" cy="51.1" rx="2.635" ry="1.275" fill="#d8c7a6" />
+<ellipse cx="125.8" cy="50.8" rx="2.465" ry="1.1475" fill="#fffaf0" />
+<path d="M124.1 48.55Q124.27 51.1 125.8 51.1Q127.33 51.1 127.5 48.55Z" fill="#f3e8d2" />
+<ellipse cx="125.8" cy="48.55" rx="1.7" ry="0.85" fill="#fffaf0" />
+<ellipse cx="125.8" cy="48.64" rx="1.275" ry="0.595" fill="#5b3320" />
+<path d="M127.41 48.98q1.275 .2 0 1.275" fill="none" stroke="#fffaf0" stroke-width="0.51" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="131" y="47" width="2.8" height="2" rx="0.6" fill="#dfe4e7" />
+<path d="M132.4 48.8v3" fill="none" stroke="#7a4528" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="133.6" cy="55" rx="2.635" ry="1.275" fill="#d8c7a6" />
+<ellipse cx="133.6" cy="54.7" rx="2.465" ry="1.1475" fill="#fffaf0" />
+<path d="M131.9 52.45Q132.07 55 133.6 55Q135.13 55 135.3 52.45Z" fill="#f3e8d2" />
+<ellipse cx="133.6" cy="52.45" rx="1.7" ry="0.85" fill="#fffaf0" />
+<ellipse cx="133.6" cy="52.53" rx="1.275" ry="0.595" fill="#5b3320" />
+<path d="M135.22 52.88q1.275 .2 0 1.275" fill="none" stroke="#fffaf0" stroke-width="0.51" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="138.8" y="50.9" width="2.8" height="2" rx="0.6" fill="#dfe4e7" />
+<path d="M140.2 52.7v3" fill="none" stroke="#7a4528" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="141.4" cy="58.9" rx="2.635" ry="1.275" fill="#d8c7a6" />
+<ellipse cx="141.4" cy="58.6" rx="2.465" ry="1.1475" fill="#fffaf0" />
+<path d="M139.7 56.35Q139.87 58.9 141.4 58.9Q142.93 58.9 143.1 56.35Z" fill="#f3e8d2" />
+<ellipse cx="141.4" cy="56.35" rx="1.7" ry="0.85" fill="#fffaf0" />
+<ellipse cx="141.4" cy="56.44" rx="1.275" ry="0.595" fill="#5b3320" />
+<path d="M143.02 56.78q1.275 .2 0 1.275" fill="none" stroke="#fffaf0" stroke-width="0.51" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="130" cy="34.9" rx="2.325" ry="1.125" fill="#d8c7a6" />
+<ellipse cx="130" cy="34.6" rx="2.175" ry="1.0125000000000002" fill="#fffaf0" />
+<path d="M128.5 32.65Q128.65 34.9 130 34.9Q131.35 34.9 131.5 32.65Z" fill="#f3e8d2" />
+<ellipse cx="130" cy="32.65" rx="1.5" ry="0.75" fill="#fffaf0" />
+<ellipse cx="130" cy="32.73" rx="1.125" ry="0.5249999999999999" fill="#5b3320" />
+<path d="M131.43 33.03q1.125 .2 0 1.125" fill="none" stroke="#fffaf0" stroke-width="0.44999999999999996" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="137.2" cy="38.5" rx="2.325" ry="1.125" fill="#d8c7a6" />
+<ellipse cx="137.2" cy="38.2" rx="2.175" ry="1.0125000000000002" fill="#fffaf0" />
+<path d="M135.7 36.25Q135.85 38.5 137.2 38.5Q138.55 38.5 138.7 36.25Z" fill="#f3e8d2" />
+<ellipse cx="137.2" cy="36.25" rx="1.5" ry="0.75" fill="#fffaf0" />
+<ellipse cx="137.2" cy="36.33" rx="1.125" ry="0.5249999999999999" fill="#5b3320" />
+<path d="M138.63 36.63q1.125 .2 0 1.125" fill="none" stroke="#fffaf0" stroke-width="0.44999999999999996" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="144.4" cy="42.1" rx="2.325" ry="1.125" fill="#d8c7a6" />
+<ellipse cx="144.4" cy="41.8" rx="2.175" ry="1.0125000000000002" fill="#fffaf0" />
+<path d="M142.9 39.85Q143.05 42.1 144.4 42.1Q145.75 42.1 145.9 39.85Z" fill="#f3e8d2" />
+<ellipse cx="144.4" cy="39.85" rx="1.5" ry="0.75" fill="#fffaf0" />
+<ellipse cx="144.4" cy="39.93" rx="1.125" ry="0.5249999999999999" fill="#5b3320" />
+<path d="M145.83 40.23q1.125 .2 0 1.125" fill="none" stroke="#fffaf0" stroke-width="0.44999999999999996" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="104.2" cy="59.5" rx="3.1" ry="1.5" fill="#d8c7a6" />
+<ellipse cx="104.2" cy="59.2" rx="2.9" ry="1.35" fill="#fffaf0" />
+<path d="M102.2 56.5Q102.4 59.5 104.2 59.5Q106 59.5 106.2 56.5Z" fill="#f3e8d2" />
+<ellipse cx="104.2" cy="56.5" rx="2" ry="1" fill="#fffaf0" />
+<ellipse cx="104.2" cy="56.6" rx="1.5" ry="0.7" fill="#5b3320" />
+<path d="M106.1 57q1.5 .2 0 1.5" fill="none" stroke="#fffaf0" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="98.2" cy="62.5" rx="3.1" ry="1.5" fill="#d8c7a6" />
+<ellipse cx="98.2" cy="62.2" rx="2.9" ry="1.35" fill="#fffaf0" />
+<path d="M96.2 59.5Q96.4 62.5 98.2 62.5Q100 62.5 100.2 59.5Z" fill="#f3e8d2" />
+<ellipse cx="98.2" cy="59.5" rx="2" ry="1" fill="#fffaf0" />
+<ellipse cx="98.2" cy="59.6" rx="1.5" ry="0.7" fill="#5b3320" />
+<path d="M100.1 60q1.5 .2 0 1.5" fill="none" stroke="#fffaf0" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M119.8 23.4L109.8 86.4A19 7.5 0 0 0 147.8 86.4L137.8 23.4Z" fill="url(#cone)" />
+<ellipse cx="128.8" cy="23.4" rx="24" ry="11" fill="url(#glow)" /></svg>

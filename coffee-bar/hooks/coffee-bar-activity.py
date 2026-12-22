@@ -17,6 +17,15 @@ TEST = re.compile(AT + r"(?:(?:npm|pnpm|yarn|bun|deno)\s+(?:run\s+)?test|vitest|
 BENCH = re.compile(AT + r"(?:hyperfine\b|k6\s+run\b|wrk\b|autocannon\b|pytest\b[^\n;|&]*--benchmark-only|go\s+test\b[^\n;|&]*\s-bench\b|cargo\s+bench\b|vitest\s+bench\b|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?bench)", re.M)
 REVIEW = re.compile(AT + r"gh\s+pr\s+(?:diff|review|checkout)\b", re.M)
 COMMIT = re.compile(AT + r"git\s+(?:-C\s+\S+\s+)?commit\b", re.M)
+LINT = re.compile(AT + r"(?:(?:npm|pnpm|yarn|bun|deno|make|just)\s+(?:run\s+)?(?:lint|typecheck|type-check|check|format:check|validate)|eslint|tsc|biome\s+(?:check|ci|lint)|prettier\b[^\n;|&]*--check|ruff|mypy|pyright|flake8|pylint|cargo\s+(?:clippy|check)|go\s+vet|golangci-lint|rubocop|shellcheck|swiftlint|ktlint)\b", re.M)
+SHIP = re.compile(AT + r"(?:git\s+(?:-C\s+\S+\s+)?(?:commit|push)|gh\s+pr\s+(?:create|merge|review|comment|ready|edit)|gh\s+release\s+create|npm\s+publish)\b", re.M)
+# Commands that change a project's files. Scratch files, wherever they are, don't count.
+WRITE = re.compile(AT + r"(?:sed\s+(?:-\w+\s+)*-i|perl\s+-\w*i|git\s+(?:apply|am)\b|patch\s|(?:cat|echo|printf|tee)\b[^\n;|&>]*>{1,2}\s*(?!/dev/|/tmp/|/private/|/var/|[$'\"&])[\w~./])", re.M)
+SCRIPT = re.compile(AT + r"(?:python3?|node|ruby)\s+-(?:\s|$)", re.M)
+SCRIPT_WRITES = re.compile(r"open\([^)\n]*,\s*['\"][wa]|\.write_text\(|writeFileSync\(|File\.write\(")
+CD = re.compile(AT + r"cd\s+(\S+)", re.M)
+ASIDE = re.compile(r"^(?:/private)?/(?:tmp|var)/|/\.claude/")
+PR_DONE_TOOL = re.compile(r"github.*(?:create_pull_request|merge_pull_request|review_write|submit.*review|push_files|create_or_update_file)", re.I)
 PR_TOOL = re.compile(r"github.*(?:pull_request|pr)_(?:read|review|diff|files)|github.*(?:get_pull_request|review)", re.I)
 REVIEW_SKILL = re.compile(r"^/?(?:[\w-]+:)?(?:code-review|review|security-review)\b")
 TASK = re.compile(r"https://(?:app\.asana\.com/(?:1/\d+/(?:[a-z]+/\d+/)*task/\d+|0/\d+/\d+)|[\w.-]+(?:/[\w-]+)*/browse/[A-Z][A-Z0-9_]+-\d+|linear\.app/[\w-]+/issue/[A-Z][A-Z0-9]*-\d+|github\.com/[\w.-]+/[\w.-]+/issues/\d+)")
@@ -139,28 +148,89 @@ def linked_pr(path):
     return None
 
 
-def pose(s):
-    if s.get("act") == "knock":
-        return "knock"
-    return {"review": "cup", "bench": "dial"}.get(s.get("mode"), s.get("act"))
+# How far along the request is. Unlike the activity, which changes with every tool, this only moves for a reason.
+ORDER, GATHER, BUILD, CHECK, SERVE = 1, 2, 3, 4, 5
+
+
+def aside(before):
+    """Whether a command has gone to a scratch folder, or one we can't tell, by then."""
+    went = CD.findall(before)
+    return bool(went) and bool(re.match(r"(?:/private)?/(?:tmp|var)/|\$", went[-1]))
+
+
+def aims(tool, inp, raw, cmd):
+    """The phases a tool belongs to, in the order they happen. One command can edit, test and commit."""
+    if tool in EDIT:
+        return [GATHER] if ASIDE.search(str(inp.get("file_path") or inp.get("notebook_path") or "")) else [BUILD]
+    if tool in ("TodoWrite", "TaskCreate", "EnterPlanMode", "ExitPlanMode"):
+        return [GATHER]
+    if tool == "Skill":
+        return [CHECK] if REVIEW_SKILL.match(str(inp.get("skill") or "")) else [GATHER]
+    if tool.startswith("mcp__"):
+        return [SERVE] if PR_DONE_TOOL.search(tool) else [CHECK] if PR_TOOL.search(tool) else [GATHER]
+    if tool != "Bash":
+        return [GATHER] if tool in READ or tool in ("Agent", "Task") else []
+    found = [(m.start(), p) for p, r in ((BUILD, WRITE), (CHECK, TEST), (CHECK, LINT), (CHECK, BENCH), (CHECK, REVIEW), (SERVE, SHIP)) for m in r.finditer(cmd) if p != BUILD or not aside(cmd[:m.start() + 1])]
+    script = SCRIPT.search(cmd)
+    if script and SCRIPT_WRITES.search(raw) and not aside(cmd[:script.start() + 1]):
+        found.append((script.start(), BUILD))
+    return [p for _, p in sorted(found)] or [GATHER]
+
+
+def move(ph, to):
+    if to == GATHER and ph["at"] > GATHER:
+        return  # reading a file while building is still building
+    if to == CHECK and BUILD not in ph["seen"] and not ph.get("review"):
+        return move(ph, GATHER)  # tests before any change are part of finding out
+    if to == BUILD and ph["at"] == CHECK and BUILD in ph["seen"]:
+        ph["round"] = ph.get("round", 1) + 1
+    ph["at"] = to
+    if to not in ph["seen"]:
+        ph["seen"] = sorted(ph["seen"] + [to])
+
+
+def progress(s, ev, now):
+    """Keeps s["phase"]: where the request is, which phases it went through, and how often it went back to building."""
+    name, tool, inp = ev.get("hook_event_name", ""), ev.get("tool_name") or "", ev.get("tool_input") or {}
+    ph = s.get("phase")
+    if name == "UserPromptSubmit":
+        # Something said while it works, or after stopping it halfway, belongs to the same request.
+        if not ph or ph.get("over"):
+            ph = s["phase"] = {"at": ORDER, "seen": [ORDER]}
+        if s.get("mode") == "review":
+            ph["review"] = True
+            move(ph, CHECK)
+        return
+    if not ph:
+        return
+    if name == "Stop":
+        ph["over"] = True
+        return
+    if name not in ("PreToolUse", "PostToolUse"):
+        return
+    raw = str(inp.get("command") or "") if tool == "Bash" else ""
+    cmd = bare(raw)
+    to = aims(tool, inp, raw, cmd)
+    if ev.get("agent_id"):  # a helper's changes count, its reading and testing don't
+        to = [p for p in to if p == BUILD and ph["at"] < BUILD]
+    if to and max(to) > GATHER:
+        ph.pop("over", None)  # woken by something in the background, and back to work
+    if REVIEW.search(cmd) or PR_TOOL.search(tool) or tool == "Skill" and CHECK in to:
+        ph["review"] = True
+    if ev.get("permission_mode") == "plan":
+        to = [GATHER]
+    if name == "PreToolUse":
+        to = to[:1]  # the rest of the command hasn't happened yet
+    elif len(to) < 2:
+        return
+    for p in to:
+        move(ph, p)
 
 
 def update(s, ev, now):
     change(s, ev, now)
-    if ev.get("agent_id"):
-        return s
-    now_doing = "idle" if ev.get("hook_event_name") in ("Stop", "SessionStart") else pose(s)
-    hist = s.get("hist") or []
-    if ev.get("hook_event_name") == "PostToolUseFailure" and s.get("errT") == now:
-        hist += [[now, "fail"], [now + 4000, now_doing]]
-    elif now_doing and (not hist or hist[-1][1] != now_doing):
-        if hist and hist[-1][0] >= now:  # an error still showing: carry on after it
-            hist[-1][1] = now_doing
-        else:
-            hist.append([now, now_doing])
-    if hist:
-        s["hist"] = [h for i, h in enumerate(hist) if i + 1 == len(hist) or hist[i + 1][0] > now - 1200_000][-200:]
-    if ev.get("transcript_path") and now - s.get("ctxT", 0) > 20_000 or ev.get("hook_event_name") == "Stop":
+    progress(s, ev, now)
+    if not ev.get("agent_id") and (ev.get("transcript_path") and now - s.get("ctxT", 0) > 20_000 or ev.get("hook_event_name") == "Stop"):
         s["ctx"], s["ctxT"] = context(ev.get("transcript_path")) or s.get("ctx"), now
         s["pr"] = linked_pr(ev.get("transcript_path"))
     return s

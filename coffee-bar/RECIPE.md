@@ -21,7 +21,7 @@ The café column, top to bottom:
    long; session and repo; tool icons and three dots; a to-do progress bar; a strip of the last 15 minutes; small chips for PR, task, uncommitted
    files, context size, cost and preview.
 4. **Off duty:** idle agents as one-line rows. **Other spaces:** spaces without an agent.
-5. **Footer**, always visible: a wide **+ New agent** button, then pull requests with a count, search, devices, settings.
+5. **Footer**, always visible: a wide **+ New agent** button, then pull requests with a count, tasks (when a tracker is chosen), search, devices, settings.
 
 | State | Colour | Pose and place |
 |---|---|---|
@@ -48,7 +48,7 @@ The café column, top to bottom:
   front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three
   dots hold the same actions and **Go home**, which asks once more and then ends the program.
 - **Dialogs:** New agent (device, program, folder, earlier Claude sessions, first task), Reply (the end of the agent's screen, its choices as buttons, or
-  a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), and Going home (close agents idle for a day or whose PR is merged).
+  a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), Tasks (your open ones, due first; one opens New agent with the task written in), and Going home (close agents idle for a day or whose PR is merged).
 - **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests.
 - **Outside Herdr:** the Dock icon counts agents that need you, and alerts also become system notifications. One setting turns both off.
 
@@ -57,7 +57,7 @@ The café column, top to bottom:
 - **Layout** `layouts/coffee-bar.json`: Herdr's `main` layout (`sheet-side`, `sheet-tabs`, `sheet-pane`, `files`, `changes`) with a hidden sidebar and one
   more column, block `cafe`, mod `coffee-bar`. `toast` is `coffee-bar-toast`. Options: animations, names, alerts, tracker, and `main`'s own.
 - **Theme** `themes/coffee-bar.json`.
-- **Mods:** `coffee-bar` (room, tickets, footer), `coffee-bar-menu`, `coffee-bar-new`, `coffee-bar-reply`, `coffee-bar-prs`, `coffee-bar-tidy`,
+- **Mods:** `coffee-bar` (room, tickets, footer), `coffee-bar-menu`, `coffee-bar-new`, `coffee-bar-reply`, `coffee-bar-prs`, `coffee-bar-tasks`, `coffee-bar-tidy`,
   `coffee-bar-toast`. Dialogs use `"place": "none"` and open with `openOverlay` or `mod.open`. Props: `coffee-bar` takes `{demo}`,
   `coffee-bar-reply` `{terminal, title, quick, text}`, `coffee-bar-tidy` `{items, command}`.
 - **Inside `coffee-bar`:** `logic.js` (poses and places), `names.js`, `facts.js` (git, GitHub, Asana), `trackers.js` (task links and requests), `tools.js`
@@ -69,7 +69,7 @@ The café column, top to bottom:
 - **Herdr functions:** `agents`, `spaces`, `panes`, `machines`, `terminals`, `exec`, `hc`, `shared`/`setShared`, `layoutOptions`, `openOverlay`, `nextCommand`,
   `setBadge`, `notify`, `readTextFile`. Commands: `agent.focus`, `space.new`, `space.select`, `tab.new`, `terminal.kill`, `layout.resize`, `app.palette`, `app.settings`.
 - **Programs:** `gh` (PRs, reviews, issues), `git`, `ps` (which browser belongs to which agent), `python3` (Claude's saved sessions), `sh`, and on macOS
-  `osascript` and `open`; `notify-send` on Linux. **Network:** GitHub through `gh`; `app.asana.com` only if the person saved a token.
+  `osascript` and `open`; `notify-send` on Linux. **Network:** GitHub through `gh`; `app.asana.com` only if the person saved a token (task states, and the list of their open tasks).
 - **Art:** every picture is an SVG drawn by `tools/art.mjs`. Tool logos are from Simple Icons (CC0).
 
 ## Watch out
@@ -91,7 +91,7 @@ The café column, top to bottom:
 
 ## Done when
 
-- `herdr-app check` passes for all seven mods, and `herdr-app status` lists no errors with the layout on.
+- `herdr-app check` passes for all eight mods, and `herdr-app status` lists no errors with the layout on.
 - **Demo** shows seven made-up agents, some working at lit stations and some on the sofa.
 - With the hook on, a Claude Code session that reads, edits and tests a file is seen Reading, Editing and Testing.
 - An agent that asks for permission turns red, stands by the bell, and can be answered from Reply.

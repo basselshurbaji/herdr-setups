@@ -100,8 +100,8 @@ export function seat(list, before = {}) {
   return out;
 }
 
-/** Where a station's sign hangs on the wall: straight above its first spot, under the string lights. */
-export const signAt = (key) => { const [x] = project(...SPOTS[key][0]); return [x, ROOM.oy + Math.abs(x - ROOM.ox) / 2 - 33]; };
+/** Where a station's sign hangs on the wall: above its first spot, under the string lights, clear of the window and the corner. */
+export const signAt = (key) => { const x = project(...SPOTS[key][0])[0] + ({ order: 5, build: 8 }[key] ?? 0); return [x, ROOM.oy + Math.abs(x - ROOM.ox) / 2 - 33]; };
 export const project = (x, y) => [ROOM.ox + (x - y) * ROOM.hw, ROOM.oy + (x + y) * ROOM.hh];
 
 export function duration(ns) {

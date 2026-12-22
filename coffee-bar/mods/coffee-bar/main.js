@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
-import { ROOM, CELL, POSES, ACT, OFF, wanted, settle, seat, STATIONS, signAt, stationOf, zoneOf, stance, track, project, spread, duration, ago, task } from "./logic.js";
+import { ROOM, CELL, POSES, ACT, OFF, wanted, settle, seat, stationOf, zoneOf, stance, track, project, spread, duration, ago, task } from "./logic.js";
 import { hire, release, repoName, folderName } from "./names.js";
 import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, homeward, money, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
@@ -341,11 +341,9 @@ export default class CoffeeBar extends View {
     const hour = new Date().getHours(), night = hour < 6 || hour >= 18, deep = (a) => this.spots[a.address].x + this.spots[a.address].y;
     // Painter's order: whatever stands further away goes first. The sofas stand between the counter and the people on them.
     const people = [...list].sort((a, b) => deep(a) - deep(b)), off = people.filter((a) => at(a) === "lounge"), busy = people.filter((a) => at(a) !== "lounge");
-    return div().relative().w(ROOM.w * s).h(ROOM.h * s).flex_none().child(full("room")).child(full(night ? "night" : "day"))
+    return div().relative().w(ROOM.w * s).h(ROOM.h * s).flex_none().child(full("room")).child(full("signs")).child(full(night ? "night" : "day"))
       .when(!night, (el) => el.child(full("sun"))).when(open, (el) => el.child(full("bulbs")))
       .children(["build", "gather", "order", "check", "serve"].filter((z) => lit.has(z)).map((z) => full("lit-" + z)))
-      .children(STATIONS.map(({ key, say }) => { const [x, y] = signAt(key), on = lit.has(key); return div().absolute().left(x * s - 60).top(y * s - 10).w(120).h(20).flex().justify_center()
-        .child(h_flex().h(20).px(8).items_center().rounded(5).border(1).border_color(on ? "#ffe9b8" : "#6b4a35").bg(on ? "#f6d99a" : "#3a2820").text_size(11).font_medium().whitespace_nowrap().text_color(on ? INK : "#b39a84").child(say)); }))
       .children(busy.map((a) => this.barista(a, s))).child(full("lounge")).children(off.map((a) => this.barista(a, s)))
       .children(Object.values(this.leaving).filter((l) => Date.now() - l.at < BYE).map((l) => this.goodbye(l, s))).children(this.tags(list, s));
   }

@@ -16,7 +16,7 @@ The café column, top to bottom:
 1. **Header:** "Coffee Bar", a count per state ("4 working, 3 idle"), and **Expand** (600 to 900px and back).
 2. **The room:** a 10 by 10 tile isometric café, two walls, a window, string lights. One counter along both walls with five stations, left to
    right: Understand (till), Gather (jars, scales, grinder), Build (espresso machine, in the corner), Check (timer and cups), Finish (to-go cups and
-   a bell). Each has a sign on the wall. The room is dim; a station and its sign light up only while someone is there. In front, two blue sofas in an L
+   a bell). Each has a wooden sign with its name, hanging from a nail and leaning with the wall. The room is dim; a station and its sign light up only while someone is there. In front, two blue sofas in an L
    around a rug. Each working barista has a small dark name tag with a cup that fills from station to station.
 3. **Tickets**, one per agent that isn't idle, most urgent first (needs you, ready, working): face, name, state in its colour, what's in hand, how
    long; session and repo; tool icons and three dots; the five steps with the current one lit, skipped ones as a thin line, "round 2" when it went back to building, and the to-do count; small chips for PR, task, uncommitted

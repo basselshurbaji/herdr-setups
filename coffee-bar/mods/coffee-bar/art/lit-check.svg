@@ -31,5 +31,27 @@
 <ellipse cx="196" cy="82.9" rx="1.8" ry="0.9" fill="#fffaf0" />
 <ellipse cx="196" cy="82.99" rx="1.35" ry="0.63" fill="#5b3320" />
 <path d="M197.71 83.35q1.35 .2 0 1.35" fill="none" stroke="#fffaf0" stroke-width="0.54" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M155.8 41.4L145.8 104.4A19 7.5 0 0 0 183.8 104.4L173.8 41.4Z" fill="url(#cone)" />
-<ellipse cx="164.8" cy="41.4" rx="24" ry="11" fill="url(#glow)" /></svg>
+<path d="M155.8 36.9L145.8 104.4A19 7.5 0 0 0 183.8 104.4L173.8 45.9Z" fill="url(#cone)" />
+<ellipse cx="164.8" cy="41.4" rx="25" ry="14" fill="url(#glow)" />
+<g transform="matrix(1 0.5 0 1 164.8 41.4)">
+<rect x="-9.2" y="-3.5" width="20.2" height="8.8" rx="1.1" fill="#14231d" opacity=".45"/>
+<path d="M-8.1 -4L0 -8.4L8.1 -4" fill="none" stroke="#e8dcc2" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="0" cy="-8.5" rx="0.75" ry="0.75" fill="#f2c14e" />
+<rect x="-10.1" y="-4.4" width="20.2" height="8.8" rx="1.1" fill="#c98a4a" />
+<rect x="-9.35" y="-3.65" width="18.7" height="7.3" rx="0.6" fill="#fff1cf" />
+<g transform="translate(-7.3 2)">
+<path d="M2.9 -3.4A1.6 2.1 0 1 0 2.9 -.8" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(-3.45 2)">
+<path d="M0 -4.2V0M0 -1.5A1 1.2 0 0 1 2 -1.5V0" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(-0.5 2)">
+<path d="M.05 -1.45H2.1A1.05 1.35 0 1 0 1.75 -.35" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(2.55 2)">
+<path d="M1.9 -2.2A1.05 1.35 0 1 0 1.9 -.5" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(5.4 2)">
+<path d="M0 -4.2V0M1.8 -2.7L0 -1.1M.7 -1.7L1.9 0" fill="none" stroke="#33211a" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+</g></svg>

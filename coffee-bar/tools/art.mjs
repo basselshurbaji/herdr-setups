@@ -1,7 +1,7 @@
 // Draws every picture in the café as vector art. No dependencies: node tools/art.mjs
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { POSES, ROOM, CELL, LOOKS, OFF, SPOTS, signAt } from "../mods/coffee-bar/logic.js";
+import { POSES, ROOM, CELL, LOOKS, OFF, SPOTS, STATIONS, signAt } from "../mods/coffee-bar/logic.js";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const n2 = (v) => +v.toFixed(2);
@@ -129,18 +129,39 @@ const GEAR = {
   check: [(g) => right(g, 4.4, 7.2), (g) => { box(g, 4.8, 0.65, 15.8, 0.7, 0.65, 7, STEEL); const [a, b] = P(5.15, 1.3, 19.6); g.oval(a, b, 1.9, 2.1, "#37363f"); g.line(`M${n2(a)} ${n2(b)}l.9 -1.1`, "#f2c14e", 0.6); for (let i = 0; i < 3; i++) cup(g, 5.95 + i * 0.5, 0.95, 15.8, 0.9); }],
   serve: [(g) => right(g, 7.2, 9.7), (g) => { togo(g, 7.6, 0.8); togo(g, 8.05, 0.8); const [a, b] = P(8.95, 1, 15.8); g.oval(a, b, 4, 1.8, "#6a422b"); g.path(`M${n2(a - 3)} ${n2(b - 0.6)}a3 3.4 0 0 1 6 0Z`, "#f2c14e"); g.oval(a - 1.1, b - 2.2, 0.6, 0.9, "#ffe9a8"); g.oval(a, b - 4.3, 0.7, 0.7, "#c98a1f"); }],
 };
-/** The light under a lit sign, down to the floor of its station. The sign itself is drawn by the mod. */
+// The signs' lettering, one stroke per line: [path, width]. Drawn and not typed, so it needs no font and leans with the wall.
+const O = "M2.1 -1.35A1.05 1.35 0 1 1 0 -1.35A1.05 1.35 0 1 1 2.1 -1.35";
+const GLYPHS = {
+  U: ["M0 -4.2V-1.5A1.4 1.5 0 0 0 2.8 -1.5V-4.2", 2.8], G: ["M3 -3.3A1.6 2.1 0 1 0 3.1 -1.1V-1.9H1.9", 3.1], B: ["M0 0V-4.2H1.3A1 1 0 0 1 1.3 -2.2H0M1.3 -2.2A1.1 1.1 0 0 1 1.3 0H0", 2.4], C: ["M2.9 -3.4A1.6 2.1 0 1 0 2.9 -.8", 2.9], F: ["M0 0V-4.2H2.4M0 -2.2H2", 2.4],
+  a: [O + "M2.1 -2.7V0", 2.1], c: ["M1.9 -2.2A1.05 1.35 0 1 0 1.9 -.5", 1.9], d: [O + "M2.1 -4.2V0", 2.1], e: ["M.05 -1.45H2.1A1.05 1.35 0 1 0 1.75 -.35", 2.1], h: ["M0 -4.2V0M0 -1.5A1 1.2 0 0 1 2 -1.5V0", 2], i: ["M0 -2.7V0M0 -3.95V-3.9", 0], k: ["M0 -4.2V0M1.8 -2.7L0 -1.1M.7 -1.7L1.9 0", 1.9],
+  l: ["M0 -4.2V0", 0], n: ["M0 0V-2.7M0 -1.5A1 1.2 0 0 1 2 -1.5V0", 2], r: ["M0 0V-2.7M0 -1.4Q.2 -2.7 1.3 -2.6", 1.3], s: ["M1.6 -2.3Q1.3 -2.7 .8 -2.7Q.05 -2.7 .05 -2.05Q.05 -1.5 .85 -1.4Q1.7 -1.25 1.7 -.65Q1.7 0 .85 0Q.2 0 0 -.5", 1.7], t: ["M.6 -3.7V-.7Q.6 0 1.4 0M0 -2.7H1.4", 1.4], u: ["M0 -2.7V-1.2A1 1.2 0 0 0 2 -1.2M2 -2.7V0", 2],
+};
+const GAP = 0.95, wide = (word) => [...word].reduce((n, c) => n + GLYPHS[c][1] + GAP, -GAP);
+/** A wooden board hanging from a nail, flat against its wall. */
+const board = (g, { key, say }, lit) => {
+  const [a, b] = signAt(key), w = wide(say), h = w / 2 + 2.8, edge = lit ? "#c98a4a" : "#a3683f";
+  g.add(`<g transform="matrix(1 ${a < ROOM.ox ? -0.5 : 0.5} 0 1 ${n2(a)} ${n2(b)})">`);
+  g.rect(-h + 0.9, -3.5, 2 * h, 8.8, 1.1, "#14231d", 'opacity=".45"');
+  g.line(`M${n2(-h + 2)} -4L0 -8.4L${n2(h - 2)} -4`, "#e8dcc2", 0.45); g.oval(0, -8.5, 0.75, 0.75, "#f2c14e");
+  g.rect(-h, -4.4, 2 * h, 8.8, 1.1, edge); g.rect(-h + 0.75, -3.65, 2 * h - 1.5, 7.3, 0.6, lit ? "#fff1cf" : "#5d3823");
+  let x = -w / 2; for (const c of say) { g.add(`<g transform="translate(${n2(x)} 2)">`); g.line(GLYPHS[c][0], lit ? INK : "#fff6e3", lit ? 0.72 : 0.62); g.add("</g>"); x += GLYPHS[c][1] + GAP; }
+  g.add("</g>");
+};
+/** The light under a lit sign, down to the floor of its station. */
 const light = (g, key) => {
-  const [a, b] = signAt(key), [, floor] = P(...SPOTS[key][0]);
-  g.path(`M${n2(a - 9)} ${n2(b)}L${n2(a - 19)} ${n2(floor)}A19 7.5 0 0 0 ${n2(a + 19)} ${n2(floor)}L${n2(a + 9)} ${n2(b)}Z`, "url(#cone)"); g.oval(a, b, 24, 11, "url(#glow)");
+  const [a, b] = signAt(key), [c, floor] = P(...SPOTS[key][0]), k = a < ROOM.ox ? -4.5 : 4.5;
+  g.path(`M${n2(a - 9)} ${n2(b - k)}L${n2(c - 19)} ${n2(floor)}A19 7.5 0 0 0 ${n2(c + 19)} ${n2(floor)}L${n2(a + 9)} ${n2(b + k)}Z`, "url(#cone)"); g.oval(a, b, 25, 14, "url(#glow)");
 };
 const END = (g) => { box(g, 0.4, 9.6, 0, 1.1, 0.1, 14, WOOD); box(g, 9.6, 0.4, 0, 0.1, 1.1, 14, WOOD); };
 for (const [counter] of Object.values(GEAR)) counter(room);
 END(room);
 for (const [name, [counter, gear]] of Object.entries(GEAR)) {
   gear(room);
-  const g = new Art(ROOM.w, ROOM.h, 3); counter(g); gear(g); light(g, name); g.save("lit-" + name);
+  const g = new Art(ROOM.w, ROOM.h, 3); counter(g); gear(g); light(g, name); board(g, STATIONS.find((x) => x.key === name), true); g.save("lit-" + name);
 }
+const signs = new Art(ROOM.w, ROOM.h, 3); // less dark than the room, so they can be read
+for (const x of STATIONS) board(signs, x, false);
+signs.save("signs", 0.18);
 { // the way along it: small arrows between the stations
   const arrow = (x, y, dx, dy) => { const p = (a, b) => P(x + dx * a - dy * b, y + dy * a + dx * b).map(n2).join(" "); room.line(`M${p(-0.16, -0.24)}L${p(0.12, 0)}L${p(-0.16, 0.24)}`, "#8d5a38", 0.9, 'opacity=".75"'); };
   for (const y of [6.85, 6.5, 3.95, 3.6]) arrow(2.3, y, 0, -1);
@@ -249,4 +270,4 @@ for (let i = 1; i <= 5; i++) sign("cup-" + i, (g) => {
   g.path("M1 3.4h6.2l-.7 5.4q-2.4 1 -4.8 0Z", "none", `stroke="${WHITE}" stroke-width=".7" stroke-linejoin="round"`);
   if (i === 5) g.line("M3 2.2q-.6 -.7 0 -1.5M5.2 2.2q-.6 -.7 0 -1.5", WHITE, 0.55);
 });
-lounge.out.forEach((x) => room.add(x)); bulbs(room, true); writeFileSync(at("../layouts/coffee-bar.svg"), room.svg());
+[...signs.out, ...lounge.out].forEach((x) => room.add(x)); bulbs(room, true); writeFileSync(at("../layouts/coffee-bar.svg"), room.svg());

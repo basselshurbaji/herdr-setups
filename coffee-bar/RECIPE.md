@@ -21,7 +21,7 @@ The café column, top to bottom:
    long; session and repo; tool icons and three dots; a to-do progress bar; a strip of the last 15 minutes; small chips for PR, task, uncommitted
    files, context size, cost and preview.
 4. **Off duty:** idle agents as one-line rows. **Other spaces:** spaces without an agent.
-5. **Footer**, always visible: a wide **+ New agent or terminal** button, then pull requests with a count, search, devices, settings.
+5. **Footer**, always visible: a small **+ New** button (agent or terminal) on the left; on the right pull requests with a count, search, devices, settings.
 
 | State | Colour | Pose and place |
 |---|---|---|

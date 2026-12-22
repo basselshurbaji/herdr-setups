@@ -60,7 +60,7 @@ the Claude Code hook; other agents simply say "Working".
 
 ## New agent or terminal
 
-**+ New agent or terminal** at the bottom of the café asks for the device (this computer or a machine you added to Herdr), which of the
+**+ New** at the bottom of the café asks for the device (this computer or a machine you added to Herdr), which of the
 agents installed there, the folder, and a first task if you have one. Type to search your recent folders and the ones
 beside them, or type a path. If the folder already has a space the agent opens there as a tab, otherwise in a new space.
 Choose **Terminal** instead of an agent for a plain shell in that folder, on any of the devices.

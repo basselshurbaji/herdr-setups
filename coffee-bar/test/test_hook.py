@@ -34,6 +34,15 @@ class T(unittest.TestCase):
     def test_go_bench(self):
         self.assertEqual(hook.timing("goos: darwin\nBenchmarkParse-10   \t  1000\t   1234.5 ns/op\t 3 B/op\n"), ("BenchmarkParse", 1234.5))
         self.assertEqual(play(pre("Bash", command="go test -bench . ./x"))["act"], "pull")
+    def test_a_workflows_helper(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            ev = dict(hook_event_name="SubagentStart", agent_id="a1", transcript_path=f"{d}/x.jsonl"); s = play(ev)
+            self.assertEqual(s["helpers"]["a1"]["what"], "")  # nothing written yet
+            w = f"{d}/x/subagents/workflows/wf_1"; os.makedirs(w); open(f"{w}/agent-a1.jsonl", "w").close()
+            with open(f"{w}/agent-a1.meta.json", "w") as f: f.write('{"description": "test:walks"}')
+            play(dict(pre("Read"), agent_id="a1"), s=s); self.assertEqual((s["helpers"]["a1"]["what"], s["helpers"]["a1"]["log"]), ("test:walks", f"{w}/agent-a1.jsonl"))
+
     def test_helpers_and_failures(self):
         on, off = (lambda i: dict(hook_event_name="SubagentStart", agent_id=i)), (lambda i: dict(hook_event_name="SubagentStop", agent_id=i))
         s = play(on("a"), dict(pre("Edit"), agent_id="a")); self.assertEqual((list(s), s["helpers"]["a"]["t"]), (["helpers"], 1))

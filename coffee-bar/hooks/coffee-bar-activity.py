@@ -6,7 +6,7 @@ the kind of activity, the name of the file or site in hand, Claude's own one-lin
 counts, timings, the effort level and whether ultracode is on, which kinds of tools were used, the link of the session's pull request, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
 Outside Herdr it does nothing. No network. Failures are silent, so it can't get in Claude's way.
 """
-import fcntl, json, os, re, sys, time
+import fcntl, glob, json, os, re, sys, time
 
 STATE = os.environ.get("COFFEE_BAR_STATE") or os.path.expanduser("~/.local/state/coffee-bar")
 READ = {"Read", "Grep", "Glob", "LS", "NotebookRead", "LSP", "WebSearch", "WebFetch", "ToolSearch"}
@@ -98,6 +98,15 @@ def errand(log):
             return " ".join(str(json.load(f).get("description") or "").split())[:80]
     except (OSError, ValueError, AttributeError):
         return ""
+
+
+def meet(h):
+    """Finds a subagent's log, which may only appear a moment after it starts, and what it was sent for. A workflow keeps its own folder."""
+    if not os.path.exists(h["log"]):
+        folder, name = os.path.split(h["log"])
+        found = glob.glob(os.path.join(glob.escape(folder), "workflows", "*", name))
+        h["log"] = found[0] if found else h["log"]
+    h["what"] = h["what"] or errand(h["log"])
 
 
 def steps(s, tool, inp):
@@ -332,15 +341,18 @@ def change(s, ev, now):
     if name == "SubagentStart":
         if re.fullmatch(r"[\w-]+", str(ev.get("agent_id"))):
             log = re.sub(r"\.jsonl$", "", str(ev.get("transcript_path") or "")) + f"/subagents/agent-{ev['agent_id']}.jsonl"
-            s.setdefault("helpers", {})[ev["agent_id"]] = {"from": now, "t": now, "what": errand(log), "log": log}
+            h = s.setdefault("helpers", {})[ev["agent_id"]] = {"from": now, "t": now, "what": "", "log": log}
+            meet(h)
     elif name == "SubagentStop":
         if ev.get("agent_id") in s.get("helpers", {}):
             h = s["helpers"][ev["agent_id"]]
-            h.update(t=now, end=now, what=h["what"] or errand(h["log"]))
+            h.update(t=now, end=now)
+            meet(h)
     elif ev.get("agent_id"):  # a helper's own tools don't move the main barista, only show it's still there
         if ev["agent_id"] in s.get("helpers", {}):
             h = s["helpers"][ev["agent_id"]]
-            h.update(t=now, what=h["what"] or errand(h["log"]))
+            h["t"] = now
+            meet(h)
     elif name in ("PostToolUse", "PostToolUseFailure"):
         finish(s, ev, now, cmd)
     elif name == "SessionStart":

@@ -92,3 +92,8 @@ export function homeward(a, pr, now, hours = 24) {
   if (["MERGED", "CLOSED"].includes(pr?.state) && rest > 18e5) return `PR ${pr.state.toLowerCase()}`;
   return rest >= hours * 36e5 ? `idle ${rest >= 1728e5 ? `${Math.floor(rest / 864e5)}d` : `${Math.floor(rest / 36e5)}h`}` : null;
 }
+
+/** Whether a subagent was stopped: the last line of its log says so, as no hook does. One that is sent on writes more lines after it. */
+export function cutOff(line) {
+  try { const c = JSON.parse(line).message?.content, text = Array.isArray(c) ? c[0]?.text : c; return typeof text === "string" && text.startsWith("[Request interrupted by user"); } catch { return false; }
+}

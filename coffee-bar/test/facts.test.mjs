@@ -26,3 +26,7 @@ test("cost is short, shown only when known, and turns amber at your amount", () 
   assert.equal(cost({ cost: 9 }).color, cost({ cost: 9, costWarn: 10 }).color); assert.notEqual(cost({ cost: 10, costWarn: 10 }).color, cost({ cost: 9, costWarn: 10 }).color); });
 test("someone else's PR is approved once you approved it", () => { const by = (login, state = "APPROVED") => ({ author: { login }, state }), p = (me, ...latestReviews) => prSays(prFacts({ state: "OPEN", reviewDecision: "APPROVED", author: { login: "kim" }, latestReviews }, me))[0];
   assert.equal(p("sam", by("lee")), "open, needs review"); assert.equal(p("sam", by("lee"), by("sam")), "approved"); assert.equal(p("sam", by("lee"), by("sam", "COMMENTED")), "open, needs review"); assert.equal(p("kim", by("lee")), "approved"); });
+
+test("a stopped subagent's log ends by saying so", async () => { const { cutOff } = await import("../mods/coffee-bar/facts.js"), row = (content) => JSON.stringify({ type: "user", message: { role: "user", content } });
+  assert.ok(cutOff(row([{ type: "text", text: "[Request interrupted by user]" }]))); assert.ok(cutOff(row("[Request interrupted by user for tool use]")));
+  for (const x of ["", "{", "null", row([{ type: "tool_result", content: "[Request interrupted by user]" }]), row("It said [Request interrupted by user]")]) assert.ok(!cutOff(x), x); });

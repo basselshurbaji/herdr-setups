@@ -50,7 +50,7 @@ or a stool, each with a hobby, and are asleep after an hour.
 - Changes made by commands are recognised where possible (`sed -i`, `cat > file`, small scripts). Scratch files don't count.
 
 The word beside the name is what it's doing right now: Thinking, Reading, Running, Editing, Testing, Reviewing,
-Benchmarking, Tuning, Compacting or Hit an error. Subagents are trainees alongside, up to three, each with a name.
+Benchmarking, Tuning, Compacting or Hit an error. Subagents are trainees alongside, up to three, each with a name. They follow their barista, and are beamed up when they finish or are stopped.
 The ticket lists them too, while they work. Click one to see its session live, for reading only. A commit is a to-go cup
 for 20 seconds, a review verdict a stamped bag.
 

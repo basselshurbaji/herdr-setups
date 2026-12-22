@@ -5,7 +5,7 @@ import { ROOM, CELL, POSES, ACT, OFF, wanted, settle, seat, stationOf, zoneOf, s
 import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS } from "./walk.js";
 import { HOBBIES, hobbyOf } from "./hobbies.js";
 import { hire, assist, release, repoName, folderName } from "./names.js";
-import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, AT_API } from "./facts.js";
+import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting } from "./screen.js";
 import { told, levelOf, shownEffort } from "./effort.js";
@@ -22,7 +22,7 @@ const URGENT = { blocked: 0, done: 1, working: 2, idle: 3 };
 const BYE = { beam: 80, launch: 260, rise: 520, off: 1000, end: 1400 }; // going home, in ms: the light comes down, they shoot up through it (`launch` after the light starts), it goes out, all done
 const INK = "#1d1512";
 const HEEL = 350; // ms after which a helper goes after its barista, and the next one after that
-const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3 }; // how often to ask again
+const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3, cut: 1500 }; // how often to ask again
 
 export default class CoffeeBar extends View {
   init(_props, cx) {
@@ -60,7 +60,7 @@ export default class CoffeeBar extends View {
     cx.timer.every(1000, (cx) => {
       this.badge();
       if (window()?.visible === false) return;
-      cx.spawn(async (cx) => { await this.read(); this.payroll(); if (this.step()) cx.notify(); });
+      cx.spawn(async (cx) => { await this.read(); this.payroll(); if (this.step(cx)) cx.notify(); });
       cx.spawn(async () => { await this.look(); }); // slow answers must not hold up the baristas
     });
   }
@@ -84,9 +84,19 @@ export default class CoffeeBar extends View {
     const at = whereabouts(this.walks[a.address], Date.now()), l = this.leaving[a.address] = { a, who: this.who(a), spot: at ? { x: at[0], y: at[1] } : this.spots[a.address], at: Date.now(), wait, phase: 0 };
     this.sure = null;
     if (!a.demo) run("terminal.kill", { terminal: a.address });
-    // Two redraws; everything between them moves natively.
-    [BYE.beam, BYE.off].forEach((ms, i) => cx.timer.after(wait + ms, (cx) => { l.phase = i + 1; cx.notify(); }));
-    cx.notify();
+    this.beam(l, cx); cx.notify();
+  }
+  /** The way up takes two redraws; everything between them moves natively. */
+  beam(l, cx) { [BYE.beam, BYE.off].forEach((ms, i) => cx.timer.after(l.wait + ms, (cx) => { l.phase = i + 1; cx.notify(); })); }
+  /** Helpers who finished or were stopped are beamed up from where they are. */
+  dismiss(stands, list, now, cx) {
+    for (const [id, l] of Object.entries(this.leaving)) if (l.who?.kid && (stands[id] || !this.rising(l))) delete this.leaving[id];
+    if (!cx || layoutOptions().animations === false) return;
+    const here = new Set(list.flatMap((a) => this.helpers(a).map((h) => h.id))); // some only wait for a place to be drawn
+    Object.keys(this.stands).filter((id) => !stands[id] && !here.has(id)).forEach((id, i) => {
+      const at = whereabouts(this.walks[id], now) ?? [this.stands[id].x, this.stands[id].y];
+      this.beam(this.leaving[id] = { a: { address: id }, who: { kid: true }, spot: { x: at[0], y: at[1] }, at: now, wait: i * 160, phase: 0 }, cx);
+    });
   }
   /** Still to be seen on the way up. Without a spot the café was never drawn. */
   rising(l) { return !!l.spot && !!l.who && Date.now() - l.at < l.wait + BYE.end; }
@@ -121,6 +131,11 @@ export default class CoffeeBar extends View {
     await this.ask("settings", EVERY.settings, async () => JSON.parse((await readTextFile(`${home()}/.config/coffee-bar/settings.json`)) ?? "{}"));
     const asked = agents().filter((a) => a.status === "blocked").map((a) => this.ask(`q:${a.address}:${a.since}`, EVERY.question, async () => { const r = await hc(["read", a.address]); return r.code === 0 ? parse(r.stdout).about : undefined; }));
     const windows = window()?.platform === "windows" ? null : this.windows();
+    const logs = window()?.platform === "windows" ? [] : agents().flatMap((a) => Object.entries(this.act(a)?.helpers ?? {})).filter(([, h]) => !h.end && h.log && Date.now() - h.t < 900e3);
+    const cut = logs.length ? this.ask("cut", EVERY.cut, async () => {
+      const r = await exec("sh", ["-c", 'for f; do [ -e "$f" ] || for g in "${f%/*}"/workflows/*/"${f##*/}"; do f=$g; done; tail -n 1 -- "$f" 2>/dev/null | head -c 20000 | tr -d "\\n"; echo; done', "sh", ...logs.map(([, h]) => h.log)], { timeout: 5000 });
+      return r.code === 0 ? Object.fromEntries(r.stdout.split("\n").slice(0, logs.length).flatMap((line, i) => (cutOff(line) ? [[logs[i][0], true]] : []))) : undefined;
+    }) : null;
     const count = this.ask("prs", EVERY.prs, async () => {
       const less = (this.own.pullRequests?.hide ?? []).filter((h) => /^[\w.-]+(\/[\w.-]+)?$/.test(h)).map((h) => ` -${h.includes("/") ? "repo" : "org"}:${h}`).join("");
       const r = await exec("gh", ["api", "graphql", "-f", "query=query($q:String!){search(query:$q,type:ISSUE,first:1){issueCount}}", "-f", `q=is:pr is:open archived:false review-requested:@me${less}`], { timeout: 20000 });
@@ -139,7 +154,7 @@ export default class CoffeeBar extends View {
     Promise.all(talks).then(() => this.tell());
     const links = new Map(agents().map((a) => this.facts(a).task).filter((x) => ["asana", "github"].includes(x?.kind)).map((x) => [x.url, x]));
     const tasks = [...links.values()].map((x) => this.ask("task:" + x.url, EVERY.task, () => (x.kind === "asana" ? this.asana(x.id) : this.issue(x.url))));
-    await Promise.all([...asked, windows, count, ...deploys, ...prs, ...tasks, ...agents().map(async (a) => {
+    await Promise.all([...asked, windows, cut, count, ...deploys, ...prs, ...tasks, ...agents().map(async (a) => {
       const { cwd, on, key } = this.where(a);
       if (!cwd) return;
       const sh = (cmd, args, timeout) => exec(cmd, args, { cwd, on, timeout });
@@ -285,7 +300,7 @@ export default class CoffeeBar extends View {
 
   /** An agent's subagents at work, oldest first. They may go on after its own turn ends. */
   helpers(a) {
-    return Object.entries(this.act(a)?.helpers ?? {}).map(([id, h]) => ({ id, ...h })).filter((h) => !h.end && Date.now() - h.t < 900e3).slice(-8);
+    return Object.entries(this.act(a)?.helpers ?? {}).map(([id, h]) => ({ id, ...h })).filter((h) => !h.end && !this.known.cut?.value?.[h.id] && Date.now() - h.t < 900e3).slice(-8);
   }
   /** The ones drawn beside it, up to three. */
   beside(a) { return this.helpers(a).slice(0, 3); }
@@ -303,7 +318,7 @@ export default class CoffeeBar extends View {
   }
 
   /** Works out poses and places; true when the picture changed. */
-  step() {
+  step(cx) {
     const now = Date.now(), list = this.list(), shown = {}, ids = list.map((a) => a.address);
     if (this.demo) this.demoCrew = hire(this.demoCrew, ids); else this.crew = hire(this.crew, ids);
     for (const a of list) shown[a.address] = settle(this.shown[a.address], wanted(a.status, this.act(a), now, a.since), now);
@@ -331,6 +346,7 @@ export default class CoffeeBar extends View {
       }
     }
     for (const id of Object.keys(walks)) if (!spots[id] && !stands[id]) delete walks[id];
+    this.dismiss(stands, list, now, cx);
     this.shown = shown; this.places = places; this.spots = spots; this.stands = stands; this.walks = walks;
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
@@ -441,24 +457,24 @@ export default class CoffeeBar extends View {
 
   /** Beamed up from where they stood. Phase 0 stands there, 1 is the light and the way up, 2 puts the light out. */
   goodbye({ a, who, spot, phase }, s) {
-    const id = a.address, k = s * TALL, w = CELL.w * k, h = CELL.h * k, [px, py] = project(spot.x, spot.y), x = px * s, feet = py * s + 2 * k;
+    const id = a.address, kid = who.kid, c = kid ? 0.55 : 1, k = s * TALL, w = (kid ? 10 : CELL.w) * k, h = (kid ? 15 : CELL.h) * k, [px, py] = project(spot.x, spot.y), x = px * s, feet = py * s + (kid ? 1 : 2) * k;
     const still = layoutOptions().animations === false, W = w * 1.5, H = feet + 3 * k, on = phase === 1, col = POSES.indexOf("done") * 2;
     const move = (el, props, duration, easing = "ease-out", delay = 0) => props.reduce((e, p) => e.transition(p, { duration, easing, delay }), el);
     const figure = (key, late, opacity) => move(div().id(`${key}-${id}`), ["top"], BYE.rise, "ease-in", BYE.launch + late).absolute().left((W - w) / 2).top(phase && !still ? -h - 4 : feet - h).w(w).h(h).overflow_hidden().opacity(opacity)
-      .child(image(`${ART}barista-${who.look}.svg`).absolute().left(-(col + 1) * w).top(0).w(w * POSES.length * 2).h(h));
+      .child(kid ? image(`${ART}trainee.svg`).w(w).h(h) : image(`${ART}barista-${who.look}.svg`).absolute().left(-(col + 1) * w).top(0).w(w * POSES.length * 2).h(h));
     // Comes down from the ceiling, and closes to a line when it goes out.
     const light = (key, wide, color) => { const now = phase === 2 ? 0 : wide;
       return move(move(div().id(`${key}-${id}`), ["height"], 200, "ease-in"), ["left", "width"], 240, "ease-in").absolute().left((W - now) / 2).top(0).w(now).h(phase ? feet : 0).bg(color); };
     const pad = (key, wide, tall, color) => move(div().id(`${key}-${id}`), ["opacity"], 220, "ease-out", on ? 140 : 0).absolute().left((W - wide) / 2).top(feet - tall / 2 - k).w(wide).h(tall).rounded_full().bg(color).opacity(on ? 1 : 0);
-    const spark = ([at, up, late], i) => move(div().id(`g${i}-${id}`), ["top"], 620, "ease-in", 200 + late).absolute().left(W * at).top(phase ? -3 * k : feet + 3 * k).w(1.4 * k).h(up * k).bg("#fff4dc");
+    const spark = ([at, up, late], i) => move(div().id(`g${i}-${id}`), ["top"], 620, "ease-in", 200 + late).absolute().left(W * at).top(phase ? -3 * k : feet + 3 * k).w(1.4 * k * c).h(up * k * c).bg("#fff4dc");
     return div().id(`bye-${id}`).absolute().left(x - W / 2).top(0).w(W).h(H)
       .child(div().absolute().left(0).top(0).w(W).h(H).overflow_hidden()
-        .when(!still, (el) => el.child(pad("d1", W, 7 * k, "#ffe2a066")).child(pad("d2", W * 0.7, 4.5 * k, "#fff4dccc")).child(light("l1", W * 0.86, "#ffe2a04d")).child(light("l2", W * 0.56, "#fff4dc59"))
+        .when(!still, (el) => el.child(pad("d1", W, 7 * k * c, "#ffe2a066")).child(pad("d2", W * 0.7, 4.5 * k * c, "#fff4dccc")).child(light("l1", W * 0.86, "#ffe2a04d")).child(light("l2", W * 0.56, "#fff4dc59"))
           .children([[0.16, 4, 0], [0.8, 6, 70], [0.3, 3, 150], [0.68, 4, 220]].map(spark)).child(figure("e2", 110, 0.25)).child(figure("e1", 55, 0.45)))
-        .child(move(div().id(`sh-${id}`), ["opacity"], BYE.rise, "ease-in", BYE.launch).absolute().left(W / 2 - 8 * k).top(feet - 4.6 * k).w(16 * k).h(6 * k).opacity(phase && !still ? 0 : 1).child(image(`${ART}shadow.svg`).w(16 * k).h(6 * k)))
+        .child(move(div().id(`sh-${id}`), ["opacity"], BYE.rise, "ease-in", BYE.launch).absolute().left(W / 2 - 8 * k * c).top(feet - 4.8 * k * c).w(16 * k * c).h(6 * k * c).opacity(phase && !still ? 0 : 1).child(image(`${ART}shadow.svg`).w(16 * k * c).h(6 * k * c)))
         .child(figure("e0", 0, 1)))
-      .child(move(div().id(`m-${id}`), ["opacity"], 300).absolute().left(W / 2 - 45).top(Math.max(0, feet - h - 20)).w(90).h(20).flex().items_center().justify_center().rounded(8).bg(INK + "f2").text_size(12).text_color("#fff4dc").whitespace_nowrap().opacity(phase === 2 ? 0 : 1)
-        .child(layoutOptions().names === "arabic" ? "مع السلامة" : "Ma'a salama"));
+      .when(!kid, (el) => el.child(move(div().id(`m-${id}`), ["opacity"], 300).absolute().left(W / 2 - 45).top(Math.max(0, feet - h - 20)).w(90).h(20).flex().items_center().justify_center().rounded(8).bg(INK + "f2").text_size(12).text_color("#fff4dc").whitespace_nowrap().opacity(phase === 2 ? 0 : 1)
+        .child(layoutOptions().names === "arabic" ? "مع السلامة" : "Ma'a salama")));
   }
 
   scene(list, s) {
@@ -665,7 +681,7 @@ export default class CoffeeBar extends View {
   }
 
   render(cx) {
-    this.step();
+    this.step(cx);
     const t = theme(), now = Date.now(), zoom = Number(settings().zoom) || 1, list = this.list();
     const W = this.size.width / zoom, H = this.size.height / zoom, s = Math.max(0.4, Math.min((W - 12) / ROOM.w, (H * 0.6) / ROOM.h)), wide = W >= BIG - 40;
     this.inner = W;

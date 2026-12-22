@@ -58,6 +58,7 @@ The café column, top to bottom:
   The same switch is always above the terminal (`work-bar`), so nothing moves when you change. Its first tab is named after the agent. Its last button hides and shows the café. Pane headers show only when a tab is split.
   An invisible copy of `coffee-bar-work` in the 8px strip under the sheet hides `main` while `panel` shows, since the tab row only toggles `panel`.
 - **Pull Request** (a view of `coffee-bar-work`): an overview (description, state, checks, general comments), and the PR's unresolved review threads. Pick some, send them to the agent in its own session, if wanted with a subagent each, reply, resolve with an undo. The agent never posts; you do. Without a PR but with work for one, it shows the request to open it and sends that to the agent.
+- **A subagent leaves** when the hook says it finished. One that was stopped has no hook for it: every 1.5 s the café reads the last line of the running ones' logs, which then says so (not on Windows).
 - **A subagent's session** (a view of `coffee-bar-work`): read from the log Claude Code keeps of it, live, for reading only. Opened from its row on the ticket or its figure in the café.
 - **Search** (`coffee-bar-find`): one dialog with Files, Text and Recent, results above a preview, on the JetBrains keys. `coffee-bar-work` opens it and shows the chosen line.
 - **Dialogs:** New agent (device, agent or a plain terminal, folder, earlier Claude sessions; no folder is preselected), Reply (the end of the agent's screen, its choices as buttons, or

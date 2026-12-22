@@ -43,6 +43,13 @@ export function stationOf(status, act) {
 }
 export const zoneOf = (station) => ({ idle: "lounge", done: "serve" })[station] ?? station;
 
+export const STAY = 6000; // ms a subagent stays at a station of its own, longer than a barista
+/** The stage a subagent is shown at, { at, since }. `at` comes from the hook, and is missing until its first step: it stands by its barista. */
+export function post(cur, at, now) {
+  if (cur && (cur.at === at || !at || (cur.at && now - cur.since < STAY))) return cur;
+  return { at, since: now };
+}
+
 /** What the barista is seen doing there. The exact activity is in the ticket. */
 export function stance(pose, station) {
   if (["idle", "rest", "done", "blocked", "fail", "knock"].includes(pose)) return pose;

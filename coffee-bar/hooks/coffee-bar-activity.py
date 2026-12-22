@@ -3,7 +3,7 @@
 
 A Claude Code hook. Writes one small file per terminal, <state>/<HC_TERMINAL_ID>.json, readable only by you:
 the kind of activity, the name of the file or site in hand, Claude's own one-line description of a command,
-counts, timings, the effort level, which kinds of tools were used, the link of the session's pull request, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
+counts, timings, the effort level, which kinds of tools were used, the link of the session's pull request, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, how far it is, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
 Outside Herdr it does nothing. No network. Failures are silent, so it can't get in Claude's way.
 """
 import fcntl, glob, json, os, re, sys, time
@@ -207,6 +207,25 @@ def move(ph, to):
         ph["seen"] = sorted(ph["seen"] + [to])
 
 
+def lend(s, ev, to, review):
+    """Keeps a helper's own "at": grinding, brewing or tasting, by the same rules. What it builds counts for the request, without moving its barista."""
+    ph, h = s.get("phase") or {}, (s.get("helpers") or {}).get(ev["agent_id"])
+    if BUILD in to and BUILD not in ph.get("seen", [BUILD]):
+        ph["seen"] = sorted(ph["seen"] + [BUILD])
+    if not h or h.get("end") or not to:
+        return
+    # Testing what its barista built is testing, and reading for a review is reviewing.
+    built = h.get("built") or BUILD in to or BUILD in ph.get("seen", [])
+    own = {"at": h.get("at") or (CHECK if ph.get("review") else ORDER), "seen": [BUILD] if built else [], "review": review or ph.get("review")}
+    for p in to:
+        if p != SERVE:  # handing over is for its barista
+            move(own, p)
+    if BUILD in to:
+        h["built"] = True
+    if own["at"] > ORDER:
+        h["at"] = own["at"]
+
+
 def progress(s, ev, now):
     """Keeps s["phase"]: where the request is, which phases it went through, and how often it went back to building."""
     name, tool, inp = ev.get("hook_event_name", ""), ev.get("tool_name") or "", ev.get("tool_input") or {}
@@ -221,7 +240,7 @@ def progress(s, ev, now):
             ph["review"] = True
             move(ph, CHECK)
         return
-    if not ph:
+    if not ph and not ev.get("agent_id"):
         return
     if name == "Stop":
         if now - s.pop("askT", now - 9999) < 2000:  # a message that was waiting: it starts the moment this one ends, and its news came first
@@ -234,18 +253,20 @@ def progress(s, ev, now):
     raw = str(inp.get("command") or "") if tool == "Bash" else ""
     cmd = bare(raw)
     to = aims(tool, inp, raw, cmd)
-    if ev.get("agent_id"):  # a helper's changes count, its reading and testing don't
-        to = [p for p in to if p == BUILD and ph["at"] < BUILD]
-    if to and max(to) > GATHER:
-        ph.pop("over", None)  # woken by something in the background, and back to work
-    if REVIEW.search(cmd) or PR_TOOL.search(tool) or tool == "Skill" and CHECK in to:
-        ph["review"] = True
-    if ev.get("permission_mode") == "plan":
+    review = bool(REVIEW.search(cmd) or PR_TOOL.search(tool) or tool == "Skill" and CHECK in to)
+    if not ev.get("agent_id"):
+        if to and max(to) > GATHER:
+            ph.pop("over", None)  # woken by something in the background, and back to work
+        if review:
+            ph["review"] = True
+    if ev.get("permission_mode") == "plan" and to:
         to = [GATHER]
     if name == "PreToolUse":
         to = to[:1]  # the rest of the command hasn't happened yet
     elif len(to) < 2:
         return
+    if ev.get("agent_id"):  # it has a stage of its own, and leaves its barista's alone
+        return lend(s, ev, to, review)
     for p in to:
         move(ph, p)
 

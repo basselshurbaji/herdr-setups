@@ -20,8 +20,8 @@ The café column, top to bottom:
    a bell). Each has a small wooden sign (Order, Grind, Brew, Taste, Serve), hanging from a nail and leaning with the wall. The room is dim; a station and its sign light up only while someone is there. In front, a blue corner sofa and
    four stools on a rug, with a way in at both ends of the sofa. Each working barista has a small dark name tag with a cup that fills from station to station.
 3. **Tickets**, one per agent that isn't idle, most urgent first (needs you, ready, working): face, name, state in its colour, what's in hand, how
-   long; session and repo; tool icons and three dots; the five steps with the current one lit, skipped ones as a thin line, "×2" when it went back to brewing, and the to-do count; small chips for PR, task, uncommitted
-   files, context size, cost and preview.
+   long; session and repo; tool icons, the effort's hat and three dots; the five steps with the current one lit, skipped ones as a thin line, "×2" when it went back to brewing, and the to-do count; small chips for PR, task, uncommitted
+   files, context size, cost and preview; a row per subagent, with the cup of its stage.
 4. **Off duty:** idle agents as one-line rows. **Other spaces:** spaces without an agent.
 5. **Footer**, always visible: a small **+ New** button (agent or terminal) on the left; on the right pull requests with a count, search, devices, settings.
 
@@ -60,6 +60,9 @@ The café column, top to bottom:
   The same switch is always above the terminal (`work-bar`), so nothing moves when you change. Its first tab is named after the agent. Its last button hides and shows the café. Pane headers show only when a tab is split.
   An invisible copy of `coffee-bar-work` in the 8px strip under the sheet hides `main` while `panel` shows, since the tab row only toggles `panel`.
 - **Pull Request** (a view of `coffee-bar-work`): an overview (description, state, checks, general comments), and the PR's unresolved review threads. Pick some, send them to the agent in its own session, if wanted with a subagent each, reply, resolve with an undo. The agent never posts; you do. Without a PR but with work for one, it shows the request to open it and sends that to the agent.
+- **Subagents** wear their barista's apron colour (`trainee-<look>.svg`) and stand at the station of what they do themselves: Grind, Brew or Taste, by the same rules, for at least 6 s. The hook
+  keeps that as `helpers[id].at`. Until their first step, and at the same station, they stand beside their barista. Testing what the barista built counts as testing, and reading for a review as reviewing.
+  What they build counts for the request, but doesn't move the barista. They go on working there when the barista is done.
 - **A subagent leaves** when the hook says it finished. One that was stopped has no hook for it: every 1.5 s the café reads the last line of the running ones' logs, which then says so (not on Windows).
 - **A subagent's session** (a view of `coffee-bar-work`): read from the log Claude Code keeps of it, live, for reading only. Opened from its row on the ticket or its figure in the café.
 - **Search** (`coffee-bar-find`): one dialog with Files, Text and Recent, results above a preview, on the JetBrains keys. `coffee-bar-work` opens it and shows the chosen line.
@@ -107,10 +110,10 @@ The café column, top to bottom:
 
 ## Done when
 
-- `herdr-app check` passes for all eight mods, and `herdr-app status` lists no errors with the layout on.
-- `herdr-app do coffee-bar.demo` shows seven made-up agents, some working at lit stations and some on the sofa.
+- `herdr-app check` passes for every mod, and `herdr-app status` lists no errors with the layout on.
+- `herdr-app do coffee-bar.demo` shows seven made-up agents, some working at lit stations, some on the sofa, and three subagents each at a station of their own.
 - With the hook on, a Claude Code session that reads, edits and tests a file is seen Reading, Editing and Testing.
-- An agent that asks for permission turns red, stands by the bell, and can be answered from Reply.
+- An agent that asks for permission turns red, holds up a ticket where it got stuck, and can be answered from Reply.
 - A session that opened a pull request shows it with its checks, and clicking it opens it.
 - With Tasks set to Jira, an agent without a linked task has **+ Jira ticket**; pressing it shows the request and sends nothing until Send.
 - `tools/install.py --remove` leaves no file, hook or shortcut of its own behind.

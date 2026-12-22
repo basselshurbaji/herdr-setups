@@ -407,17 +407,16 @@ strip(24, 24, 5, [false, true].flatMap((fire) => both(COLUMNS, (g, key, f) => { 
 // ---------- trainee and signs ----------
 const shadow = new Art(16, 6, 6); shadow.oval(8, 3, 7.5, 2.7, "#2a150c", 'opacity=".16"'); shadow.oval(8, 3, 5.4, 1.9, "#2a150c", 'opacity=".2"'); shadow.save("shadow");
 // frames: standing, two steps towards you, two steps away
-const kids = new Art(50, 15, 8);
+LOOKS.forEach(({ apron }, look) => { const kids = new Art(50, 15, 8); // one sheet per barista: the apron shows whose helper it is
 [[0], [1], [-1], [1, true], [-1, true]].forEach(([step, back], i) => {
   const kid = new Art(10, 15, 1), up = (d) => n2(13.4 - Math.max(0, d) * 0.9);
   kid.line(`M3.9 11V${up(step)}M6.1 11V${up(-step)}`, "#40384a", 1.3); kid.path("M3 7.4Q5 6.4 7 7.4L7.4 12Q5 12.8 2.6 12Z", "#fff6e3");
-  if (back) kid.line("M2.9 9.6Q5 10.3 7.1 9.6M5 9.9l-.6 1.3M5 9.9l.6 1.2", "#2f5d50", 0.45); else kid.path("M3.6 8.6h2.8l.4 3.6q-1.8 .5 -3.6 0Z", "#2f5d50");
+  if (back) kid.line("M2.9 9.6Q5 10.3 7.1 9.6M5 9.9l-.6 1.3M5 9.9l.6 1.2", apron, 0.45); else kid.path("M3.6 8.6h2.8l.4 3.6q-1.8 .5 -3.6 0Z", apron);
   kid.oval(5, 4.4, 3, 2.9, back ? "#4a2c1d" : "#f0c09a"); kid.path(back ? "M1.9 4Q2 1.2 5 1.2T8.1 4Q5 4.8 1.9 4Z" : "M1.9 3.6Q2 1.2 5 1.2T8.1 3.6Q5 2.6 1.9 3.6Z", "#c98a1f");
   if (!back) { kid.oval(3.9, 4.9, 0.35, 0.5, INK); kid.oval(6.1, 4.9, 0.35, 0.5, INK); kid.line("M4.5 6q.5 .4 1 0", "#8f3f2e", 0.3); }
   kids.add(`<svg x="${i * 10}" y="0" width="10" height="15" viewBox="0 0 10 15">${kid.out.join("\n")}</svg>`);
-  if (!i) kid.scale = 8, kid.save("trainee");
 });
-kids.save("trainee-walk");
+kids.save("trainee-" + look); });
 const sign = (name, draw) => { const g = new Art(9, 11, 10); draw(g); g.save(name); };
 sign("commit", (g) => { g.path("M1.6 3h5.8l-.7 6.6q-2.2 .8 -4.4 0Z", WHITE); g.path("M1.8 5h5.4l-.3 2.8H2.1Z", "#d19a64"); g.rect(1, 1.6, 7, 1.7, 0.7, INK); });
 const bag = (g) => { g.path("M1.4 2.4Q4.5 1 7.6 2.4L8 9.4Q4.5 10.6 1 9.4Z", "#d19a64"); g.path("M1.4 2.4Q4.5 1 7.6 2.4L7.7 3.8H1.3Z", "#855232"); g.oval(4.5, 6.6, 2.5, 2.4, "#fff6e3"); };

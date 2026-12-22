@@ -50,6 +50,24 @@ class T(unittest.TestCase):
         play(off("a"), dict(pre("Edit"), agent_id="a"), s=s); self.assertEqual([k for k, h in s["helpers"].items() if not h.get("end")], ["b"])  # done, still listed
         hook.update(s, dict(hook_event_name="Stop"), 1_000_000); self.assertEqual(s["helpers"], {})  # cut off, never said so
         self.assertEqual(play(dict(hook_event_name="PostToolUseFailure"))["errT"], 1)
+    def test_a_helper_has_its_own_stage(self):
+        ask, on = dict(hook_event_name="UserPromptSubmit", prompt="x"), (lambda i="h": dict(hook_event_name="SubagentStart", agent_id=i))
+        by = lambda e, i="h", **k: dict(e, agent_id=i, **k); at = lambda s, i="h": s["helpers"][i].get("at")
+        edit, read, tests = pre("Edit", file_path="/w/a.js"), pre("Read", file_path="/w/a.js"), pre("Bash", command="npm test")
+        s = play(ask, read, on()); self.assertIsNone(at(s))  # nothing done yet: with its barista
+        want = [(read, 2), (tests, 2), (edit, 3), (read, 3), (tests, 4), (read, 4), (pre("Bash", command="git push"), 4), (edit, 3)]
+        for e, n in want: self.assertEqual(at(play(by(e), s=s)), n, e)
+        self.assertEqual((s["phase"]["at"], s["phase"]["seen"]), (2, [1, 2, 3]))  # its barista stays where it is, but something was built
+        self.assertEqual(play(tests, s=s)["phase"]["at"], 4)
+        self.assertEqual(at(play(ask, edit, on(), by(tests))), 4)  # tests what its barista built
+        self.assertEqual(at(play(ask, on(), by(edit, permission_mode="plan"))), 2)
+        self.assertEqual(at(play(dict(ask, prompt="/code-review 12"), on(), by(read))), 4)  # reads for a review
+        self.assertEqual(at(play(ask, on(), by(pre("Bash", command="gh pr diff 3")))), 4)
+        self.assertIsNone(at(play(ask, on(), by(pre("Bash", command="git push")))))  # never at Serve
+        self.assertIsNone(at(play(ask, on(), by(pre("StructuredOutput")))))
+        self.assertEqual(at(play(on(), by(edit))), 3)  # its barista started before the hook was there
+        cmd = "sed -i '' 's/a/b/' x.js && npm test"; s = play(ask, on(), by(pre("Bash", command=cmd))); self.assertEqual(at(s), 3); self.assertEqual(at(play(by(post(cmd)), s=s)), 4)
+        s = play(ask, edit, dict(hook_event_name="Stop"), on(), by(edit)); self.assertTrue(s["phase"]["over"])  # it goes on alone: the next thing you ask is new
     def test_tools_in_use(self):
         use = lambda tool, i, **k: dict(pre(tool, **k), tool_use_id=i)
         off = lambda i: dict(hook_event_name="PostToolUse", tool_name="Bash", tool_input={}, tool_use_id=i)
@@ -113,7 +131,6 @@ class T(unittest.TestCase):
             self.assertEqual(play(ask, pre("Bash", command=c))["phase"]["at"], want, c)
         self.assertEqual(play(ask, pre("Edit", file_path="/private/tmp/a.py"))["phase"]["at"], 2)
         self.assertEqual(play(ask, dict(pre("Edit", file_path="/w/a.js"), permission_mode="plan"))["phase"]["at"], 2)
-        self.assertEqual(play(ask, dict(pre("Edit", file_path="/w/a.js"), agent_id="h"))["phase"]["at"], 3)
         self.assertEqual(play(dict(ask, prompt="/code-review 12"))["phase"]["at"], 4)
     def test_effort(self):
         lv = lambda l, **k: dict(pre("Read"), effort={"level": l}, **k)

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { wanted, settle, seat, duration, task, POSES, ACT, project, ROOM, THINK, spread, SPOTS, STATIONS, stationOf, zoneOf, stance, track } from "../mods/coffee-bar/logic.js";
+import { post, STAY, wanted, settle, seat, duration, task, POSES, ACT, project, ROOM, THINK, spread, SPOTS, STATIONS, stationOf, zoneOf, stance, track } from "../mods/coffee-bar/logic.js";
 test("Herdr's status wins over the hook", () => {
   for (const s of ["idle", "blocked", "done"]) assert.equal(wanted(s, { act: "brew", mode: "review" }, 0), s);
   assert.equal(wanted("working", null, 0), "brew");
@@ -55,4 +55,10 @@ test("a quiet spell after a tool is thinking", () => {
 test("bubbles never overlap or leave the sides", () => {
   const out = spread(Array.from({ length: 8 }, (_, i) => ({ id: i, x: i * 9, y: 100 + i, w: 80, h: 35 })), 300);
   for (const a of out) { assert.ok(a.x - a.w / 2 >= 0); for (const b of out) if (a !== b) assert.ok(Math.abs(a.x - b.x) >= 80 || Math.abs(a.y - b.y) >= 35); }
+});
+test("a subagent stays at a station for a while, and leaves its barista at once", () => {
+  const none = post(undefined, undefined, 0); assert.equal(none.at, undefined);
+  const grind = post(none, 2, 100); assert.deepEqual(grind, { at: 2, since: 100 }); // the first step: off it goes
+  assert.equal(post(grind, 3, 100 + STAY - 1), grind); assert.deepEqual(post(grind, 3, 100 + STAY), { at: 3, since: 100 + STAY });
+  assert.equal(post(grind, undefined, 99999), grind);
 });

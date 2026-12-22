@@ -34,3 +34,6 @@ test("a new size: on from the same place, at the same pace", () => {
   const w = setOff([6.6, 7.2], [2.5, 8.3], [], 0), p = pause(w, 700); assert.deepEqual(p.legs[0].from, whereabouts(w, 700)); assert.ok(Math.abs(p.legs.at(-1).end - w.legs.at(-1).end - READY) < 1); });
 test("a full station spills onto free floor", () => {
   for (const zone of Object.keys(SPOTS)) { const s = Object.values(seat(Array.from({ length: 11 }, (_, i) => ({ id: "t" + i, zone })), {}, overflow)); s.forEach((p, i) => s.slice(i + 1).forEach((q) => assert.ok(near([p.x, p.y], [q.x, q.y]) >= 0.75, zone + i))); } });
+test("nine helpers at one station: each on free floor, none on a barista's place", () => {
+  for (const zone of ["gather", "build", "check"]) { const taken = SPOTS[zone].map((p) => [...p]);
+    for (let i = 0; i < 9; i++) { const p = standBy(SPOTS[zone][0], taken); assert.ok(free(...p), `${zone} ${i} at ${p}`); assert.ok(taken.every((o) => near(o, p) >= 0.55), `${zone} ${i} at ${p}`); taken.push(p); } } });

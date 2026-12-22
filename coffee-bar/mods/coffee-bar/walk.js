@@ -130,13 +130,15 @@ export function whereabouts(walk, now) {
 /** Whether that point is behind the sofa, which then hides part of who is there. */
 export const behind = ([x, y]) => (x < A + D / 2 && y < E) || (y < A + D / 2 && x < E);
 
-/** Where a helper stands by somebody: beside them if there is room, else further round. `taken` are the places of others. */
-export function standBy([x, y], taken) {
-  for (const far of [0.8, 1.15, 1.5, 1.9, 2.3]) for (const turn of [135, -45, 180, 90, 0, -90, 225, 45]) { // left and right on screen first, in front last
+/** Where a helper stands by somebody: beside them if there is room, else further round. `taken` are the places of others, `kept` places that are only to stay free. */
+export function standBy([x, y], taken, kept = []) {
+  // One in front of the other, as seen from here. Whoever stands in front may be a barista, twice as tall.
+  const covers = (p, o, strict) => { const aside = Math.abs(p[0] - p[1] - o[0] + o[1]), before = o[0] + o[1] - p[0] - p[1]; return strict && before > 0 ? aside < 0.95 && before < 3 : aside < 0.6 && Math.abs(before) < 1.8; };
+  for (const seen of [2, 1, 0]) for (const far of [0.8, 1.15, 1.5, 1.9, 2.3].slice(0, seen ? 4 : 5)) for (const turn of [135, -45, 180, 90, 0, -90, 225, 45]) { // left and right on screen first, in front last
     const p = [x + far * Math.cos(turn * Math.PI / 180), y + far * Math.sin(turn * Math.PI / 180)];
-    if (free(...p) && !hidden(p) && taken.every((o) => near(o, p) >= 0.55)) return p;
+    if (free(...p) && !hidden(p) && [...taken, ...kept].every((o) => near(o, p) >= 0.55) && !(seen && taken.some((o) => covers(p, o, seen === 2)))) return p;
   }
-  return [x, y];
+  return overflow([x, y], [...taken, ...kept]) ?? [x, y];
 }
-/** Right behind the sofa's back, where a helper would be out of sight. */
-function hidden([x, y]) { return behind([x, y]) && x > A - 1.2 && y > A - 1.2; }
+/** Right behind the sofa's back or the plant, where a helper would be out of sight. */
+function hidden([x, y]) { const before = PLANT.x + PLANT.y - x - y; return (behind([x, y]) && x > A - 1.2 && y > A - 1.2) || (Math.abs(x - y - PLANT.x + PLANT.y) < 0.9 && before > 0 && before < 3); }

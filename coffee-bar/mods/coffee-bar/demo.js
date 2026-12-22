@@ -5,6 +5,7 @@ const at = (...seen) => ({ at: seen.at(-1), seen, round: seen.filter((x) => x ==
 const w = (act, what, s, more) => ["working", { act, what, ...more }, s];
 const pr = (number, more) => ({ number, url: "https://github.com", state: "OPEN", failing: 0, running: 0, review: "", ...more });
 const task = (info) => ({ name: "Asana", says: asanaSays(info), url: "https://app.asana.com" });
+const CREW = [["charts", "Read the Helm charts", 2], ["pools", "Move the node pools", 3], ["drain", "Test a drained node", 4]]; // subagents, each at a stage of its own
 const SHIFT = [
   { name: "api", effort: "xhigh", title: "Add rate limits", facts: { git: { dirty: 4 }, pr: pr(214, { running: 2 }), task: task({ due_on: null }), context: 86e3, cost: 3.42 },
     script: [w("order", "", 5, { phase: at(1), steps: [1, 5] }), w("weigh", "limits.go", 7, { phase: at(1, 2), steps: [1, 5] }), w("grind", "Generate the client", 6, { phase: at(1, 2, 3), steps: [2, 5], open: { 1: ["terminal", 9e15] }, tools: { file: 9e15, git: 9e15 } }), w("brew", "limits.go", 10, { phase: at(1, 2, 3), steps: [3, 5], open: { 1: ["edit", 9e15] }, tools: { terminal: 9e15 } }), w("measure", "Run the API tests", 8, { phase: at(1, 2, 3, 4), steps: [4, 5] }), ["done", { phase: at(1, 2, 3, 4, 5) }, 7]] },
@@ -13,7 +14,7 @@ const SHIFT = [
   { name: "search", effort: "high", ultra: true, title: "Speed up indexing", facts: { git: { dirty: 2, ahead: 1 }, context: 132e3, cost: 11.6 },
     script: [w("pull", "Time the indexer", 9, { phase: at(1, 2, 3, 4), mode: "bench", bench: B(42e7, 42e7, 1) }), w("brew", "index.rs", 8, { phase: at(1, 2, 3, 4, 3), missing: [{ what: "pr", label: "Open PR" }, { what: "task", label: "Asana task" }], mode: "bench", bench: B(42e7, 42e7, 1) }), w("pull", "Time the indexer", 10, { phase: at(1, 2, 3, 4, 3, 4), mode: "bench", bench: B(42e7, 31e7, 2) })] },
   { name: "infra", effort: "max", title: "Upgrade the cluster", facts: { pr: pr(1207, { failing: 1 }), task: task({ due_on: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) }) },
-    script: [w("grind", "Plan the upgrade", 6, { phase: at(1, 2) }), ["blocked", { phase: at(1, 2, 3), question: "Apply the plan to staging?" }, 16], w("brew", "nodes.tf", 10, { phase: at(1, 2, 3), subs: 1 })] },
+    script: [w("grind", "Plan the upgrade", 6, { phase: at(1, 2), crew: [["charts", "Read the Helm charts", 2]] }), ["blocked", { phase: at(1, 2, 3), question: "Apply the plan to staging?", crew: CREW }, 16], w("brew", "nodes.tf", 18, { phase: at(1, 2, 3), crew: CREW })] },
   { name: "docs", effort: "low", title: "Rewrite the quickstart", facts: { pr: pr(61, { state: "MERGED" }), task: task({ completed: true }) }, away: 0.3, script: [["idle", null, 1]] },
   { name: "blog", effort: "medium", title: "Draft the launch post", facts: { git: { dirty: 1 } }, away: 5, script: [["idle", null, 1]] },
   { name: "mobile", effort: "low", title: "Fix the splash screen", facts: { pr: pr(377, { state: "MERGED" }) }, away: 26, script: [["idle", null, 1]] },
@@ -23,7 +24,7 @@ export function demoAgents(now) {
     const total = d.script.reduce((s, x) => s + x[2], 0);
     let t = (now / 1000) % total, i = 0;
     while (t >= d.script[i][2]) t -= d.script[i++][2];
-    const [status, act] = d.script[i];
+    const [status, plan] = d.script[i], act = plan?.crew ? { ...plan, helpers: Object.fromEntries(plan.crew.map(([id, what, at]) => ["demo-" + id, { from: now - t * 1000, t: now, what, at }])) } : plan;
     return { address: "demo" + n, status, since: now - (d.away ? d.away * 3600e3 : t * 1000), space_name: d.name, title: d.title, focused: false, demo: true, effort: d.effort, ultra: d.ultra, facts: d.facts, act };
   });
 }

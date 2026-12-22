@@ -83,6 +83,14 @@ class T(unittest.TestCase):
         self.assertEqual(at(ask, s=s)["at"], 5)  # said while it works: the same request
         self.assertEqual(at(stop, ask, s=s), {"at": 1, "seen": [1]})
         self.assertNotIn("phase", play(pre("Edit", file_path="/w/a.js")))  # started before the hook was there
+    def test_a_waiting_message_is_a_new_request(self):
+        ask, stop, new = dict(hook_event_name="UserPromptSubmit", prompt="x"), dict(hook_event_name="Stop"), {"at": 1, "seen": [1]}
+        for order in [(stop, ask), (ask, stop)]:  # both within a moment, in either order
+            s = play(ask, pre("Edit", file_path="/w/a.js"))
+            for e in order: hook.update(s, e, 50_000)
+            self.assertEqual(s["phase"], new)
+        s = play(ask, pre("Edit", file_path="/w/a.js")); hook.update(s, ask, 50_000); hook.update(s, stop, 90_000)
+        self.assertEqual((s["phase"]["at"], s["phase"]["over"]), (3, True))  # said while it worked
     def test_phases_of_one_command(self):
         ask, cmd = dict(hook_event_name="UserPromptSubmit", prompt="x"), "sed -i '' 's/a/b/' x.js && npm test && git commit -qm y"
         s = play(ask, pre("Bash", command=cmd)); self.assertEqual(s["phase"]["at"], 3)

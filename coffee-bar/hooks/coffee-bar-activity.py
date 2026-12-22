@@ -197,6 +197,8 @@ def progress(s, ev, now):
         # Something said while it works, or after stopping it halfway, belongs to the same request.
         if not ph or ph.get("over"):
             ph = s["phase"] = {"at": ORDER, "seen": [ORDER]}
+        else:
+            s["askT"] = now
         if s.get("mode") == "review":
             ph["review"] = True
             move(ph, CHECK)
@@ -204,7 +206,10 @@ def progress(s, ev, now):
     if not ph:
         return
     if name == "Stop":
-        ph["over"] = True
+        if now - s.pop("askT", now - 9999) < 2000:  # a message that was waiting: it starts the moment this one ends, and its news came first
+            s["phase"] = {"at": ORDER, "seen": [ORDER]}
+        else:
+            ph["over"] = True
         return
     if name not in ("PreToolUse", "PostToolUse"):
         return

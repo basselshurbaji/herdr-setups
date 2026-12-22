@@ -30,7 +30,8 @@ replies to it, ctrl-shift-p opens your pull requests, ctrl-shift-e the files, ct
 ## How far along they are
 
 One counter runs along the walls, left to right. A barista stands at the station of the phase their agent is in, and the
-sign above it (Order, Grind, Brew, Taste, Serve) lights up. The cup on their name tag fills on the way. Idle agents sit on the sofas, asleep after an hour.
+sign above it (Order, Grind, Brew, Taste, Serve) lights up. The cup on their name tag fills on the way. They walk there around the furniture and each other. Idle agents sit in the lounge, on the sofa
+or a stool, each with a hobby, and are asleep after an hour.
 
 | Station | The agent is |
 |---|---|
@@ -193,6 +194,8 @@ the button left of the tabs or cmd-b brings it back.
   They show the request in the Reply box; you can add to it, then send it, and the agent does it with the tools it has. Choose where your tasks are
   in Settings > Look > Tasks. It's off until you do.
 - **Preview** of the PR's branch. Click to open it.
+- **Effort**, beside the tabs over the terminal: how hard a Claude Code agent thinks, as a cup from calm to on fire. Click it to choose another; that
+  types `/effort` into the agent. It needs the hook to know the level. From Extra high up, steam, sparks or flames show around the barista too.
 - The three dots open a menu: reply, the PR, the preview (without a PR, of the branch the folder is on, which it names). **Go home** closes the session: it asks once more, ends the program, and the barista is beamed up. Claude Code
   keeps the conversation, so `claude --resume` brings it back.
 
@@ -209,7 +212,7 @@ pane wins over the session's own title.
   its question, and Claude Code's saved sessions to list the ones in a folder. It types into an agent only when you press something.
 
 - The hook writes `~/.local/state/coffee-bar/<terminal>.json`, readable only by you: kind of activity, the file name
-  or site in hand, Claude's description of a command, which kinds of tools ran, counts, timings and the links of the session's PR and Asana task. Never prompts,
+  or site in hand, Claude's description of a command, which kinds of tools ran, counts, timings, the effort level and the links of the session's PR and Asana task. Never prompts,
   code, full paths or commands.
 - Network: `gh` asks GitHub about the session's PR every 90 seconds, and Asana is asked about a linked task every
   3 minutes if you gave a token. Every 5 minutes it asks for the number of PRs
@@ -233,6 +236,7 @@ The parts are separate mods. These work in any Herdr layout, without the café:
 | `coffee-bar-toast` | `"toast": "coffee-bar-toast"` in a layout |
 | `coffee-bar-work` | A layout with nodes `main`, `panel` and `panel-body` like this one's; see the top of its `main.js` |
 | `coffee-bar-find` | `coffee-bar-work`, which opens it and shows what you choose |
+| `coffee-bar-effort` | `openOverlay` with props `{terminal, name}` |
 | `coffee-bar-tidy` | `openOverlay` with props `{items, command}` |
 | `coffee-bar-new` | `mod.open {"name":"coffee-bar-new"}` |
 

@@ -5,6 +5,8 @@
 <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
 <radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
 <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
+<radialGradient id="tv"><stop offset="0" stop-color="#7fe0c8" stop-opacity=".42"/><stop offset="1" stop-color="#7fe0c8" stop-opacity="0"/></radialGradient>
+<radialGradient id="feed"><stop offset="0" stop-color="#9cc8ff" stop-opacity=".45"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient>
 </defs><path d="M1.6 3h5.8l-.7 6.6q-2.2 .8 -4.4 0Z" fill="#fffaf0" />
 <path d="M1.8 5h5.4l-.3 2.8H2.1Z" fill="#d19a64" />
 <rect x="1" y="1.6" width="7" height="1.7" rx="0.7" fill="#33211a" /></svg>

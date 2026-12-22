@@ -3,7 +3,7 @@
 
 A Claude Code hook. Writes one small file per terminal, <state>/<HC_TERMINAL_ID>.json, readable only by you:
 the kind of activity, the name of the file or site in hand, Claude's own one-line description of a command,
-counts, timings, which kinds of tools were used, the link of the session's pull request, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
+counts, timings, the effort level and whether ultracode is on, which kinds of tools were used, the link of the session's pull request, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
 Outside Herdr it does nothing. No network. Failures are silent, so it can't get in Claude's way.
 """
 import fcntl, json, os, re, sys, time
@@ -134,6 +134,38 @@ def context(path):
     return None
 
 
+def ultracode(path):
+    """Whether /effort last turned ultracode on or off, from the end of the session's log. None when it doesn't say.
+    Ultracode is a switch beside the level: the hook's own `effort` never names it."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 400_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, TypeError):
+        return None
+    on = None
+    for line in lines:
+        if "ffort" not in line and "ltracode" not in line:
+            continue
+        try:
+            d = json.loads(line)
+            text = d["message"]["content"] if d.get("type") == "user" else d["content"]
+        except (ValueError, KeyError, TypeError):
+            continue
+        if not isinstance(text, str) or d.get("isSidechain"):
+            continue
+        asked = text.startswith("<command-name>/effort<") and re.search(r"<command-args>\s*ultracode\s*(off)?\s*</command-args>", text)
+        if asked:
+            on = not asked[1]
+        elif text.startswith("<local-command-stdout>") and re.search("ultracode", text, re.I):
+            if re.search(r"ultracode (?:is )?(?:now )?off|off ultracode|(?:not|n't|un)\s?(?:available|be|support|set|applied|turn)|needs|requires|disabled", text, re.I):
+                on = False
+            elif re.search(r"ultracode (?:is )?(?:now )?on\b|on ultracode", text, re.I):
+                on = True
+    return on
+
+
 def linked_pr(path):
     """The pull request this session worked on last. Claude Code notes each one in the session's log.
     Not the folder's branch: another session may have left that checked out."""
@@ -244,6 +276,13 @@ def progress(s, ev, now):
 def update(s, ev, now):
     change(s, ev, now)
     progress(s, ev, now)
+    level = (ev.get("effort") or {}).get("level") if isinstance(ev.get("effort"), dict) else None
+    if not ev.get("agent_id") and level in ("low", "medium", "high", "xhigh", "max"):
+        s["effort"], s["effortT"] = level, now
+    if not ev.get("agent_id") and ev.get("transcript_path") and (now - s.get("ultraT", 0) > 5_000 or ev.get("hook_event_name") in ("UserPromptSubmit", "Stop")):
+        on, s["ultraT"] = ultracode(ev["transcript_path"]), now
+        if on is not None:
+            s["ultra"] = on
     if not ev.get("agent_id") and (ev.get("transcript_path") and now - s.get("ctxT", 0) > 20_000 or ev.get("hook_event_name") == "Stop"):
         s["ctx"], s["ctxT"] = context(ev.get("transcript_path")) or s.get("ctx"), now
         s["pr"] = linked_pr(ev.get("transcript_path"))
@@ -306,7 +345,9 @@ def change(s, ev, now):
         finish(s, ev, now, cmd)
     elif name == "SessionStart":
         if ev.get("source") != "compact":
+            kept = {k: s[k] for k in ("effort", "effortT", "ultra") if k in s and ev.get("source") == "clear"}  # /clear doesn't change them
             s.clear()
+            s.update(kept)
         s["act"] = "order"
     elif name == "UserPromptSubmit":
         for k in ("mode", "verdict", "bench", "errT", "doneT", "what", "open", "ended"):
@@ -367,6 +408,8 @@ def main():
     if not re.fullmatch(r"[0-9A-Za-z]+", term):
         return
     ev = json.load(sys.stdin)
+    if not ev.get("effort") and os.environ.get("CLAUDE_EFFORT"):
+        ev["effort"] = {"level": os.environ["CLAUDE_EFFORT"]}
     os.umask(0o077)
     os.makedirs(STATE, mode=0o700, exist_ok=True)
     path = os.path.join(STATE, term + ".json")

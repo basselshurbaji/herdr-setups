@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="552" viewBox="0 0 248 184"><defs>
+<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f4344"/><stop offset="1" stop-color="#27383b"/></linearGradient>
+<linearGradient id="wr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#395050"/><stop offset="1" stop-color="#2f4345"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#537384"/><stop offset="1" stop-color="#76828c"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#191d35"/><stop offset="1" stop-color="#282e4c"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#8b8068" stop-opacity=".55"/><stop offset="1" stop-color="#8b8068" stop-opacity="0"/></radialGradient>
+<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b8068" stop-opacity=".34"/><stop offset="1" stop-color="#8b8068" stop-opacity=".03"/></linearGradient>
+<radialGradient id="tv"><stop offset="0" stop-color="#4b7b78" stop-opacity=".42"/><stop offset="1" stop-color="#4b7b78" stop-opacity="0"/></radialGradient>
+<radialGradient id="feed"><stop offset="0" stop-color="#596f94" stop-opacity=".45"/><stop offset="1" stop-color="#596f94" stop-opacity="0"/></radialGradient>
+</defs><ellipse cx="124" cy="110.3" rx="6" ry="2.8" fill="#291b1d" opacity=".18"/>
+<ellipse cx="119" cy="94.8" rx="2.1" ry="5" fill="#435b4d" transform="rotate(-50 119 94.8)"/>
+<ellipse cx="129" cy="94.8" rx="2.1" ry="5" fill="#435b4d" transform="rotate(50 129 94.8)"/>
+<ellipse cx="121" cy="89.8" rx="2.1" ry="5" fill="#435b4d" transform="rotate(-22 121 89.8)"/>
+<ellipse cx="127.4" cy="89.8" rx="2.1" ry="5" fill="#435b4d" transform="rotate(24 127.4 89.8)"/>
+<ellipse cx="124" cy="87.8" rx="2.1" ry="5" fill="#4e6656" transform="rotate(0 124 87.8)"/>
+<ellipse cx="118" cy="98.8" rx="2.1" ry="5" fill="#4e6656" transform="rotate(-75 118 98.8)"/>
+<ellipse cx="130" cy="98.8" rx="2.1" ry="5" fill="#4e6656" transform="rotate(75 130 98.8)"/>
+<path d="M119.4 101.8L120.6 109.8Q124 111.8 127.4 109.8L128.6 101.8Z" fill="#703431" />
+<ellipse cx="124" cy="101.8" rx="4.8" ry="2.2" fill="#7f4844" />
+<ellipse cx="124" cy="101.8" rx="3.8" ry="1.6" fill="#302123" /></svg>

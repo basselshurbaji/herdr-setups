@@ -1,5 +1,6 @@
 // Who's who: old Arabic names, given once and kept until the agent closes. Pure, so it can be tested.
 import { LOOKS, hash } from "./logic.js";
+import { hobbyOf, pick } from "./hobbies.js";
 
 /** Names from pre-Islamic and early Arabic poetry, legend and history: [Latin, Arabic]. */
 export const WOMEN = [
@@ -14,18 +15,19 @@ export const MEN = [
 ];
 const pool = (look) => (LOOKS[look].bun ? WOMEN : MEN);
 
-/** Gives everyone in `ids` without a name one nobody here has, and the least common face. Same object back if nothing changed. */
-export function hire(crew, ids) {
+/** Gives everyone in `ids` without a name one nobody here has, the least common face, and a hobby by lot. Same object back if nothing changed. */
+export function hire(crew, ids, random = Math.random) {
   let out = crew;
+  const hobby = () => pick(Object.values(out).map((c) => c.hobby), random);
   for (const id of ids) {
-    if (out[id]) continue;
+    if (out[id]) { if (!hobbyOf(out[id].hobby)) out = { ...out, [id]: { ...out[id], hobby: hobby() } }; continue; }
     const taken = Object.values(out), h = hash(id);
     const uses = LOOKS.map((_, i) => taken.filter((c) => c.look === i).length), least = Math.min(...uses);
     const faces = uses.flatMap((n, i) => (n === least ? [i] : [])), look = faces[h % faces.length];
     const names = pool(look), count = (n) => taken.filter((c) => c.name === n).length;
     const fewest = Math.min(...names.map((n) => count(n[0]))), free = names.filter((n) => count(n[0]) === fewest);
     const [name, arabic] = free[(h >>> 3) % free.length];
-    out = { ...out, [id]: { name, arabic, look } };
+    out = { ...out, [id]: { name, arabic, look, hobby: hobby() } };
   }
   return out;
 }

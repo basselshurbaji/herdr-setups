@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="552" viewBox="0 0 248 184"><defs>
+<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#36514c"/><stop offset="1" stop-color="#2c4241"/></linearGradient>
+<linearGradient id="wr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43615c"/><stop offset="1" stop-color="#37514d"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#658ea0"/><stop offset="1" stop-color="#92a2aa"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#191e39"/><stop offset="1" stop-color="#2d3557"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ad9f7b" stop-opacity=".55"/><stop offset="1" stop-color="#ad9f7b" stop-opacity="0"/></radialGradient>
+<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ad9f7b" stop-opacity=".34"/><stop offset="1" stop-color="#ad9f7b" stop-opacity=".03"/></linearGradient>
+<radialGradient id="tv"><stop offset="0" stop-color="#5a9990" stop-opacity=".42"/><stop offset="1" stop-color="#5a9990" stop-opacity="0"/></radialGradient>
+<radialGradient id="feed"><stop offset="0" stop-color="#6d8ab4" stop-opacity=".45"/><stop offset="1" stop-color="#6d8ab4" stop-opacity="0"/></radialGradient>
+</defs><ellipse cx="103" cy="153.7" rx="6" ry="2.9" fill="#2e1c1a" opacity=".22"/>
+<path d="M97.2 148V153A5.2 2.6 0 0 0 107.6 153V148Z" fill="#632e29" />
+<ellipse cx="102.4" cy="148" rx="5.2" ry="2.6" fill="#8a3d34" />
+<ellipse cx="102.4" cy="147.8" rx="3.9" ry="1.8" fill="#95554c" /></svg>

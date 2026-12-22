@@ -2,6 +2,9 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { POSES, ROOM, CELL, LOOKS, OFF, SPOTS, STATIONS, signAt } from "../mods/coffee-bar/logic.js";
+import { HOBBIES } from "../mods/coffee-bar/hobbies.js";
+import { CUPS, AURAS } from "../mods/coffee-bar/effort.js";
+import { SOFA, PLANT, STOOLS } from "../mods/coffee-bar/walk.js";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const n2 = (v) => +v.toFixed(2);
@@ -12,6 +15,8 @@ const DEFS = `<defs>
 <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
 <radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
 <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
+<radialGradient id="tv"><stop offset="0" stop-color="#7fe0c8" stop-opacity=".42"/><stop offset="1" stop-color="#7fe0c8" stop-opacity="0"/></radialGradient>
+<radialGradient id="feed"><stop offset="0" stop-color="#9cc8ff" stop-opacity=".45"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient>
 </defs>`;
 
 /** The same picture with the lights off: every color pulled toward night blue. */
@@ -175,21 +180,24 @@ signs.save("signs", 0.18);
 }
 const lounge = new Art(ROOM.w, ROOM.h, 3);
 { // two sofas in a corner, for whoever is off
-  const S = ["#5d7fa3", "#47668a", "#3a5674"], B = ["#6c8fb3", "#527398", "#42607f"], O = 5.1;
-  shade(lounge, O, O, 4.7, 1.5); shade(lounge, O, O + 1.5, 1.5, 3.2);
-  box(lounge, O, O, 0, 4.5, 0.4, 13, B); box(lounge, O, O + 0.4, 0, 0.4, 4.1, 13, B);
-  box(lounge, O + 0.4, O + 0.4, 0, 4.1, 0.95, 5, S); box(lounge, O + 0.4, O + 1.35, 0, 0.95, 3.15, 5, S);
-  for (let i = 0; i < 4; i++) box(lounge, O + 0.42 + i * 1.02, O + 0.4, 5, 0.96, 0.9, 1.6, B);
-  for (let i = 0; i < 3; i++) box(lounge, O + 0.4, O + 1.4 + i * 1.03, 5, 0.9, 0.97, 1.6, B);
-  box(lounge, O + 4.5, O, 0, 0.3, 1.35, 8.5, B); box(lounge, O, O + 4.5, 0, 1.35, 0.3, 8.5, B);
+  const S = ["#5d7fa3", "#47668a", "#3a5674"], B = ["#6c8fb3", "#527398", "#42607f"], O = SOFA.at, L = SOFA.end - O, l = L - 0.3; // L: a wing with its arm, l: without
+  shade(lounge, O, O, L + 0.15, 1.5); shade(lounge, O, O + 1.5, 1.5, L - 1.35);
+  box(lounge, O, O, 0, l, 0.4, 13, B); box(lounge, O, O + 0.4, 0, 0.4, l - 0.4, 13, B);
+  box(lounge, O + 0.4, O + 0.4, 0, l - 0.4, 0.95, 5, S); box(lounge, O + 0.4, O + 1.35, 0, 0.95, l - 1.35, 5, S);
+  for (let i = 0; i < 3; i++) box(lounge, O + 0.42 + i * 0.98, O + 0.4, 5, 0.94, 0.9, 1.6, B);
+  for (let i = 0; i < 2; i++) box(lounge, O + 0.4, O + 1.4 + i * 0.98, 5, 0.9, 0.94, 1.6, B);
+  box(lounge, O + l, O, 0, 0.3, 1.35, 8.5, B); box(lounge, O, O + l, 0, 1.35, 0.3, 8.5, B);
 }
 lounge.save("lounge", 0.5);
+const plant = new Art(ROOM.w, ROOM.h, 3), stools = STOOLS.map(() => new Art(ROOM.w, ROOM.h, 3)); // apart from the room, as people walk behind them
+STOOLS.forEach(({ x, y }, i) => { const g = stools[i], [a, b] = P(x, y); g.oval(a + 0.6, b + 0.7, 6, 2.9, "#3b1f12", 'opacity=".22"'); drum(g, x, y, 0, 5.2, 5, "#8c3b2a", "#c9523a"); g.oval(a, b - 5.2, 3.9, 1.8, "#d9775f"); g.save("stool-" + i, 0.35); });
 { // plant
-  const [a, b] = P(9.65, 4.7); room.oval(a, b + 0.5, 6, 2.8, "#3b1f12", 'opacity=".18"');
+  const room = plant, [a, b] = P(PLANT.x, PLANT.y); room.oval(a, b + 0.5, 6, 2.8, "#3b1f12", 'opacity=".18"');
   for (const [dx, dy, r] of [[-5, -15, -50], [5, -15, 50], [-3, -20, -22], [3.4, -20, 24], [0, -22, 0], [-6, -11, -75], [6, -11, 75]])
     room.add(`<ellipse cx="${n2(a + dx)}" cy="${n2(b + dy)}" rx="2.1" ry="5" fill="${dx % 2 ? "#6fa071" : "#85b583"}" transform="rotate(${r} ${n2(a + dx)} ${n2(b + dy)})"/>`);
   room.path(`M${n2(a - 4.6)} ${n2(b - 8)}L${n2(a - 3.4)} ${n2(b)}Q${n2(a)} ${n2(b + 2)} ${n2(a + 3.4)} ${n2(b)}L${n2(a + 4.6)} ${n2(b - 8)}Z`, "#c9523a"); room.oval(a, b - 8, 4.8, 2.2, "#e87a5f"); room.oval(a, b - 8, 3.8, 1.6, "#4a2c1d");
 }
+plant.save("plant", 0.5);
 const glow = new Art(ROOM.w, ROOM.h, 3); bulbs(glow, true); glow.save("bulbs");
 const day = new Art(ROOM.w, ROOM.h, 3); panes(day, "url(#sky)", "#7fb98a", "#a5d0a4"); day.save("day");
 room.save("room", 0.5);
@@ -204,16 +212,20 @@ night.save("night");
 const { w: CW, h: CH } = CELL;
 function barista(g, look, pose, f) {
   const { skin, hair, shirt, apron, bun } = look, sad = pose === "fail";
-  const step = pose === "walk" ? (f ? 1.3 : -1.3) : 0, sits = OFF.includes(pose);
-  const leg = (x, d) => { g.line(`M${x} 25V${n2(29 - Math.max(0, d))}`, "#40384a", 2.5); g.line(`M${x - 0.3} ${n2(30 - Math.max(0, d))}h1`, INK, 1.9); };
-  if (sits) { g.line("M10 26.4L9.6 28.4M14 26.4L14.4 28.4", "#40384a", 2.7); g.line("M9 30h1.2M13.8 30h1.2", INK, 1.9); g.add(`<g transform="translate(0 1.4)">`); } else { leg(10.2, step); leg(13.8, -step); }
+  const step = pose === "walk" || pose === "away" ? (f ? 1.3 : -1.3) : 0, sits = OFF.includes(pose) || HOBBIES.some((h) => h.key === pose);
+  const leg = (x, d) => { const to = n2(x + d * 0.9); g.line(`M${x} 25L${to} ${n2(29 - Math.max(0, d))}`, "#40384a", 2.5); g.line(`M${n2(to - 0.3)} ${n2(30 - Math.max(0, d))}h1`, INK, 1.9); };
+  if (sits) { g.line("M10.2 24L9.6 28.6M13.8 24L14.4 28.6", "#40384a", 2.7); g.line("M9 30h1.2M13.8 30h1.2", INK, 1.9); g.add(`<g transform="translate(0 -1.8)">`); } else { leg(10.2, step); leg(13.8, -step); }
   g.path("M8.6 16.4Q12 14.6 15.4 16.4Q16.6 20.5 16.4 26Q12 27.4 7.6 26Q7.4 20.5 8.6 16.4Z", shirt);
-  g.path("M9.6 18.3H14.4Q15.6 22 15.5 26.6Q12 27.8 8.5 26.6Q8.4 22 9.6 18.3Z", apron); g.line("M9.9 18.4L10.4 15.9M14.1 18.4L13.6 15.9", apron, 0.7);
-  g.path("M10.2 22.6h3.6v1.2q-1.8 1.6 -3.6 0Z", "#ffffff", 'opacity=".28"');
+  const back = pose === "away"; // from behind: the apron is its strings, the face is hair
+  if (back) { g.path("M7.9 21.6Q12 23 16.1 21.6L16.3 26.2Q12 27.6 7.7 26.2Z", apron, 'opacity=".55"'); g.line("M7.9 21.6Q12 23 16.1 21.6M12 22.4l-1.5 2.4M12 22.4l1.4 2.2M10.6 15.8L12 22M13.4 15.8L12 22", apron, 0.7); }
+  else g.path("M9.6 18.3H14.4Q15.6 22 15.5 26.6Q12 27.8 8.5 26.6Q8.4 22 9.6 18.3Z", apron); if (!back) g.line("M9.9 18.4L10.4 15.9M14.1 18.4L13.6 15.9", apron, 0.7);
+  if (!back) g.path("M10.2 22.6h3.6v1.2q-1.8 1.6 -3.6 0Z", "#ffffff", 'opacity=".28"');
   const hy = sad ? 10.9 : 10.2;
   if (pose === "rest") g.add(`<g transform="rotate(${f ? 11 : 9} 12 16) translate(0 ${f ? 0.7 : 0.3})">`);
   if (bun) g.oval(12, hy - 6.3, 2.3, 2.1, hair);
   g.oval(12, hy - 0.5, 5.7, 5.5, hair); g.oval(6.9, hy + 1, 0.9, 1.2, skin); g.oval(17.1, hy + 1, 0.9, 1.2, skin);
+  if (back) { if (!bun) g.path(`M6.3 ${hy - 1}Q6.4 ${hy - 6.6} 12 ${hy - 6.6}Q17.6 ${hy - 6.6} 17.7 ${hy - 1}Q12 ${hy + 0.6} 6.3 ${hy - 1}Z`, apron); }
+  else {
   g.path(`M7.2 ${hy - 0.4}Q9.6 ${hy - 0.8} 11 ${hy - 2.7}Q13.6 ${hy - 0.9} 16.8 ${hy - 0.6}Q17.3 ${hy + 5.6} 12 ${hy + 5.6}Q6.7 ${hy + 5.6} 7.2 ${hy - 0.4}Z`, skin);
   if (!bun) { g.path(`M6.3 ${hy - 2}Q6.6 ${hy - 6.6} 12 ${hy - 6.6}Q17.4 ${hy - 6.6} 17.7 ${hy - 2}Q12 ${hy - 3.9} 6.3 ${hy - 2}Z`, apron); g.line(`M15.8 ${hy - 2.7}q2.6 .3 3.4 1.2`, apron, 1.1); }
   const ey = hy + 1.4;
@@ -221,14 +233,16 @@ function barista(g, look, pose, f) {
   else { g.oval(9.7, ey, 0.62, 0.85, INK); g.oval(14.3, ey, 0.62, 0.85, INK); }
   g.oval(8.5, ey + 1.5, 0.9, 0.55, "#e2694f", 'opacity=".35"'); g.oval(15.5, ey + 1.5, 0.9, 0.55, "#e2694f", 'opacity=".35"');
   if (sad) g.line(`M11 ${ey + 2.6}q1 -.9 2 0`, "#7a2d22", 0.55); else if (pose === "blocked") g.oval(12, ey + 2.2, 0.8, 0.9, "#7a2d22"); else g.line(`M11 ${ey + 1.9}q1 .9 2 0`, "#8f3f2e", 0.55);
+  }
   if (pose === "rest") g.add("</g>");
 
   const arm = (left, hx, hyy) => { const x = left ? 8.6 : 15.4; g.line(`M${x} 17.9Q${left ? Math.min(x, hx) - 1.2 : Math.max(x, hx) + 1.2} ${n2((17.9 + hyy) / 2 + 0.6)} ${hx} ${hyy}`, shirt, 2.1); g.oval(hx, hyy, 1.25, 1.25, skin); };
   const steam = (x, y) => g.line(`M${x} ${y}q${f ? 1 : -1} -1.1 0 -2.2t0 -2.2`, "#ffffff", 0.6, 'opacity=".8"');
   const mug = (x, y, k = 1) => { g.path(`M${n2(x - 2 * k)} ${y}h${4 * k}l${-0.5 * k} ${3 * k}q${-1.5 * k} ${0.8 * k} ${-3 * k} 0Z`, WHITE); g.oval(x, y, 2 * k, 0.75 * k, "#f3e8d2"); g.oval(x, y, 1.5 * k, 0.5 * k, COFFEE); g.line(`M${n2(x + 1.8 * k)} ${n2(y + 0.7)}q${1.5 * k} .3 -.3 ${1.4 * k}`, WHITE, 0.6 * k); };
+  const lit = (s) => g.lit(s);
   switch (pose) {
     case "idle": arm(1, 8.2, 23.4); mug(13.6, f ? 20 : 21.4, 0.9); arm(0, 15.4, f ? 21.6 : 23); break;
-    case "walk": arm(1, 7 + step, 22.6); arm(0, 17 + step, 22.6); break;
+    case "walk": case "away": arm(1, 7 + step, 22.6); arm(0, 17 + step, 22.6); break;
     case "order": g.rect(8.6, 18.6, 5, 6, 0.6, "#ffffff"); g.line(`M9.7 20.3h2.8M9.7 21.8h${f ? 2.8 : 1.2}`, "#a59b92", 0.5); arm(1, 8.7, 23.2); g.line(`M13.4 ${f ? 21.6 : 20.2}l1.6 -2.6`, "#f2c14e", 0.8); arm(0, 15.2, f ? 20.8 : 19.4); break;
     case "weigh": g.rect(6.2, 24.6, 10.4, 2.2, 0.7, "#37363f"); g.rect(7.4, 25.2, 3.2, 1, 0.4, "#9df08a"); g.path("M7.8 22.4h6l-1 2.2h-4Z", WHITE); arm(1, 7.2, 22.6);
       g.oval(14.6, f ? 19.2 : 20.8, 1.9, 1, "#b4bcc4"); g.oval(14.6, f ? 18.9 : 20.5, 1.4, 0.6, COFFEE); if (f) { g.oval(11.8, 20.4, 0.5, 0.7, COFFEE); g.oval(12.6, 21.8, 0.5, 0.7, COFFEE); } arm(0, 17, f ? 18.8 : 20.4); break;
@@ -242,24 +256,88 @@ function barista(g, look, pose, f) {
     case "fail": arm(1, 6.6, 22.6); g.add(`<g transform="rotate(62 18.4 22)">`); mug(18.4, 20.8, 0.95); g.add("</g>"); arm(0, 17, 21.6); g.line(`M20.6 24v${f ? 3.6 : 1.6}`, COFFEE, 0.9); g.oval(20.2, 28.6, f ? 2.6 : 1.4, 0.8, COFFEE); g.path(`M17.4 ${hy - 2}q1.3 1.9 0 2.5q-1.3 -.6 0 -2.5Z`, "#8fd0e8"); break;
     case "knock": g.path("M6.4 23.4h8.6l-.8 3.6q-3.4 1 -7 0Z", "#7a4b30"); g.oval(10.7, 23.4, 4.3, 1.1, "#3d2519"); arm(1, 7, 24); if (f) g.oval(10.4, 23, 1.6, 0.6, "#8d5a38"); g.line(`M11 ${f ? 21.6 : 17.6}h4.4`, "#46454f", 1.3); g.oval(10.6, f ? 21.6 : 17.6, 1.7, 0.9, "#b4bcc4"); arm(0, 16, f ? 21.4 : 17.6); break;
     case "blocked": arm(1, 7.2, 22.8); g.line(`M15.4 17.9Q19.4 16 18.8 ${f ? 9.6 : 10.2}`, shirt, 2.1); g.rect(15.6, f ? 1.4 : 2, 7, 7.6, 1.1, "#ffffff"); g.line(`M19.1 ${f ? 3.2 : 3.8}v2.6`, "#d6452c", 1.3); g.oval(19.1, f ? 7.6 : 8.2, 0.7, 0.7, "#d6452c"); g.oval(18.9, f ? 9.6 : 10.2, 1.3, 1.3, skin); break;
+    // Breaks. What goes through `lit` keeps its light when the rest is dimmed.
+    case "guitar": g.add('<g transform="rotate(-24 12 22.4)">'); g.path("M4.4 22.4Q4.4 19 7.4 19.2Q9.2 19.4 10.4 20.2Q11.6 19.7 12.6 20Q14.2 20.6 14.2 22.4T12.6 24.8Q11.6 25.1 10.4 24.6Q9.2 25.4 7.4 25.6Q4.4 25.8 4.4 22.4Z", "#d98a3d"); g.oval(10.9, 22.4, 1.25, 1.25, "#4a2414"); g.rect(12.2, 21.7, 10, 1.4, 0.4, "#6a3a20"); g.rect(21.6, 21.2, 2.6, 2.4, 0.6, "#3d2519"); g.line("M6.6 22.4H22", "#f4e6c8", 0.35); g.rect(6, 21.2, 0.9, 2.4, 0.3, "#4a2414"); g.add("</g>");
+      arm(1, 9.4, f ? 25.2 : 22.4); arm(0, 18.2, f ? 19.4 : 20); lit(`<g transform="translate(${f ? 20.6 : 19.4} ${f ? 6.6 : 10})"><path d="M0 0V-4.2L2.8 -4.9V-.7" fill="none" stroke="#f2c14e" stroke-width=".7" stroke-linejoin="round"/><ellipse cx="-.8" cy="0" rx="1.05" ry=".8" fill="#f2c14e"/><ellipse cx="2" cy="-.7" rx="1.05" ry=".8" fill="#f2c14e"/></g>`); break;
+    case "console": { const y = f ? 21 : 21.4; lit(`<ellipse cx="12" cy="${y - 5}" rx="10" ry="9.5" fill="url(#tv)"/>`); g.rect(5.6, y - 0.6, 12.8, 5.6, 1.7, "#3a3947"); g.rect(5.6, y - 0.6, 2.9, 5.6, 1.4, "#3fa7d6"); g.rect(15.5, y - 0.6, 2.9, 5.6, 1.4, "#ff5a4a");
+      lit(`<rect x="8.8" y="${y}" width="6.4" height="4.4" rx=".4" fill="#1f5a63"/><path d="M8.8 ${y + 4.4}v-1.2h2v-.8h1.6v.8h2.8v1.2Z" fill="#8be07a"/><rect x="${f ? 12.6 : 9.8}" y="${f ? y + 0.6 : y + 1.8}" width="1.3" height="1.3" fill="#ffe08a"/>`); arm(1, 6.2, y + 3.4); arm(0, 17.8, y + (f ? 2.6 : 3.4)); break; }
+    case "scroll": lit('<ellipse cx="12" cy="14.6" rx="9.5" ry="9.5" fill="url(#feed)"/>'); g.rect(9, 17.6, 6, 9, 1.1, "#24232c"); arm(1, 8.8, 24); arm(0, 15.2, f ? 21.4 : 24);
+      lit(`<rect x="9.7" y="18.4" width="4.6" height="7.4" rx=".5" fill="#dcebff"/>` + (f ? '<rect x="10.3" y="18.4" width="3.4" height="1.6" fill="#ff7a5c"/><path d="M10.3 21h3.4M10.3 22h2.2" stroke="#6f86a8" stroke-width=".5"/><rect x="10.3" y="23.1" width="3.4" height="2.7" fill="#5fa8e8"/>' : '<path d="M10.3 19.3h3.4M10.3 20.3h2.2" stroke="#6f86a8" stroke-width=".5"/><rect x="10.3" y="21.3" width="3.4" height="2.6" fill="#ff7a5c"/><path d="M10.3 24.9h3.4" stroke="#6f86a8" stroke-width=".5"/>')); break;
+    case "book": g.path("M4.8 18.8Q8.6 17.8 12 19.4Q15.4 17.8 19.2 18.8V25.6Q15.4 24.6 12 26.2Q8.6 24.6 4.8 25.6Z", "#b5452f"); g.path("M5.6 18.2Q9 17.4 12 19V25Q9 23.6 5.6 24.6Z", "#fff6e3"); g.path(f ? "M12 19Q14 14.8 16.6 15.4L16 21.6Q13.6 21.4 12 25Z" : "M18.4 18.2Q15 17.4 12 19V25Q15 23.6 18.4 24.6Z", "#fff6e3"); g.line("M7 20.2l3.4 .5M7 21.7l3.4 .5M7 23.1l2.4 .3" + (f ? "" : "M17 20.2l-3.4 .5M17 21.7l-3.4 .5"), "#a59b92", 0.45); arm(1, 5.4, 23.6); arm(0, f ? 17 : 18.6, f ? 17.4 : 23.6); break;
+    case "knit": g.path("M8.4 21.4h7.2l.6 6.2q-1.2 .8 -2.1 0t-2.1 0t-2.1 0t-2.1 0Z", "#d9577a"); g.line("M8.6 23.2h6.8M8.4 25h7.2", "#f6c3cf", 0.7, 'stroke-dasharray=".7 .7"'); arm(1, 7.4, f ? 20.6 : 22); arm(0, 16.6, f ? 22 : 20.6);
+      g.line(f ? "M6.2 18.6L14.6 22.2M17.6 19.4L9.6 21.4" : "M6.4 19.4L14.4 21.4M17.8 18.6L9.4 22.2", "#f4e6c8", 0.8); g.line("M16.2 26.4q2 1.6 3.4 .8", "#d9577a", 0.5); g.oval(20.6, 27, 2.2, 2, "#d9577a"); g.line("M19.2 26.2q1.6 -.2 2.6 1.6M19.6 28q.4 -1.8 2 -2.4", "#f6c3cf", 0.4); break;
+    case "music": arm(1, 8.4, f ? 23.4 : 22.6); arm(0, 15.6, f ? 22.6 : 23.4); g.line(`M6.3 ${hy + 0.6}Q5.8 ${hy - 7.3} 12 ${hy - 7.3}T17.7 ${hy + 0.6}`, "#f2f0ea", 1.3); g.rect(4.7, hy - 0.9, 2.9, 4.4, 1.2, "#e8543f"); g.rect(16.4, hy - 0.9, 2.9, 4.4, 1.2, "#e8543f");
+      lit(`<path d="M${f ? 21.4 : 21} ${f ? 6 : 8.4}v-3.6q1.4 .3 1.6 1.7" fill="none" stroke="#9fd8c4" stroke-width=".7" stroke-linecap="round"/><ellipse cx="${f ? 20.6 : 20.2}" cy="${f ? 6 : 8.4}" rx="1" ry=".8" fill="#9fd8c4"/>`); break;
+    case "sketch": g.add('<g transform="rotate(-6 11 22)">'); g.rect(5.4, 18.6, 10.8, 7.8, 0.6, "#8a5735"); g.rect(6.1, 19.2, 9.4, 6.6, 0.3, "#fffaf0"); g.line(`M7.2 24.4l2.2 -3.2l1.8 2.2l1 -1.2${f ? "l1.6 2.2" : ""}`, "#4b4a52", 0.55); g.oval(13.4, 20.8, 0.8, 0.8, "#f2c14e"); g.add("</g>"); arm(1, 5.8, 23.8); g.line(f ? "M14 23.8l3 -3.4" : "M12.4 22l3.2 -3.2", "#f2a13c", 0.9); arm(0, f ? 16.6 : 15.2, f ? 20.8 : 19.2); break;
+    case "yoyo": arm(1, 8.2, 23.4); arm(0, 19.6, f ? 16.4 : 17.4); g.line(`M19.8 ${f ? 17 : 18}V${f ? 19 : 26}`, "#fff6e3", 0.4); g.oval(19.8, f ? 20.2 : 27, 2, 2, "#e8543f"); g.oval(19.8, f ? 20.2 : 27, 0.9, 0.9, "#ffd9a0"); break;
     case "rest": arm(1, 10.4, 23.8); arm(0, 13.6, 23.8); break;
     case "done": mug(12, 20.4, 1.35); arm(1, 9, 22.8); arm(0, 15, 22.8); steam(12, 19); break;
   }
   if (sits) g.add("</g>");
 }
-LOOKS.forEach((look, i) => {
-  const g = new Art(CW * POSES.length * 2, CH, 3.5);
-  POSES.forEach((pose, p) => [0, 1].forEach((f) => {
-    g.add(`<svg x="${(p * 2 + f) * CW}" y="0" width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}">`); const one = new Art(CW, CH, 1); barista(one, look, pose, f); g.add(OFF.includes(pose) ? dim(one.out.join("\n"), 0.5) : one.out.join("\n")); g.add("</svg>");
+/** A sheet with two frames for each of `poses`. */
+const sheet = (look, poses, off) => {
+  const g = new Art(CW * poses.length * 2, CH, 3.5);
+  poses.forEach((pose, p) => [0, 1].forEach((f) => {
+    const one = new Art(CW, CH, 1), lights = []; one.lit = (s) => { one.add(`<!--${lights.push(s) - 1}-->`); }; barista(one, look, pose, f);
+    const body = one.out.join("\n"), drawn = (off(pose) ? dim(body, 0.5) : body).replace(/<!--(\d+)-->/g, (_, i) => lights[i]);
+    g.add(`<svg x="${(p * 2 + f) * CW}" y="0" width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}">${drawn}</svg>`);
   }));
-  g.save("barista-" + i);
-});
+  return g;
+};
+LOOKS.forEach((look, i) => { sheet(look, POSES, (p) => OFF.includes(p)).save("barista-" + i); sheet(look, HOBBIES.map((h) => h.key), () => true).save("hobby-" + i); });
+
+// ---------- effort: a cup that gets hotter, and what is around the barista ----------
+/** One tongue of fire: outer, middle and core. x the middle, y the foot, `lean` where the tip goes. */
+const flame = (g, x, y, h, w, lean) => [["#e2432a", 1], ["#ff8a34", 0.72], ["#ffe07a", 0.4]].forEach(([c, k]) => { const a = w * k / 2, t = h * k;
+  g.path(`M${n2(x - a)} ${n2(y - t * 0.22)}C${n2(x - a * 1.1)} ${n2(y - t * 0.55)} ${n2(x + lean * k - a * 0.2)} ${n2(y - t * 0.6)} ${n2(x + lean * k)} ${n2(y - t)}C${n2(x + lean * k + a * 0.5)} ${n2(y - t * 0.65)} ${n2(x + a * 1.2)} ${n2(y - t * 0.55)} ${n2(x + a)} ${n2(y - t * 0.22)}Q${n2(x + a * 0.8)} ${n2(y)} ${n2(x)} ${n2(y)}Q${n2(x - a * 0.8)} ${n2(y)} ${n2(x - a)} ${n2(y - t * 0.22)}Z`, c); });
+const wisp = (g, x, y, h, f, w = 1.1, o = 0.8) => { const d = f ? 1.3 : -1.3; g.line(`M${x} ${y}q${d} ${n2(-h / 4)} 0 ${n2(-h / 2)}t0 ${n2(-h / 2)}`, "#fff8ea", w, `opacity="${o}"`); };
+const spark = (g, x, y, r) => g.path(`M${x} ${n2(y - r)}Q${x} ${y} ${n2(x + r)} ${y}Q${x} ${y} ${x} ${n2(y + r)}Q${x} ${y} ${n2(x - r)} ${y}Q${x} ${y} ${x} ${n2(y - r)}Z`, "#fff0a0");
+const bolt = (g, x, y, k, m = 1) => g.path(`M${n2(x + 1.4 * k * m)} ${y}L${n2(x - 1.6 * k * m)} ${n2(y + 4 * k)}H${x}L${n2(x - 1.2 * k * m)} ${n2(y + 7.4 * k)}L${n2(x + 2 * k * m)} ${n2(y + 2.9 * k)}H${n2(x + 0.3 * k * m)}Z`, "#ffd84d", 'stroke="#fff6c8" stroke-width=".3" stroke-linejoin="round"');
+/** Frames side by side, each clipped to its own cell. */
+const strip = (w, h, scale, frames) => { const g = new Art(w * frames.length, h, scale); frames.forEach((draw, i) => { const one = new Art(w, h, 1); draw(one); g.add(`<svg x="${i * w}" y="0" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${one.out.join("\n")}</svg>`); }); return g; };
+const both = (keys, draw) => keys.flatMap((key) => [0, 1].map((f) => (g) => draw(g, key, f)));
+strip(24, 30, 4, both(CUPS, (g, key, f) => {
+  const hot = CUPS.indexOf(key), ultra = key === "ultra", max = key === "max", k = key === "low" ? 0.84 : 1, y = 17, r = 6.6 * k; // y the rim
+  if (max) g.oval(12, 20, 11.5, 10, "url(#glow)");
+  if (ultra) { flame(g, 5.6, 28, f ? 19 : 23, 7.5, f ? -1.6 : 0.8); flame(g, 18.4, 28, f ? 23 : 19, 7.5, f ? -0.6 : 1.6); flame(g, 12, 25, f ? 24.4 : 22, 9.5, f ? 1.6 : -1.6); }
+  if (!ultra) g.oval(12, 27.4, 8.6 * k, 1.9, hot ? "#d8c7a6" : "#6d6468");
+  const body = hot ? (ultra ? "#4a2c26" : max ? "#fff3cf" : WHITE) : "#8b8287";
+  g.line(`M${n2(12 + r - 0.6)} ${y + 2.4}q${n2(4.2 * k)} .2 ${n2(3 * k)} ${n2(3.2 * k)}t-4.4 2.6`, body, 1.5);
+  g.path(`M${n2(12 - r)} ${y}Q${n2(12 - r * 0.95)} 27.2 12 27.2Q${n2(12 + r * 0.95)} 27.2 ${n2(12 + r)} ${y}Z`, body);
+  g.oval(12, y, n2(r), 2, hot ? (ultra ? "#6b3a2c" : "#f3e8d2") : "#a39a9f"); g.oval(12, y + 0.1, n2(r - 1.1), 1.35, ultra ? "#ffb347" : hot ? COFFEE : "#6d6468");
+  if (key === "medium") wisp(g, 12, 14.4, 7, f);
+  if (key === "high") { wisp(g, 9, 14.6, 8.5, f, 1.3); wisp(g, 12.2, 13.8, 11.5, 1 - f, 1.4, 0.95); wisp(g, 15.4, 14.6, 8.5, f, 1.3); }
+  if (key === "xhigh") { // over the rim and down the side
+    g.path(`M5.2 17.4Q4.8 13.6 8 14.2Q9 ${f ? 11.4 : 12.6} 11.6 13Q14 ${f ? 12.4 : 10.8} 15.6 13.6Q19.4 13.4 18.8 17.4L18.4 ${f ? 21.6 : 23.4}Q17.4 ${f ? 23 : 24.8} 16.8 ${f ? 21.4 : 23}L16.4 18.8Q12 20 8.4 18.8L8 ${f ? 23.8 : 22}Q7.2 ${f ? 25.2 : 23.4} 6.4 ${f ? 23.4 : 21.6}Z`, "#b9794a");
+    g.path("M6.4 16.6Q7 14.6 9 15.2Q11 13.4 13 14.8Q16 13.6 17.4 16.6Q12 18.4 6.4 16.6Z", "#e8c79a");
+    for (const [x, a, b, s] of [[8, 10.4, 8.6, 1.1], [15.4, 8.8, 10.6, 1.3], [11.6, 7.4, 9.4, 0.8]]) g.oval(x, f ? a : b, s, s, "#d9a36c");
+    wisp(g, 5.4, 11, 8, f, 1.3); wisp(g, 18.6, 11, 8, 1 - f, 1.3); }
+  if (max) { bolt(g, 12, f ? 3.6 : 2.8, 1.25); for (const [x, y, r] of f ? [[4, 12, 2.4], [20.4, 8, 1.7], [21, 24, 1.8]] : [[4.6, 6, 1.7], [20, 12.6, 2.4], [2.8, 22, 1.8]]) spark(g, x, y, r); }
+  if (ultra) { flame(g, 8.6, 18, f ? 8.5 : 11, 4.4, f ? 0.9 : -0.9); flame(g, 15.2, 18, f ? 11.5 : 8.5, 4.6, f ? -0.9 : 0.9); flame(g, 4.8, 29, f ? 8 : 6, 4.4, 0.4); flame(g, 19.4, 29, f ? 6 : 8, 4.4, -0.4); }
+})).save("effort-cups");
+strip(86, 16, 4, [0, 1].map((f) => (g) => { for (let i = 0; i < 15; i++) flame(g, i * 6.1 + 0.5, 17, 7 + ((i * 5 + f * 4) % 7), 7.4, ((i + f) % 2 ? 1 : -1) * 1.3); })).save("effort-fire");
+// The barista's cell sits in it 6 from the left and 12 from the top, its feet at 42.
+strip(36, 46, 5, both(AURAS, (g, key, f) => {
+  if (key === "xhigh") for (const [x, y, h, m] of [[7, 21, 12, 0], [29, 21, 12, 1], [11.4, 13.4, 9, 1], [24.6, 13.4, 9, 0]]) wisp(g, x, y - (f ? 1 : 0), h, m ? f : 1 - f, 1.5, 0.75);
+  if (key === "max") { g.oval(18, 27, 17, 17, "url(#glow)"); bolt(g, f ? 5 : 31, 13, 1.15, f ? 1 : -1); for (const [x, y, r] of f ? [[31, 12, 2.6], [29.6, 32, 2], [5.4, 33, 1.8], [18, 6, 1.8]] : [[5, 14, 2.6], [6.4, 31, 2], [31, 34, 1.8], [23, 7, 1.8]]) spark(g, x, y, r); }
+  if (key === "ultra") { g.oval(18, 40.6, 14, 4.4, "url(#glow)"); for (const [x, h, w, l] of [[18, 37, 17, 2], [9, 29, 11, -1.4], [27, 29, 11, 1.4], [4.8, 18, 7.5, -1], [31.2, 18, 7.5, 1]]) flame(g, x, 43, h + ((x * 3 + f * 5) % 6), w, f ? l : -l); }
+})).save("effort-aura");
 
 // ---------- trainee and signs ----------
-const kid = new Art(10, 15, 8);
-kid.line("M3.9 11v2.4M6.1 11v2.4", "#40384a", 1.3); kid.path("M3 7.4Q5 6.4 7 7.4L7.4 12Q5 12.8 2.6 12Z", "#fff6e3"); kid.path("M3.6 8.6h2.8l.4 3.6q-1.8 .5 -3.6 0Z", "#2f5d50");
-kid.oval(5, 4.4, 3, 2.9, "#f0c09a"); kid.path("M1.9 3.6Q2 1.2 5 1.2T8.1 3.6Q5 2.6 1.9 3.6Z", "#c98a1f"); kid.oval(3.9, 4.9, 0.35, 0.5, INK); kid.oval(6.1, 4.9, 0.35, 0.5, INK); kid.line("M4.5 6q.5 .4 1 0", "#8f3f2e", 0.3);
-kid.save("trainee");
+const shadow = new Art(16, 6, 6); shadow.oval(8, 3, 7.5, 2.7, "#2a150c", 'opacity=".16"'); shadow.oval(8, 3, 5.4, 1.9, "#2a150c", 'opacity=".2"'); shadow.save("shadow");
+// frames: standing, two steps towards you, two steps away
+const kids = new Art(50, 15, 8);
+[[0], [1], [-1], [1, true], [-1, true]].forEach(([step, back], i) => {
+  const kid = new Art(10, 15, 1), up = (d) => n2(13.4 - Math.max(0, d) * 0.9);
+  kid.line(`M3.9 11V${up(step)}M6.1 11V${up(-step)}`, "#40384a", 1.3); kid.path("M3 7.4Q5 6.4 7 7.4L7.4 12Q5 12.8 2.6 12Z", "#fff6e3");
+  if (back) kid.line("M2.9 9.6Q5 10.3 7.1 9.6M5 9.9l-.6 1.3M5 9.9l.6 1.2", "#2f5d50", 0.45); else kid.path("M3.6 8.6h2.8l.4 3.6q-1.8 .5 -3.6 0Z", "#2f5d50");
+  kid.oval(5, 4.4, 3, 2.9, back ? "#4a2c1d" : "#f0c09a"); kid.path(back ? "M1.9 4Q2 1.2 5 1.2T8.1 4Q5 4.8 1.9 4Z" : "M1.9 3.6Q2 1.2 5 1.2T8.1 3.6Q5 2.6 1.9 3.6Z", "#c98a1f");
+  if (!back) { kid.oval(3.9, 4.9, 0.35, 0.5, INK); kid.oval(6.1, 4.9, 0.35, 0.5, INK); kid.line("M4.5 6q.5 .4 1 0", "#8f3f2e", 0.3); }
+  kids.add(`<svg x="${i * 10}" y="0" width="10" height="15" viewBox="0 0 10 15">${kid.out.join("\n")}</svg>`);
+  if (!i) kid.scale = 8, kid.save("trainee");
+});
+kids.save("trainee-walk");
 const sign = (name, draw) => { const g = new Art(9, 11, 10); draw(g); g.save(name); };
 sign("commit", (g) => { g.path("M1.6 3h5.8l-.7 6.6q-2.2 .8 -4.4 0Z", WHITE); g.path("M1.8 5h5.4l-.3 2.8H2.1Z", "#d19a64"); g.rect(1, 1.6, 7, 1.7, 0.7, INK); });
 const bag = (g) => { g.path("M1.4 2.4Q4.5 1 7.6 2.4L8 9.4Q4.5 10.6 1 9.4Z", "#d19a64"); g.path("M1.4 2.4Q4.5 1 7.6 2.4L7.7 3.8H1.3Z", "#855232"); g.oval(4.5, 6.6, 2.5, 2.4, "#fff6e3"); };
@@ -272,4 +350,4 @@ for (let i = 1; i <= 5; i++) sign("cup-" + i, (g) => {
   g.path("M1 3.4h6.2l-.7 5.4q-2.4 1 -4.8 0Z", "none", `stroke="${WHITE}" stroke-width=".7" stroke-linejoin="round"`);
   if (i === 5) g.line("M3 2.2q-.6 -.7 0 -1.5M5.2 2.2q-.6 -.7 0 -1.5", WHITE, 0.55);
 });
-[...signs.out, ...lounge.out].forEach((x) => room.add(x)); bulbs(room, true); writeFileSync(at("../layouts/coffee-bar.svg"), room.svg());
+[...signs.out, ...plant.out, ...lounge.out, ...stools.flatMap((g) => g.out)].forEach((x) => room.add(x)); bulbs(room, true); writeFileSync(at("../layouts/coffee-bar.svg"), room.svg());

@@ -2,22 +2,26 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
 import { ROOM, CELL, POSES, ACT, OFF, wanted, settle, seat, stationOf, zoneOf, stance, track, project, spread, duration, ago, task } from "./logic.js";
+import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS } from "./walk.js";
+import { HOBBIES, hobbyOf } from "./hobbies.js";
 import { hire, assist, release, repoName, folderName } from "./names.js";
 import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting } from "./screen.js";
+import { told } from "./effort.js";
+import { aura } from "./effort-art.js";
 import { TRACKERS, findTask, taskSays, request, unshared, wantsPr } from "./trackers.js";
 import { demoAgents } from "./demo.js";
 
 const ART = "mods/coffee-bar/art/";
-const WALK = 900;
+const TALL = 1.15; // a barista, against the room
 const CREW = "coffee-bar.crew"; // shared key: names outlive restarts and layout switches
 const GONE = 60e3;              // a terminal without an agent this long has closed it
 const NORMAL = 600, BIG = 900;  // the café column, px
 const URGENT = { blocked: 0, done: 1, working: 2, idle: 3 };
 const BYE = { beam: 80, launch: 260, rise: 520, off: 1000, end: 1400 }; // going home, in ms: the light comes down, they shoot up through it (`launch` after the light starts), it goes out, all done
 const INK = "#1d1512";
-const BESIDE = [[-10, 15], [CELL.w, 15], [-20, 18]]; // where helpers stand by the barista: from its left edge, and up from its feet
+const HEEL = 350; // ms after which a helper goes after its barista, and the next one after that
 const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3 }; // how often to ask again
 
 export default class CoffeeBar extends View {
@@ -29,7 +33,8 @@ export default class CoffeeBar extends View {
     this.shown = {};     // terminal -> { pose, since }
     this.places = {};    // terminal -> { pose: station, since }
     this.spots = {};     // terminal -> floor spot
-    this.walking = {};   // terminal -> walking until (ms)
+    this.stands = {};    // subagent -> { x, y, by }: its place, and the spot of the barista it stands by
+    this.walks = {};     // terminal -> its way to the spot, while on it (walk.js)
     this.aides = {};     // subagent -> [Latin, Arabic] name
     this.leaving = {};   // terminal -> { a, who, spot, at, wait, phase }: sent home, on the way up
     this.sure = null;    // { id, until }: "Go home" was chosen once
@@ -76,7 +81,7 @@ export default class CoffeeBar extends View {
 
   /** Ends the agent's program and beams its barista up. `wait` lets several go one after the other. */
   leave(a, cx, wait = 0) {
-    const l = this.leaving[a.address] = { a, who: this.who(a), spot: this.spots[a.address], at: Date.now(), wait, phase: 0 };
+    const at = whereabouts(this.walks[a.address], Date.now()), l = this.leaving[a.address] = { a, who: this.who(a), spot: at ? { x: at[0], y: at[1] } : this.spots[a.address], at: Date.now(), wait, phase: 0 };
     this.sure = null;
     if (!a.demo) run("terminal.kill", { terminal: a.address });
     // Two redraws; everything between them moves natively.
@@ -96,6 +101,8 @@ export default class CoffeeBar extends View {
       if (layoutOptions().cost === true) try { const { usd } = JSON.parse(await readTextFile(`${dir}/${a.address}.cost.json`)); if (usd >= 0) costs[a.address] = usd; } catch { /* none noted */ }
     }));
     this.acts = next; this.costs = costs;
+    const efforts = Object.fromEntries(agents().map((a) => [a.address, told(this.act(a))]).filter(([, e]) => e)), was = shared("coffee-bar.efforts") ?? {}; // for the tab bar
+    if (JSON.stringify(efforts) !== JSON.stringify(was)) setShared("coffee-bar.efforts", efforts);
   }
 
   /** Asks once, then again when the answer is `every` ms old. `fetcher` returns undefined to keep the old answer. */
@@ -301,17 +308,33 @@ export default class CoffeeBar extends View {
     if (this.demo) this.demoCrew = hire(this.demoCrew, ids); else this.crew = hire(this.crew, ids);
     for (const a of list) shown[a.address] = settle(this.shown[a.address], wanted(a.status, this.act(a), now, a.since), now);
     const places = Object.fromEntries(list.map((a) => [a.address, settle(this.places[a.address], stationOf(a.status, this.act(a)), now)]));
-    const spots = seat(list.map((a) => ({ id: a.address, zone: zoneOf(places[a.address].pose) })), this.spots);
-    const walking = {};
+    const spots = seat(list.map((a) => ({ id: a.address, zone: zoneOf(places[a.address].pose) })), this.spots, overflow);
+    const walks = {}, still = layoutOptions().animations === false;
+    for (const [id, w] of Object.entries(this.walks)) if (!still && (this.stands[id] || (spots[id]?.x === this.spots[id]?.x && spots[id]?.y === this.spots[id]?.y)) && whereabouts(w, now)) walks[id] = w; // those who just go on
+    const others = (id) => Object.entries(walks).filter(([o]) => o !== id).map(([, w]) => w);
     for (const a of list) {
-      const id = a.address, old = this.spots[id], s = spots[id];
-      if (old && (old.x !== s.x || old.y !== s.y)) walking[id] = now + WALK;
-      else if (this.walking[id] > now) walking[id] = this.walking[id];
+      const id = a.address, old = this.spots[id], s = spots[id], here = whereabouts(this.walks[id], now);
+      if (still || !old) continue; // new here, or no animations: simply there
+      // Whoever changes their mind halfway turns around where they are.
+      if (old.x !== s.x || old.y !== s.y) walks[id] = depart(here ?? [old.x, old.y], [s.x, s.y], [...ids.filter((o) => o !== id).flatMap((o) => [spots[o], this.spots[o] ?? spots[o]]).map((p) => [p.x, p.y]), ...Object.values(this.stands).map((p) => [p.x, p.y])], others(id), now);
     }
-    this.shown = shown; this.places = places; this.spots = spots; this.walking = walking;
+    // Helpers go after their barista on their own feet, one behind the other.
+    const stands = {}, posts = ids.map((o) => [spots[o].x, spots[o].y]), taken = [...posts];
+    for (const a of list) {
+      const s = spots[a.address], by = `${s.x},${s.y}`, going = [];
+      for (const h of this.beside(a)) { const old = this.stands[h.id]; if (old?.by === by) { stands[h.id] = old; taken.push([old.x, old.y]); } else going.push({ id: h.id, from: whereabouts(this.walks[h.id], now) ?? (old && [old.x, old.y]) }); }
+      // The nearest goes to the nearest place, and first, so they don't cross.
+      const free = going.map(() => { const p = standBy([s.x, s.y], taken); taken.push(p); return p; }), far = (g, p) => (g.from ? Math.hypot(g.from[0] - p[0], g.from[1] - p[1]) : 99);
+      for (let n = 1; going.length; n++) {
+        const [g, p] = going.flatMap((g) => free.map((p) => [g, p])).reduce((m, x) => (far(...x) < far(...m) ? x : m)); going.splice(going.indexOf(g), 1); free.splice(free.indexOf(p), 1);
+        delete walks[g.id]; stands[g.id] = { x: p[0], y: p[1], by }; if (g.from && !still) walks[g.id] = depart(g.from, p, posts, others(g.id), now, HEEL * n);
+      }
+    }
+    for (const id of Object.keys(walks)) if (!spots[id] && !stands[id]) delete walks[id];
+    this.shown = shown; this.places = places; this.spots = spots; this.stands = stands; this.walks = walks;
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walking), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, this.effort(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -330,55 +353,95 @@ export default class CoffeeBar extends View {
   go(a) { if (a.demo) return; run("agent.focus", { terminal: a.address }); run("coffee-bar-work.terminal"); }
 
   // ---------- the room ----------
-  tall(a) { return a.status === "idle" ? 1.05 : 1.22; }
+  /** Where somebody is drawn: their spot, or the end of the leg they are walking, reached in `ms` at an even pace. */
+  stand(id) {
+    const now = Date.now(), leg = legOf(this.walks[id], now), spot = this.spots[id] ?? this.stands[id];
+    if (!leg) return { x: spot.x, y: spot.y, ms: 0 };
+    if (now < leg.start) return { x: leg.from[0], y: leg.from[1], ms: 0 }; // about to go
+    const [x, y] = leg.to, here = whereabouts(this.walks[id], now), mid = [(here[0] + x) / 2, (here[1] + y) / 2];
+    return { x, y, mid, ms: Math.max(1, Math.round(leg.end - now)), away: x - leg.from[0] + y - leg.from[1] < -0.05 };
+  }
+  /** Moves an element along with somebody. Set again only at a corner, so a redraw halfway doesn't change the pace. */
+  slide(el, id) {
+    const now = Date.now(), leg = legOf(this.walks[id], now), duration = leg && now >= leg.start ? Math.max(1, Math.round(leg.end - leg.start)) : 1;
+    return el.transition("left", { duration, easing: "linear" }).transition("top", { duration, easing: "linear" });
+  }
+  resized(s) {
+    if (this.scale && this.scale !== s) for (const id of Object.keys(this.walks)) this.walks[id] = pause(this.walks[id], Date.now());
+    this.scale = s;
+  }
+  /** Redraws when the next one of them gets to a corner. */
+  pace(cx) {
+    const now = Date.now(), ends = Object.values(this.walks).map((w) => legOf(w, now)).filter(Boolean).map((l) => (now < l.start ? l.start : l.end)), next = Math.min(...ends);
+    if (!ends.length || (this.turn > now && this.turn <= next)) return;
+    this.turn = next; cx.timer.after(Math.max(1, Math.ceil(next - now)), (cx) => { if (this.turn === next) this.turn = 0; cx.notify(); });
+  }
 
   sprite(a, k) {
-    const id = a.address, pose = this.walking[id] ? "walk" : stance(this.shown[id].pose, this.places[id].pose), off = OFF.includes(pose);
-    const look = this.who(a).look, col = POSES.indexOf(pose) * 2, w = CELL.w * k, h = CELL.h * k, still = layoutOptions().animations === false;
-    const period = pose === "walk" ? 260 : off ? 3600 : pose === "done" ? 1300 : 560;
+    const id = a.address, at = this.stand(id), pose = at.ms ? (at.away ? "away" : "walk") : stance(this.shown[id].pose, this.places[id].pose), off = OFF.includes(pose);
+    const fun = pose === "idle" ? hobbyOf(this.who(a).hobby) : null, sheet = fun ? HOBBIES.length : POSES.length; // on a break: their hobby, from its own sheet
+    const look = this.who(a).look, col = (fun ? HOBBIES.indexOf(fun) : POSES.indexOf(pose)) * 2, w = CELL.w * k, h = CELL.h * k, still = layoutOptions().animations === false;
+    const period = fun ? fun.ms : at.ms ? STRIDE : off ? 3600 : pose === "done" ? 1300 : 560;
     const frame = (f) => div().id(`f${f}-${id}`).absolute().left(0).top(0).w(w).h(h).overflow_hidden()
-      .child(image(`${ART}barista-${look}.svg`).absolute().left(-(col + f) * w).top(0).w(w * POSES.length * 2).h(h));
+      .child(image(`${ART}${fun ? "hobby" : "barista"}-${look}.svg`).absolute().left(-(col + f) * w).top(0).w(w * sheet * 2).h(h));
     if (still) return frame(0);
     // Far past 0 and 1, so the swap between the two frames is a cut and not a fade.
     const swap = (el, up) => el.loop("opacity", { from: up ? -8 : 9, to: up ? 9 : -8, period, easing: "linear" });
     const body = div().id(`s-${id}`).absolute().left(0).top(0).w(w).h(h).child(swap(frame(0), false)).child(swap(frame(1), true));
-    return off ? body : body.loop("top", { from: 0, to: -0.9 * k, period: pose === "walk" ? 260 : 1120 });
+    return at.ms ? body.loop("top", { from: 0, to: -0.6 * k, period: STRIDE / 2 }) : body; // up and down once a step; feet stay on the floor otherwise
   }
 
+  /** What somebody idle is doing, or "" while they work, walk or sleep. */
+  hobby(a) { return this.shown[a.address].pose === "idle" && !this.stand(a.address).ms ? hobbyOf(this.who(a).hobby)?.say ?? "" : ""; }
+
+  /** How hard it thinks, as Claude Code told it, or null. */
+  effort(a) { return a.demo ? a.effort ?? null : told(this.act(a))?.key ?? null; }
+
   barista(a, s) {
-    const id = a.address, spot = this.spots[id], [x, y] = project(spot.x, spot.y), k = s * this.tall(a), w = CELL.w * k, h = CELL.h * k;
+    const id = a.address, spot = this.stand(id), [x, y] = project(spot.x, spot.y), k = s * TALL, w = CELL.w * k, h = CELL.h * k;
     const act = this.act(a), pose = this.shown[id].pose, still = layoutOptions().animations === false;
     const sign = act?.mode === "review" && ["approved", "changes"].includes(act.verdict) ? act.verdict : act?.commitT && Date.now() - act.commitT < 20000 ? "commit" : null;
-    return div().id(`b-${id}`).absolute().left(x * s - w / 2).top(y * s - h + 2 * k).w(w).h(h).cursor_pointer()
-      .transition("left", { duration: WALK, easing: "ease-in-out" }).transition("top", { duration: WALK, easing: "ease-in-out" })
-      .tooltip(`${this.name(a)}: ${Object.values(this.label(a)).filter(Boolean).join(" - ")}`).on_click(() => this.go(a))
-      .children(this.beside(a).map((x, i) => [x, ...BESIDE[i]]).map(([x, dx, up]) => div().id(`y-${x.id}`).cursor_pointer().tooltip(`${this.aide(x)}: ${x.what || "subagent"}`).on_click((_e, cx) => { cx.stop_propagation(); this.peek(a, x); }).child(image(`${ART}trainee.svg`).w(10 * k).h(15 * k)).absolute().left(dx * k).top(h - up * k).w(10 * k).h(15 * k)))
+    return this.slide(div().id(`b-${id}`), id).absolute().left(x * s - w / 2).top(y * s - h + 2 * k).w(w).h(h).cursor_pointer()
+      .tooltip(`${this.name(a)}: ${[...Object.values(this.label(a)), this.hobby(a)].filter(Boolean).join(" - ")}`).on_click(() => this.go(a))
+      .child(image(`${ART}shadow.svg`).absolute().left(w / 2 - 8 * k).top(h - 4.6 * k).w(16 * k).h(6 * k))
+      .children([a.status === "idle" ? null : aura(`e-${id}`, this.effort(a), k, still)].filter(Boolean))
       .child(this.sprite(a, k))
-      .when(pose === "rest" && !this.walking[id], (el) => el.child(div().id(`z-${id}`).absolute().left(w * 0.68).top(h * 0.06).text_size(5.5 * s).font_semibold().text_color("#aeb6d8").whitespace_nowrap().frames(still ? ["z z"] : ["z", "z z", "z z z", ""], 900)))
+      .when(pose === "rest" && !spot.ms, (el) => el.child(div().id(`z-${id}`).absolute().left(w * 0.68).top(h * 0.06).text_size(5.5 * s).font_semibold().text_color("#aeb6d8").whitespace_nowrap().frames(still ? ["z z"] : ["z", "z z", "z z z", ""], 900)))
       .when(!!sign, (el) => el.child(image(`${ART}${sign}.svg`).absolute().left(w - 5 * k).top(6 * k).w(9 * k).h(11 * k)));
+  }
+
+  /** A subagent, on its own feet. */
+  helper(a, h, s) {
+    const spot = this.stand(h.id), [x, y] = project(spot.x, spot.y), k = s * TALL, still = layoutOptions().animations === false;
+    const kid = div().id(`k-${h.id}`).absolute().left(0).top(0).w(10 * k).h(15 * k), walks = spot.ms && !still;
+    const step = (f) => div().id(`j${f}-${h.id}`).absolute().left(0).top(0).w(10 * k).h(15 * k).overflow_hidden().child(image(`${ART}trainee-walk.svg`).absolute().left(-(1 + f + (spot.away ? 2 : 0)) * 10 * k).top(0).w(50 * k).h(15 * k))
+      .loop("opacity", { from: f ? -8 : 9, to: f ? 9 : -8, period: STRIDE, easing: "linear" });
+    return this.slide(div().id(`y-${h.id}`), h.id).absolute().left(x * s - 5 * k).top(y * s - 14 * k).w(10 * k).h(15 * k).cursor_pointer().tooltip(`${this.aide(h)}: ${h.what || "subagent"}`).on_click((_e, cx) => { cx.stop_propagation(); this.peek(a, h); })
+      .child(image(`${ART}shadow.svg`).absolute().left(0.5 * k).top(12.2 * k).w(9 * k).h(3.4 * k))
+      .child(walks ? kid.child(step(0)).child(step(1)).loop("top", { from: 0, to: -0.6 * k, period: STRIDE / 2 }) : kid.child(image(`${ART}trainee.svg`).w(10 * k).h(15 * k)));
   }
 
   /** A small name over everyone who isn't idle. What they're doing is in the tickets. */
   tags(list, s) {
-    const arabic = layoutOptions().names === "arabic", slide = (el) => el.transition("left", { duration: WALK, easing: "ease-in-out" }).transition("top", { duration: WALK, easing: "ease-in-out" });
+    const arabic = layoutOptions().names === "arabic";
     const boxes = list.filter((a) => a.status !== "idle").map((a) => {
-      const spot = this.spots[a.address], [x, y] = project(spot.x, spot.y), name = this.name(a), web = a.status !== "idle" && !!this.browser(a);
-      return { id: a.address, x: x * s, y: (y - CELL.h * this.tall(a) + (a.status === "blocked" ? -2 : 1)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
+      const spot = this.stand(a.address), [x, y] = project(spot.x, spot.y), name = this.name(a), web = a.status !== "idle" && !!this.browser(a);
+      return { id: a.address, of: a.address, x: x * s, y: (y - CELL.h * TALL + (a.status === "blocked" ? -2 : 1)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
     });
     for (const a of list) this.beside(a).forEach((h, i) => {
-      const spot = this.spots[a.address], [x, y] = project(spot.x, spot.y), k = s * this.tall(a), [dx, up] = BESIDE[i], name = this.aide(h);
-      boxes.push({ id: h.id, x: x * s + (dx + 5 - CELL.w / 2) * k, y: y * s + (2 - up) * k - 1, w: name.length * 5.2 + 8, h: 14, name, aide: true });
+      const spot = this.stand(h.id), [x, y] = project(spot.x, spot.y), name = this.aide(h);
+      boxes.push({ id: h.id, of: h.id, x: x * s, y: (y - 14 * TALL) * s - 1, w: name.length * 5.2 + 8, h: 14, name, aide: true });
     });
     return spread(boxes, ROOM.w * s).map((b) => { const loud = b.status === "blocked";
-      if (b.aide) return slide(h_flex().id(`p-${b.id}`)).absolute().left(b.x - b.w / 2).top(b.y - b.h).w(b.w).h(b.h).justify_center().items_center().rounded(4).bg(INK + "aa").child(div().text_size(9).whitespace_nowrap().text_color("#d9cbb8").child(b.name));
-      return slide(h_flex().id(`p-${b.id}`)).absolute().left(b.x - b.w / 2).top(b.y - b.h).w(b.w).h(b.h).gap(5).justify_center().items_center().rounded(6).bg(loud ? ACT.blocked.color : INK + "cc")
+      if (b.aide) return this.slide(h_flex().id(`p-${b.id}`), b.of).absolute().left(b.x - b.w / 2).top(b.y - b.h).w(b.w).h(b.h).justify_center().items_center().rounded(4).bg(INK + "aa").child(div().text_size(9).whitespace_nowrap().text_color("#d9cbb8").child(b.name));
+      return this.slide(h_flex().id(`p-${b.id}`), b.of).absolute().left(b.x - b.w / 2).top(b.y - b.h).w(b.w).h(b.h).gap(5).justify_center().items_center().rounded(6).bg(loud ? ACT.blocked.color : INK + "cc")
         .when(!loud, (el) => el.child(b.cup ? image(`${ART}cup-${b.cup}.svg`).w(11).h(13.4).flex_none() : div().w(5).h(5).rounded_full().flex_none().bg("#e9c98f")))
         .child(div().text_size(11).whitespace_nowrap().text_color(loud ? INK : b.status === "done" ? ACT.done.color : "#eadfd2").child(b.name)).when(!!b.a, (el) => el.child(this.window(b.a, 14, theme()))); });
   }
 
   /** Beamed up from where they stood. Phase 0 stands there, 1 is the light and the way up, 2 puts the light out. */
   goodbye({ a, who, spot, phase }, s) {
-    const id = a.address, k = s * this.tall(a), w = CELL.w * k, h = CELL.h * k, [px, py] = project(spot.x, spot.y), x = px * s, feet = py * s + 2 * k;
+    const id = a.address, k = s * TALL, w = CELL.w * k, h = CELL.h * k, [px, py] = project(spot.x, spot.y), x = px * s, feet = py * s + 2 * k;
     const still = layoutOptions().animations === false, W = w * 1.5, H = feet + 3 * k, on = phase === 1, col = POSES.indexOf("done") * 2;
     const move = (el, props, duration, easing = "ease-out", delay = 0) => props.reduce((e, p) => e.transition(p, { duration, easing, delay }), el);
     const figure = (key, late, opacity) => move(div().id(`${key}-${id}`), ["top"], BYE.rise, "ease-in", BYE.launch + late).absolute().left((W - w) / 2).top(phase && !still ? -h - 4 : feet - h).w(w).h(h).overflow_hidden().opacity(opacity)
@@ -392,6 +455,7 @@ export default class CoffeeBar extends View {
       .child(div().absolute().left(0).top(0).w(W).h(H).overflow_hidden()
         .when(!still, (el) => el.child(pad("d1", W, 7 * k, "#ffe2a066")).child(pad("d2", W * 0.7, 4.5 * k, "#fff4dccc")).child(light("l1", W * 0.86, "#ffe2a04d")).child(light("l2", W * 0.56, "#fff4dc59"))
           .children([[0.16, 4, 0], [0.8, 6, 70], [0.3, 3, 150], [0.68, 4, 220]].map(spark)).child(figure("e2", 110, 0.25)).child(figure("e1", 55, 0.45)))
+        .child(move(div().id(`sh-${id}`), ["opacity"], BYE.rise, "ease-in", BYE.launch).absolute().left(W / 2 - 8 * k).top(feet - 4.6 * k).w(16 * k).h(6 * k).opacity(phase && !still ? 0 : 1).child(image(`${ART}shadow.svg`).w(16 * k).h(6 * k)))
         .child(figure("e0", 0, 1)))
       .child(move(div().id(`m-${id}`), ["opacity"], 300).absolute().left(W / 2 - 45).top(Math.max(0, feet - h - 20)).w(90).h(20).flex().items_center().justify_center().rounded(8).bg(INK + "f2").text_size(12).text_color("#fff4dc").whitespace_nowrap().opacity(phase === 2 ? 0 : 1)
         .child(layoutOptions().names === "arabic" ? "مع السلامة" : "Ma'a salama"));
@@ -401,14 +465,14 @@ export default class CoffeeBar extends View {
     const full = (name) => image(`${ART}${name}.svg`).absolute().left(0).top(0).w(ROOM.w * s).h(ROOM.h * s);
     // Light follows work: a station is lit only while someone is at it.
     const at = (a) => zoneOf(this.places[a.address].pose), lit = new Set(list.map(at)), open = list.some((a) => a.status !== "idle");
-    const hour = new Date().getHours(), night = hour < 6 || hour >= 18, deep = (a) => this.spots[a.address].x + this.spots[a.address].y;
-    // Painter's order: whatever stands further away goes first. The sofas stand between the counter and the people on them.
-    const people = [...list].sort((a, b) => deep(a) - deep(b)), off = people.filter((a) => at(a) === "lounge"), busy = people.filter((a) => at(a) !== "lounge");
+    const hour = new Date().getHours(), night = hour < 6 || hour >= 18, spot = (a) => { const p = this.stand(a.address); return p.mid ?? [p.x, p.y]; };
+    // Painter's order: whatever stands further away goes first, furniture included. Whoever is behind the sofa comes before it.
+    const things = [...Object.values(this.leaving).filter((l) => this.rising(l)).map((l) => ({ p: [l.spot.x, l.spot.y], el: () => this.goodbye(l, s) })), ...list.map((a) => ({ p: spot(a), el: () => this.barista(a, s) })), ...list.flatMap((a) => this.beside(a).map((h) => ({ p: spot({ address: h.id }), el: () => this.helper(a, h, s) }))), { p: [PLANT.x, PLANT.y], el: () => full("plant") }, ...STOOLS.map((o, i) => ({ p: [o.x, o.y], el: () => full("stool-" + i) }))].sort((a, b) => a.p[0] + a.p[1] - b.p[0] - b.p[1]);
     return div().relative().w(ROOM.w * s).h(ROOM.h * s).flex_none().child(full("room")).child(full("signs")).child(full(night ? "night" : "day"))
       .when(!night, (el) => el.child(full("sun"))).when(open, (el) => el.child(full("bulbs")))
       .children(["build", "gather", "order", "check", "serve"].filter((z) => lit.has(z)).map((z) => full("lit-" + z)))
-      .children(busy.map((a) => this.barista(a, s))).child(full("lounge")).children(off.map((a) => this.barista(a, s)))
-      .children(Object.values(this.leaving).filter((l) => this.rising(l)).map((l) => this.goodbye(l, s))).children(this.tags(list, s));
+      .children(things.filter((x) => behind(x.p)).map((x) => x.el())).child(full("lounge")).children(things.filter((x) => !behind(x.p)).map((x) => x.el()))
+      .children(this.tags(list, s));
   }
 
   // ---------- the tickets ----------
@@ -462,7 +526,7 @@ export default class CoffeeBar extends View {
   reply(a, text) { if (!a.demo) openOverlay({ mod: "coffee-bar-reply", kind: "dialog", width: 640, height: 560, props: { terminal: a.address, title: `${this.name(a)}: ${this.label(a).session}`, quick: this.own.quickReplies, text } }); }
   pulls() { openOverlay({ mod: "coffee-bar-prs", kind: "dialog", width: 760, height: 640, props: { agents: Object.fromEntries(agents().map((a) => [this.act(a)?.pr, a.address]).filter(([url]) => url)) } }); }
   /** The made-up shift, on or off. Hidden: herdr-app do coffee-bar.demo, for pictures and for trying things out. */
-  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.places = {}; this.spots = {}; this.walking = {}; cx.notify(); }
+  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.places = {}; this.spots = {}; this.stands = {}; this.walks = {}; cx.notify(); }
   /** To whoever has waited longest; again for the one after. */
   next() { const all = waiting(agents()), a = all.find((x) => !x.focused); if (a) this.go(a); }
 
@@ -551,7 +615,7 @@ export default class CoffeeBar extends View {
         .child(h_flex().w_full().gap(8).items_center()
           .child(div().text_size(13).text_color(t.muted).flex_none().child(this.name(a)))
           .child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!own, (el) => el.child(own))
-          .child(div().text_size(12).text_color(t.muted).flex_none().child(`${ACT[this.shown[a.address].pose].say.toLowerCase()}${a.since ? ` ${ago(now - a.since)}` : ""}`)).child(this.corner(a, t)))
+          .child(div().text_size(12).text_color(t.muted).flex_none().child(`${this.hobby(a) || ACT[this.shown[a.address].pose].say.toLowerCase()}${a.since ? ` ${ago(now - a.since)}` : ""}`)).child(this.corner(a, t)))
         .when(!!row, (el) => el.child(row)).when(!!crew, (el) => el.child(crew)));
   }
 
@@ -585,11 +649,13 @@ export default class CoffeeBar extends View {
       .child(this.dots(`sp-${s.id}`, t, () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } })));
   }
 
-  render(_cx) {
+  render(cx) {
     this.step();
     const t = theme(), now = Date.now(), zoom = Number(settings().zoom) || 1, list = this.list();
     const W = this.size.width / zoom, H = this.size.height / zoom, s = Math.max(0.4, Math.min((W - 12) / ROOM.w, (H * 0.6) / ROOM.h)), wide = W >= BIG - 40;
     this.inner = W;
+    // In a new size everyone is drawn where they are, and then goes on.
+    this.resized(s); this.pace(cx);
     const by = (k) => list.filter((a) => a.status === k), head = (text) => div().px(4).pt(8).pb(2).text_size(12).text_color(t.muted).child(text);
     const counts = [["blocked", "need you"], ["done", "ready"], ["working", "working"], ["idle", "idle"]].map(([k, word]) => [k, word, by(k).length]).filter((c) => c[2]);
     const tint = { blocked: ACT.blocked.color, done: ACT.done.color, working: ACT.brew.color, idle: ACT.idle.color };

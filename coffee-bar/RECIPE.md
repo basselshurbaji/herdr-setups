@@ -17,8 +17,8 @@ The café column, top to bottom:
 1. **Header:** "Coffee Bar", a count per state ("4 working, 3 idle"), and **Expand** (600 to 900px and back).
 2. **The room:** a 10 by 10 tile isometric café, two walls, a window, string lights. One counter along both walls with five stations, left to
    right: Ordering (till), Grinding (jars, scales, grinder), Brewing (espresso machine, in the corner), Tasting (timer and cups), Serving (to-go cups and
-   a bell). Each has a small wooden sign (Order, Grind, Brew, Taste, Serve), hanging from a nail and leaning with the wall. The room is dim; a station and its sign light up only while someone is there. In front, two blue sofas in an L
-   around a rug. Each working barista has a small dark name tag with a cup that fills from station to station.
+   a bell). Each has a small wooden sign (Order, Grind, Brew, Taste, Serve), hanging from a nail and leaning with the wall. The room is dim; a station and its sign light up only while someone is there. In front, a blue corner sofa and
+   four stools on a rug, with a way in at both ends of the sofa. Each working barista has a small dark name tag with a cup that fills from station to station.
 3. **Tickets**, one per agent that isn't idle, most urgent first (needs you, ready, working): face, name, state in its colour, what's in hand, how
    long; session and repo; tool icons and three dots; the five steps with the current one lit, skipped ones as a thin line, "×2" when it went back to brewing, and the to-do count; small chips for PR, task, uncommitted
    files, context size, cost and preview.
@@ -38,16 +38,18 @@ The café column, top to bottom:
 | Hit an error | `#ff7a5c` | spills the shot, 4 s |
 | Needs you | `#ff6250` | holds up a ticket, at the station where it got stuck |
 | Ready | `#a3c98a` | at Serving with a finished cup |
-| Idle, Asleep | `#77707c` | on the sofa; asleep after an hour |
+| Idle, Asleep | `#77707c` | on the sofa or a stool, with a hobby; asleep after an hour |
 
 ## How it behaves
 
 - **Status:** Herdr's own status decides. `idle`, `blocked` and `done` are Idle, Needs you and Ready. `working` is refined by the file the Claude Code
   hook writes; without the hook it is plain "Working" at Brewing. A stage holds for at least 3 s, and 6 s after the last tool
-  ended an agent counts as thinking. Baristas walk between stations in 0.9 s.
+  ended an agent counts as thinking. Baristas walk at 2.4 tiles a second, around the furniture and whoever stands in the way (`walk.js`), with their back to you when they go away from you.
 - **Phase:** the hook keeps `phase: {at, seen, round}`. A prompt starts at 1 unless the last request is still going. The first tool is 2. A change to a project
   file is 3, also through `sed -i`, `cat >` or a script; scratch folders don't count. Tests, linters and benchmarks after a change, or a review, are 4. Commit, push
   and PR commands are 5. Reading never moves back; a change after a check does and adds a round. The barista's place follows the phase, the ticket's word the activity.
+- **Effort:** the hook notes the `effort.level` it is given, and from the session's log whether `/effort ultracode` is on (a switch beside the level, shown as
+  Ultra). A level chosen here looks faint until the hook tells the same. Without the hook the pill only says Effort.
 - **Names:** each agent gets an old Arabic name and a face, kept until its terminal closes. A setting writes them in Arabic script.
 - **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
   front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three
@@ -68,10 +70,10 @@ The café column, top to bottom:
 - **Layout** `layouts/coffee-bar.json`: Herdr's `main` layout (`sheet-side`, `sheet-tabs`, `sheet-pane`) with a hidden sidebar and one
   more column, block `cafe`, mod `coffee-bar`. `toast` is `coffee-bar-toast`. Options: animations, names, alerts, tracker, and `main`'s own.
 - **Theme** `themes/coffee-bar.json`.
-- **Mods:** `coffee-bar` (room, tickets, footer), `coffee-bar-menu`, `coffee-bar-new`, `coffee-bar-reply`, `coffee-bar-prs`, `coffee-bar-tidy`, `coffee-bar-work`, `coffee-bar-find`,
+- **Mods:** `coffee-bar` (room, tickets, footer), `coffee-bar-menu`, `coffee-bar-effort`, `coffee-bar-new`, `coffee-bar-reply`, `coffee-bar-prs`, `coffee-bar-tidy`, `coffee-bar-work`, `coffee-bar-find`,
   `coffee-bar-toast`. Dialogs use `"place": "none"` and open with `openOverlay` or `mod.open`. Props: `coffee-bar` takes `{demo}`,
-  `coffee-bar-reply` `{terminal, title, quick, text}`, `coffee-bar-tidy` `{items, command}`.
-- **Inside `coffee-bar`:** `logic.js` (poses and places), `names.js`, `facts.js` (git, GitHub, Asana), `trackers.js` (task links and requests), `tools.js`
+  `coffee-bar-reply` `{terminal, title, quick, text}`, `coffee-bar-tidy` `{items, command}`, `coffee-bar-effort` `{terminal, name}`.
+- **Inside `coffee-bar`:** `logic.js` (poses and places), `walk.js` (floor plan and ways through it), `hobbies.js`, `effort.js` and `effort-art.js` (copied into the two mods that also use them), `names.js`, `facts.js` (git, GitHub, Asana), `trackers.js` (task links and requests), `tools.js`
   (tools and browsers), `screen.js` (reads a question off a screen), `demo.js`, `main.js` (draws).
 - **Hook** `hooks/coffee-bar-activity.py`, registered in Claude Code's settings by `tools/install.py --hooks`. It writes one small JSON per terminal to
   `~/.local/state/coffee-bar/`: kind of activity, file name, kinds of tools, timings, PR and task links. Never prompts or code.

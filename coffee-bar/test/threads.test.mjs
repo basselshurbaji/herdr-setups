@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import { threads, plain, handed, brief, code, spot } from "../mods/coffee-bar-work/threads.js"; import { diffRows } from "../mods/coffee-bar-work/work.js"; import { unresolved, chips, prFacts } from "../mods/coffee-bar/facts.js";
+import { threads, plain, handed, brief, code, spot, work } from "../mods/coffee-bar-work/threads.js"; import { diffRows } from "../mods/coffee-bar-work/work.js"; import { unresolved, chips, prFacts } from "../mods/coffee-bar/facts.js";
 const c = (body, by = "sam", at = "2026-01-01T00:00:00Z") => ({ author: by && { login: by }, body, createdAt: at, url: "https://github.com/a/b/pull/1#r1", diffHunk: "@@ -1,2 +1,3 @@\n one\n-two\n+three\n+four" });
 const node = (id, more) => ({ id, isResolved: false, isOutdated: false, path: "src/b.js", line: 4, originalLine: 4, viewerCanResolve: true, viewerCanReply: true, comments: { totalCount: 1, nodes: [c("Fix this")] }, ...more });
 const said = (...nodes) => JSON.stringify({ data: { resource: { number: 1, url: "https://github.com/a/b/pull/1", state: "OPEN", headRefName: "fix", reviewThreads: { totalCount: nodes.length, nodes } } } });
@@ -11,3 +11,4 @@ test("what an agent is told", () => { const l = threads(said(node("1", { comment
 test("sent, until someone writes again", () => { const [x] = threads(said(node("1"))).list, at = Date.parse("2026-01-01T00:00:00Z"); assert.equal(handed(x, { 1: { at: at + 1, to: "Claude" } }), "Claude"); assert.equal(handed(x, { 1: { at: at - 1, to: "Claude" } }), null); assert.equal(handed(x, undefined), null); });
 test("the code it's about", () => assert.deepEqual(code(c("").diffHunk, diffRows, 2).map((r) => [r.now, r.text]), [[2, "three"], [3, "four"]]));
 test("the ticket's chip", () => { const pr = prFacts({ number: 1, url: "u", state: "OPEN" }); assert.equal(chips({ pr: { ...pr, open: 2 } }).find((x) => x.id === "comments").text, "2 comments"); assert.ok(!chips({ pr }).some((x) => x.id === "comments")); });
+test("the work a PR would be for", () => { assert.equal(work({ branch: "fix", dirty: 3, ahead: 2 }), "On fix · 3 uncommitted · 2 to push"); assert.equal(work({ branch: "fix", dirty: 0, ahead: 0 }), "On fix"); });

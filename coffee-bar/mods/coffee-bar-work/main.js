@@ -204,11 +204,11 @@ export default class CoffeeBarWork extends View {
   }
   items() { return this.view === "files" ? tree(this.paths, this.open, this.search.value()) : grouped(this.files); }
 
-  /** The agent / Files / Changes / PR Review: the same, in the same place, over the terminals and over the views. */
+  /** The agent / Files / Changes / Pull Request: the same, in the same place, over the terminals and over the views. */
   tabs(t) {
     const now = this.view ?? "terminal", w = this.where(), sum = shared("coffee-bar.diff"), diff = sum?.key === `${w.on ?? ""}:${w.cwd}` ? sum : null, who = helper.peek(this);
     const open = comments.linked(this)?.open ?? 0;
-    return [["terminal", this.called()], ["files", "Files"], ["changes", "Changes"], ["comments", open ? `PR Review ${open}` : "PR Review"], ...(who || now === "helper" ? [["helper", who?.name ?? "Subagent"]] : [])].map(([id, label]) => { const on = id === now;
+    return [["terminal", this.called()], ["files", "Files"], ["changes", "Changes"], ["comments", open ? `Pull Request ${open}` : "Pull Request"], ...(who || now === "helper" ? [["helper", who?.name ?? "Subagent"]] : [])].map(([id, label]) => { const on = id === now;
       return h_flex().id("v-" + id).h(26).px(11).items_center().flex_none().rounded(6).text_size(12.5).bg(on ? t.selected : t.background).text_color(on ? t.foreground : t.muted).cursor_pointer().hover((x) => x.bg(t.hover)).on_click(() => go(id)).child(label)
         .when(id === "changes" && diff?.add > 0, (el) => el.child(div().pl(7).text_color(MARK.A).child(`+${diff.add}`))).when(id === "changes" && diff?.del > 0, (el) => el.child(div().pl(5).text_color(MARK.D).child(`−${diff.del}`))); });
   }

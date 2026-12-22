@@ -16,7 +16,8 @@ CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 SETTINGS, HOOK = CLAUDE / "settings.json", CLAUDE / "hooks/coffee-bar-activity.py"
 COST, YOURS = CLAUDE / "hooks/coffee-bar-cost.py", CLAUDE / "hooks/coffee-bar-statusline.json"  # YOURS: the status line you had
 FILES = ["themes/coffee-bar.json", "layouts/coffee-bar.svg", "layouts/coffee-bar.json"]
-MODS = ["mods/coffee-bar-tasks", "mods/coffee-bar-prs", "mods/coffee-bar-reply", "mods/coffee-bar-tidy", "mods/coffee-bar-toast", "mods/coffee-bar-new", "mods/coffee-bar-menu", "mods/coffee-bar"]
+MODS = ["mods/coffee-bar-work", "mods/coffee-bar-prs", "mods/coffee-bar-reply", "mods/coffee-bar-tidy", "mods/coffee-bar-toast", "mods/coffee-bar-new", "mods/coffee-bar-menu", "mods/coffee-bar"]
+GONE = ["mods/coffee-bar-tasks"]  # parts of earlier versions
 EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
           "PreCompact", "SubagentStart", "SubagentStop", "Stop", "SessionEnd"]
 
@@ -127,10 +128,12 @@ def main():
         HOOK.unlink(missing_ok=True)
         for f in reversed(FILES):
             (APP / f).unlink(missing_ok=True)
-        for m in MODS + ["coffee-bar"]:  # the last holds the browser icons and the notification app it made
+        for m in MODS + GONE + ["coffee-bar"]:  # the last holds the browser icons and the notification app it made
             shutil.rmtree(APP / m, ignore_errors=True)
         print("Removed Coffee Bar.")
         return
+    for m in GONE:
+        shutil.rmtree(APP / m, ignore_errors=True)
     for m in MODS:
         for f in sorted((SRC / m).rglob("*"), key=lambda f: f.name == "main.js"):  # main.js last, once what it needs is there
             if f.is_file():

@@ -23,7 +23,8 @@ started afterwards show their stages. `tools/install.py --remove` takes everythi
 
 `--keys` adds these to `~/.config/herdr-app/keys.json` (backed up first, keys you already use are kept). They work in
 this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to the agent that has waited longest, ctrl-shift-r
-replies to it, ctrl-shift-p opens your pull requests. Click **Demo** in the café's header for a made-up shift.
+replies to it, ctrl-shift-p opens your pull requests, ctrl-shift-e the files and ctrl-shift-g the changes. For a made-up shift to look at, run
+`herdr-app do coffee-bar.demo`, and again to end it.
 
 ## Who's doing what
 
@@ -69,9 +70,6 @@ because two programs can't share a session; if it's already in Herdr you're take
 
 To open it from the keyboard, bind a key to `coffee-bar.new` as in `KEYS.json`.
 
-**Let it use Chrome** starts Claude Code with `--chrome`, so it can test in your browser. It needs the Claude in Chrome
-extension, and is remembered per device.
-
 ## When someone needs you
 
 - The Dock icon shows how many agents are asking something or have finished, and Herdr's alerts also appear as system
@@ -94,16 +92,14 @@ The button beside each one continues the work:
   post anything yet. It starts in your copy of the repo, looked for next to the folders you have open; if there is none it asks once.
 - **Go to agent** when it's already open in Herdr.
 
-## Start from a task
+## Files and changes
 
-With Settings > Look > Tasks set, the tick in the footer lists your open tasks, due first. **Start agent** opens New agent with the task written in: the agent
-reads it, tells you its plan and waits. The folder you choose is remembered per project. **Go to agent** takes you to one already on it.
+**Files** and **Changes** above the terminal open in its place, at full size beside the café, for the folder of the agent you're on. Pressing the button again,
+**Terminal**, Escape, a ticket or a tab brings the terminal back.
 
-- **GitHub** issues are read with `gh`.
-- **Asana** needs a personal access token. The dialog shows where to make one, tries it, and keeps it in `~/.config/coffee-bar/asana-token`, readable only by you.
-- **Jira and Linear** aren't listed yet. Paste a ticket's link in the search field; that works for any tracker.
-
-The agent reads the task with its own tools, so it needs access to the tracker too.
+- **Changes** lists what's not committed by folder, with the diff beside it. On a branch, **Whole branch** shows everything since it began, also what
+  the agent has committed. The arrow keys go through the files. You can commit everything from the bottom line.
+- **Files** has the tree and a search; files git ignores are left out. **Whole file** and **See changes** go from one to the other.
 
 ## Going home
 
@@ -120,7 +116,6 @@ Optional, in `~/.config/coffee-bar/settings.json`, read while it runs. Start fro
 | `tidyAfterHours` | How long idle before an agent could go home (24) |
 | `ask.pr`, `ask.task` | Your own wording for those requests, such as `/newpr` or a project to use. `{task}`, `{pr}`, `{a}` ("a Jira ticket") and `{tracker}` are filled in |
 | `costWarn` | Dollars at which a session's cost turns amber |
-| `tasks.start` | Your own first message for an agent started from a task, with `{url}` and `{name}` |
 | `previews` | Per repo, the address of a branch's preview, with `{branch}` or `{slug}` (lowercase, dashes). Deployments reported to GitHub, as Vercel and Netlify do, are found without it |
 | `pullRequests.hide` | Repos or owners to leave out |
 | `pullRequests.folders` | Where a repo is, if it isn't found |
@@ -191,7 +186,7 @@ The parts are separate mods. These work in any Herdr layout, without the café:
 | `coffee-bar-prs` | `mod.open {"name":"coffee-bar-prs"}`, or "Pull requests" in the command palette |
 | `coffee-bar-reply` | `mod.open {"name":"coffee-bar-reply"}` for whoever has waited longest, or props `{terminal, title, quick}` |
 | `coffee-bar-toast` | `"toast": "coffee-bar-toast"` in a layout |
-| `coffee-bar-tasks` | `mod.open {"name":"coffee-bar-tasks"}`, with `coffee-bar-new` beside it, or "Start from a task" in the command palette |
+| `coffee-bar-work` | A layout with nodes `main`, `panel` and `panel-body` like this one's; see the top of its `main.js` |
 | `coffee-bar-tidy` | `openOverlay` with props `{items, command}` |
 | `coffee-bar-new` | `mod.open {"name":"coffee-bar-new"}` |
 

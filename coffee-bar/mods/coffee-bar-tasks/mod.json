@@ -1,2 +1,0 @@
-{ "place": "none", "title": "Tasks", "overlay": { "kind": "dialog", "width": 680, "height": 600 },
-  "palette": [{ "title": "Start from a task", "command": "mod.open", "args": { "name": "coffee-bar-tasks" }, "words": "asana jira linear github issue" }] }

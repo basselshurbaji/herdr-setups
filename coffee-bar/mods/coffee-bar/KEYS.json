@@ -3,6 +3,8 @@
     "ctrl-shift-c": "layout.toggle:cafe",
     "ctrl-shift-n": "coffee-bar.next",
     "ctrl-shift-r": "mod.open:coffee-bar-reply",
-    "ctrl-shift-p": "coffee-bar.prs"
+    "ctrl-shift-p": "coffee-bar.prs",
+    "ctrl-shift-e": "coffee-bar-work.files",
+    "ctrl-shift-g": "coffee-bar-work.changes"
   }
 }

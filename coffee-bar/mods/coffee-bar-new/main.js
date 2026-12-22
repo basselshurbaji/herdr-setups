@@ -1,5 +1,4 @@
 // Starts an agent: on which device, which one, in which folder, afresh or from an earlier session, and its first task.
-// Props, all optional: { title, task: its first message, machine, folder, remember: a name to keep the folder under }.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, machines, knownAgents, exec, home, pickFolder, shared, setShared, checking, readTextFile, appHome, terminals } from "herdr";
@@ -35,9 +34,7 @@ export default class CoffeeBarNew extends View {
     this.task.on("submit", (_e, cx) => this.start(cx));
     this.handle = cx.focus_handle();
     if (checking()) return;
-    const p = props() ?? {}, there = p.folder && machines().some((m) => m.name === (p.machine ?? null) && (!m.name || m.layout === "ready")); // a device that's off now can't be used
-    if (p.task) this.task.set_value(p.task);
-    if (there) this.use(p.machine ?? null, cx, p.folder); else this.use(this.machine, cx, pane?.cwd ?? space?.folder);
+    this.use(this.machine, cx, pane?.cwd ?? space?.folder);
     this.folder.focus();
     cx.timer.after(300, () => this.folder.focus());
   }
@@ -48,7 +45,7 @@ export default class CoffeeBarNew extends View {
 
   /** Switches to a device, with a folder that exists there. */
   use(machine, cx, folder) {
-    this.machine = machine; this.error = ""; this.query = ""; this.at = -1; this.agent = this.last().agent ?? "claude"; this.chrome = !!this.last().chrome;
+    this.machine = machine; this.error = ""; this.query = ""; this.at = -1; this.agent = this.last().agent ?? "claude";
     this.set(folder || this.recent()[0] || "~");
     this.fetch(cx);
   }
@@ -145,10 +142,8 @@ export default class CoffeeBarNew extends View {
       this.busy = false;
       if (this.error) return cx.notify();
       const old = shared(LAST) ?? {};
-      setShared(LAST, { ...old, [on]: { agent: agent.key, chrome: this.chrome, folders: [folder, ...(old[on]?.folders ?? []).filter((f) => f !== folder)].slice(0, 8) } });
-      const under = props()?.remember, kept = shared("coffee-bar.tasks") ?? {};
-      if (under) setShared("coffee-bar.tasks", { ...kept, folders: { ...kept.folders, [under]: { machine, folder } } });
-      const what = { folder, argv: [...agent.run, ...(agent.key === "claude" && this.chrome ? ["--chrome"] : []), ...(s ? ["--resume", s.id] : [])], ...(first ? { task: first } : {}) }, space = this.space(folder);
+      setShared(LAST, { ...old, [on]: { agent: agent.key, folders: [folder, ...(old[on]?.folders ?? []).filter((f) => f !== folder)].slice(0, 8) } });
+      const what = { folder, argv: [...agent.run, ...(s ? ["--resume", s.id] : [])], ...(first ? { task: first } : {}) }, space = this.space(folder);
       closeOverlay(props()?.overlay);
       if (space) run("tab.new", { space: space.id, ...what }); else run("space.new", { machine: on, ...what });
     });
@@ -196,7 +191,7 @@ export default class CoffeeBarNew extends View {
     const looking = !rows.length && (this.query.trim() ? "No folder like that yet. A path can start with / or ~." : "Search, or type a path that starts with / or ~.");
     const top = Math.max(0, Math.min(this.at - SHOWN + 2, rows.length - SHOWN)); // the highlighted one always among them
     return v_flex().id("new-agent").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx)).w_full().min_h(0).p(18).bg(t.popover).text_color(t.foreground)
-      .child(div().w_full().truncate().text_size(15).font_semibold().child(props()?.title || "New agent"))
+      .child(div().text_size(15).font_semibold().child("New agent"))
       .when(devices.length > 1, (el) => el.child(label("Device")).child(h_flex().flex_wrap().gap(6).children(devices.map((m) => {
         const off = !!m.name && m.layout !== "ready";
         return this.chip("d-" + (m.name ?? ""), (m.name ?? "This computer") + (off ? (m.layout === "loading" ? " (connecting)" : " (offline)") : ""), m.name === this.machine, t, (_e, cx) => { if (m.name !== this.machine) { this.use(m.name, cx); cx.notify(); } }, { off });
@@ -205,9 +200,6 @@ export default class CoffeeBarNew extends View {
         .children(Array.isArray(agents) ? agents.map((a) => this.chip("a-" + a.key, a.name, a.key === now?.key, t, (_e, cx) => { this.agent = a.key; this.session = null; cx.notify(); },
           { icon: a.icon ? (a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14)) : null })) : [])
         .when(!Array.isArray(agents) || !agents.length, (el) => el.child(div().text_size(12.5).text_color(t.dim).child(agents === "failed" ? "Couldn't check what's installed there." : agents ? "No known agent is installed there." : "Checking what's installed…"))))
-      .when(now?.key === "claude", (el) => el.child(h_flex().id("chrome").pt(10).gap(8).items_center().cursor_pointer().on_click((_e, cx) => { this.chrome = !this.chrome; cx.notify(); })
-        .child(div().size(16).flex_none().flex().items_center().justify_center().rounded(4).border(1).border_color(this.chrome ? t.solid : t.input).bg(this.chrome ? t.solid : t.background).when(this.chrome, (x) => x.child(svg("mods/workspace-chrome/check.svg").size(11).text_color(t.solid_foreground))))
-        .child(div().text_size(12.5).text_color(this.chrome ? t.foreground : t.muted).child("Let it use Chrome")).child(div().text_size(11.5).text_color(t.dim).child("needs the Claude in Chrome extension"))))
       .child(label("Folder")).child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(field(this.folder))).when(!this.machine, (el) => el.child(button("browse", "Browse…", false, (_e, cx) => this.browse(cx)))))
       .child(v_flex().w_full().h(ROW * SHOWN + 6).pt(6).overflow_hidden()
         .children(rows.slice(top, top + SHOWN).map((path) => h_flex().id("f-" + path).w_full().h(ROW).px(10).gap(8).items_center().rounded(7).cursor_pointer().when(path === rows[this.at] || path === full, (el) => el.bg(t.selected)).hover((x) => x.bg(t.hover))

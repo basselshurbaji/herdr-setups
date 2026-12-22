@@ -278,7 +278,7 @@ export default class CoffeeBar extends View {
     return { pose, say, color, what };
   }
 
-  go(a) { if (!a.demo) run("agent.focus", { terminal: a.address }); }
+  go(a) { if (a.demo) return; run("agent.focus", { terminal: a.address }); run("coffee-bar-work.terminal"); }
 
   // ---------- the room ----------
   tall(a) { return a.status === "idle" ? 1.05 : 1.22; }
@@ -396,10 +396,8 @@ export default class CoffeeBar extends View {
   menu(a) { openOverlay({ mod: "coffee-bar-menu", kind: "popup", width: 210, props: { items: this.actions(a) } }); }
   reply(a, text) { if (!a.demo) openOverlay({ mod: "coffee-bar-reply", kind: "dialog", width: 640, height: 560, props: { terminal: a.address, title: `${this.name(a)}: ${this.label(a).session}`, quick: this.own.quickReplies, text } }); }
   pulls() { openOverlay({ mod: "coffee-bar-prs", kind: "dialog", width: 760, height: 640, props: { agents: Object.fromEntries(agents().map((a) => [this.act(a)?.pr, a.address]).filter(([url]) => url)) } }); }
-  tasks() {
-    const on = agents().map((a) => [this.facts(a).task, a.address]).filter(([x]) => x).map(([x, id]) => [x.kind === "asana" ? `asana:${x.id}` : x.url, id]);
-    openOverlay({ mod: "coffee-bar-tasks", kind: "dialog", width: 680, height: 600, props: { tracker: this.tracker, agents: Object.fromEntries(on) } });
-  }
+  /** The made-up shift, on or off. Hidden: herdr-app do coffee-bar.demo, for pictures and for trying things out. */
+  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.spots = {}; this.walking = {}; cx.notify(); }
   /** To whoever has waited longest; again for the one after. */
   next() { const all = waiting(agents()), a = all.find((x) => !x.focused); if (a) this.go(a); }
 
@@ -409,7 +407,7 @@ export default class CoffeeBar extends View {
     const a = this.list().find((x) => x.address === id);
     if (verb === "next") this.next();
     if (verb === "prs") this.pulls();
-    if (verb === "tasks") this.tasks();
+    if (verb === "demo") this.shift(cx);
     if (verb === "reply" && a) this.reply(a);
     if (verb === "ask-pr" && a) this.request(a, "pr");
     if (verb === "ask-task" && a) this.request(a, "task");
@@ -509,7 +507,6 @@ export default class CoffeeBar extends View {
     return h_flex().w_full().flex_none().gap(4).items_center().px(12).py(10).border_t(1).border_color(t.border).child(action("new", "+ New agent", () => run("coffee-bar.new"))).child(div().w(4))
       .child(h_flex().id("prs").h(34).px(9).gap(5).items_center().flex_none().rounded(8).text_color(t.muted).cursor_pointer().tooltip(reviews ? `${reviews} waiting for your review` : "Pull requests")
         .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => this.pulls()).child(svg("mods/coffee-bar-menu/pr.svg").size(16)).when(reviews > 0, (el) => el.child(div().text_size(12).child(String(reviews)))))
-      .when(!!this.tracker, (el) => el.child(icon("tasks", "coffee-bar-menu/task", "Start from a task", () => this.tasks())))
       .child(icon("search", "search", "Search or run", () => run("app.palette")))
       .child(icon("devices", "monitor", "Devices", () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320, props: { menu: "machines" } })))
       .child(icon("settings", "settings", update ? "Settings (update available)" : "Settings", () => run("app.settings"), update));
@@ -542,7 +539,7 @@ export default class CoffeeBar extends View {
         .child(h_flex().flex_1().min_w(0).gap(12).overflow_hidden().children(counts.map(([k, word, n]) => h_flex().id("n-" + k).gap(5).items_center().flex_none().when(k === "blocked" || k === "done", (el) => el.cursor_pointer().tooltip("Go to the one waiting longest").on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => this.next()))
           .child(div().w(7).h(7).rounded_full().bg(tint[k])).child(div().text_size(12).text_color(k === "blocked" ? tint[k] : t.muted).child(`${n} ${k === "blocked" && n === 1 ? "needs you" : word}`)))))
         .when(costs.length > 0, (el) => el.child(div().id("total").flex_none().text_size(12).text_color(t.muted).tooltip(`Used so far by the sessions open here, ${AT_API}`).child(money(total))))
-        .child(this.button("demo", this.demo ? "End demo" : "Demo", this.demo, t, (_e, cx) => { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.spots = {}; this.walking = {}; cx.notify(); }))
+        .when(this.demo, (el) => el.child(this.button("demo", "End demo", true, t, (_e, cx) => this.shift(cx))))
         .child(this.button("size", wide ? "Shrink" : "Expand", false, t, () => run("layout.resize", { id: "cafe", px: wide ? NORMAL : BIG }))))
       .child(h_flex().w_full().justify_center().flex_none().pt(4).child(this.scene(list, s)))
       .child(v_flex().id("tickets").flex_1().min_h(0).w_full().px(12).pt(10).pb(12).gap(6).overflow_y_scrollbar()

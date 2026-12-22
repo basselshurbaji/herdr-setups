@@ -435,11 +435,6 @@
                   "id": "panel",
                   "type": "column",
                   "hidden": true,
-                  "size": {
-                    "px": 368
-                  },
-                  "min": 280,
-                  "max": 900,
                   "children": [
                     {
                       "id": "panel-body",
@@ -450,9 +445,9 @@
                           "id": "files",
                           "type": "block",
                           "content": {
-                            "mod": "files",
+                            "mod": "coffee-bar-work",
                             "props": {
-                              "bare": true
+                              "view": "files"
                             }
                           }
                         },
@@ -460,9 +455,9 @@
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "changes",
+                            "mod": "coffee-bar-work",
                             "props": {
-                              "bare": true
+                              "view": "changes"
                             }
                           }
                         }
@@ -492,11 +487,16 @@
         },
         {
           "id": "work-bottom",
-          "type": "row",
+          "type": "block",
           "size": {
             "px": 8
           },
-          "children": []
+          "content": {
+            "mod": "coffee-bar-work",
+            "props": {
+              "part": "sync"
+            }
+          }
         }
       ]
     },

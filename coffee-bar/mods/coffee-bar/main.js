@@ -15,7 +15,7 @@ const CREW = "coffee-bar.crew"; // shared key: names outlive restarts and layout
 const GONE = 60e3;              // a terminal without an agent this long has closed it
 const NORMAL = 600, BIG = 900;  // the café column, px
 const URGENT = { blocked: 0, done: 1, working: 2, idle: 3 };
-const DOOR = { x: 9.6, y: 9.5 }, BYE = 1800; // the way out, and how long the walk there takes
+const BYE = { beam: 80, launch: 260, rise: 520, off: 1000, end: 1400 }; // going home, in ms: the light comes down, they shoot up through it (`launch` after the light starts), it goes out, all done
 const INK = "#1d1512";
 const BESIDE = [[-10, 15], [CELL.w, 15], [-20, 18]]; // where helpers stand by the barista: from its left edge, and up from its feet
 const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3 }; // how often to ask again
@@ -31,7 +31,7 @@ export default class CoffeeBar extends View {
     this.spots = {};     // terminal -> floor spot
     this.walking = {};   // terminal -> walking until (ms)
     this.aides = {};     // subagent -> [Latin, Arabic] name
-    this.leaving = {};   // terminal -> { a, who, at }: sent home, on the way out
+    this.leaving = {};   // terminal -> { a, who, spot, at, wait, phase }: sent home, on the way up
     this.sure = null;    // { id, until }: "Go home" was chosen once
     this.key = "";
     this.crew = shared(CREW) ?? {}; // terminal -> { name, arabic, look }
@@ -74,13 +74,17 @@ export default class CoffeeBar extends View {
   // Someone on the way out is no longer on shift. If the program refuses to end, they are back after 5 s.
   list() { return (this.demo ? demoAgents(Date.now()) : agents()).filter((a) => !(Date.now() - this.leaving[a.address]?.at < 5000)); }
 
-  /** Ends the agent's program and lets its barista walk out. */
-  leave(a, cx) {
-    this.leaving[a.address] = { a, who: this.who(a), at: Date.now() };
+  /** Ends the agent's program and beams its barista up. `wait` lets several go one after the other. */
+  leave(a, cx, wait = 0) {
+    const l = this.leaving[a.address] = { a, who: this.who(a), spot: this.spots[a.address], at: Date.now(), wait, phase: 0 };
     this.sure = null;
     if (!a.demo) run("terminal.kill", { terminal: a.address });
+    // Two redraws; everything between them moves natively.
+    [BYE.beam, BYE.off].forEach((ms, i) => cx.timer.after(wait + ms, (cx) => { l.phase = i + 1; cx.notify(); }));
     cx.notify();
   }
+  /** Still to be seen on the way up. Without a spot the café was never drawn. */
+  rising(l) { return !!l.spot && !!l.who && Date.now() - l.at < l.wait + BYE.end; }
 
   async read() {
     if (this.demo) return;
@@ -307,7 +311,7 @@ export default class CoffeeBar extends View {
     this.shown = shown; this.places = places; this.spots = spots; this.walking = walking;
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walking), this.sure?.until > now, Object.values(this.leaving).map((l) => [now - l.at < BYE, now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what]), this.act(a)?.steps, this.act(a)?.phase, chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.keys(walking), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -372,13 +376,25 @@ export default class CoffeeBar extends View {
         .child(div().text_size(11).whitespace_nowrap().text_color(loud ? INK : b.status === "done" ? ACT.done.color : "#eadfd2").child(b.name)).when(!!b.a, (el) => el.child(this.window(b.a, 14, theme()))); });
   }
 
-  goodbye({ a, who }, s) {
-    const id = a.address, k = s * 1.22, w = CELL.w * k, h = CELL.h * k, [x, y] = project(DOOR.x, DOOR.y), col = POSES.indexOf("walk") * 2;
-    const still = layoutOptions().animations === false, slide = (el) => el.transition("left", { duration: BYE, easing: "linear" }).transition("top", { duration: BYE, easing: "linear" });
-    const frame = (f) => { const el = div().id(`f${f}-${id}`).absolute().left(0).top(0).w(w).h(h).overflow_hidden().child(image(`${ART}barista-${who.look}.svg`).absolute().left(-(col + f) * w).top(0).w(w * POSES.length * 2).h(h));
-      return still ? el : el.loop("opacity", { from: f ? -8 : 9, to: f ? 9 : -8, period: 260, easing: "linear" }); };
-    return slide(div().id(`b-${id}`)).absolute().left(x * s - w / 2).top(y * s - h + 2 * k).w(w).h(h).child(frame(0)).when(!still, (el) => el.child(frame(1)))
-      .child(div().absolute().left(w / 2 - 45).top(-20).w(90).h(20).flex().items_center().justify_center().rounded(8).bg(INK + "f2").text_size(12).text_color("#fff4dc").whitespace_nowrap().child(layoutOptions().names === "arabic" ? "مع السلامة" : "Ma'a salama"));
+  /** Beamed up from where they stood. Phase 0 stands there, 1 is the light and the way up, 2 puts the light out. */
+  goodbye({ a, who, spot, phase }, s) {
+    const id = a.address, k = s * this.tall(a), w = CELL.w * k, h = CELL.h * k, [px, py] = project(spot.x, spot.y), x = px * s, feet = py * s + 2 * k;
+    const still = layoutOptions().animations === false, W = w * 1.5, H = feet + 3 * k, on = phase === 1, col = POSES.indexOf("done") * 2;
+    const move = (el, props, duration, easing = "ease-out", delay = 0) => props.reduce((e, p) => e.transition(p, { duration, easing, delay }), el);
+    const figure = (key, late, opacity) => move(div().id(`${key}-${id}`), ["top"], BYE.rise, "ease-in", BYE.launch + late).absolute().left((W - w) / 2).top(phase && !still ? -h - 4 : feet - h).w(w).h(h).overflow_hidden().opacity(opacity)
+      .child(image(`${ART}barista-${who.look}.svg`).absolute().left(-(col + 1) * w).top(0).w(w * POSES.length * 2).h(h));
+    // Comes down from the ceiling, and closes to a line when it goes out.
+    const light = (key, wide, color) => { const now = phase === 2 ? 0 : wide;
+      return move(move(div().id(`${key}-${id}`), ["height"], 200, "ease-in"), ["left", "width"], 240, "ease-in").absolute().left((W - now) / 2).top(0).w(now).h(phase ? feet : 0).bg(color); };
+    const pad = (key, wide, tall, color) => move(div().id(`${key}-${id}`), ["opacity"], 220, "ease-out", on ? 140 : 0).absolute().left((W - wide) / 2).top(feet - tall / 2 - k).w(wide).h(tall).rounded_full().bg(color).opacity(on ? 1 : 0);
+    const spark = ([at, up, late], i) => move(div().id(`g${i}-${id}`), ["top"], 620, "ease-in", 200 + late).absolute().left(W * at).top(phase ? -3 * k : feet + 3 * k).w(1.4 * k).h(up * k).bg("#fff4dc");
+    return div().id(`bye-${id}`).absolute().left(x - W / 2).top(0).w(W).h(H)
+      .child(div().absolute().left(0).top(0).w(W).h(H).overflow_hidden()
+        .when(!still, (el) => el.child(pad("d1", W, 7 * k, "#ffe2a066")).child(pad("d2", W * 0.7, 4.5 * k, "#fff4dccc")).child(light("l1", W * 0.86, "#ffe2a04d")).child(light("l2", W * 0.56, "#fff4dc59"))
+          .children([[0.16, 4, 0], [0.8, 6, 70], [0.3, 3, 150], [0.68, 4, 220]].map(spark)).child(figure("e2", 110, 0.25)).child(figure("e1", 55, 0.45)))
+        .child(figure("e0", 0, 1)))
+      .child(move(div().id(`m-${id}`), ["opacity"], 300).absolute().left(W / 2 - 45).top(Math.max(0, feet - h - 20)).w(90).h(20).flex().items_center().justify_center().rounded(8).bg(INK + "f2").text_size(12).text_color("#fff4dc").whitespace_nowrap().opacity(phase === 2 ? 0 : 1)
+        .child(layoutOptions().names === "arabic" ? "مع السلامة" : "Ma'a salama"));
   }
 
   scene(list, s) {
@@ -392,7 +408,7 @@ export default class CoffeeBar extends View {
       .when(!night, (el) => el.child(full("sun"))).when(open, (el) => el.child(full("bulbs")))
       .children(["build", "gather", "order", "check", "serve"].filter((z) => lit.has(z)).map((z) => full("lit-" + z)))
       .children(busy.map((a) => this.barista(a, s))).child(full("lounge")).children(off.map((a) => this.barista(a, s)))
-      .children(Object.values(this.leaving).filter((l) => Date.now() - l.at < BYE).map((l) => this.goodbye(l, s))).children(this.tags(list, s));
+      .children(Object.values(this.leaving).filter((l) => this.rising(l)).map((l) => this.goodbye(l, s))).children(this.tags(list, s));
   }
 
   // ---------- the tickets ----------
@@ -463,7 +479,7 @@ export default class CoffeeBar extends View {
     if (verb === "front" && a) this.front(a, cx);
     if (verb === "open" && /^https?:\/\//.test(id)) this.open(id);
     // Anyone who went back to work since the list was made stays.
-    if (verb === "leave-all") for (const x of this.list()) if (x.status === "idle" && id.split(",").includes(x.address)) this.leave(x, cx);
+    if (verb === "leave-all") this.list().filter((x) => x.status === "idle" && id.split(",").includes(x.address)).forEach((x, i) => this.leave(x, cx, Math.min(i * 160, 1600)));
     if (verb === "leave") { this.sure = { id, until: Date.now() + 8000 }; cx.notify(); }
   }
 

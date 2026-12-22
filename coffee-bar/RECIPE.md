@@ -21,7 +21,7 @@ The café column, top to bottom:
    long; session and repo; tool icons and three dots; a to-do progress bar; a strip of the last 15 minutes; small chips for PR, task, uncommitted
    files, context size, cost and preview.
 4. **Off duty:** idle agents as one-line rows. **Other spaces:** spaces without an agent.
-5. **Footer**, always visible: a wide **+ New agent** button, then pull requests with a count, search, devices, settings.
+5. **Footer**, always visible: a wide **+ New agent or terminal** button, then pull requests with a count, search, devices, settings.
 
 | State | Colour | Pose and place |
 |---|---|---|
@@ -49,7 +49,7 @@ The café column, top to bottom:
   dots hold the same actions and **Go home**, which asks once more and then ends the program.
 - **Files and Changes** take the terminal's place at full size: list on the left, file or diff on the right, a Terminal / Files / Changes switch on top.
   An invisible copy of `coffee-bar-work` in the 8px strip under the sheet hides `main` while `panel` shows, since the tab row only toggles `panel`.
-- **Dialogs:** New agent (device, program, folder, earlier Claude sessions, first task), Reply (the end of the agent's screen, its choices as buttons, or
+- **Dialogs:** New agent (device, agent or a plain terminal, folder, earlier Claude sessions, first task), Reply (the end of the agent's screen, its choices as buttons, or
   a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), and Going home (close agents idle for a day or whose PR is merged).
 - **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes.
 - **Outside Herdr:** the Dock icon counts agents that need you, and alerts also become system notifications. One setting turns both off.

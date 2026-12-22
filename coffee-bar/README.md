@@ -58,11 +58,12 @@ the Claude Code hook; other agents simply say "Working".
   are read from hyperfine and `go test -bench` only.
 - A stage stays on for at least 3 seconds, so nobody twitches between stations.
 
-## New agent
+## New agent or terminal
 
-**+ New agent** at the bottom of the café asks for the device (this computer or a machine you added to Herdr), which of the
+**+ New agent or terminal** at the bottom of the café asks for the device (this computer or a machine you added to Herdr), which of the
 agents installed there, the folder, and a first task if you have one. Type to search your recent folders and the ones
 beside them, or type a path. If the folder already has a space the agent opens there as a tab, otherwise in a new space.
+Choose **Terminal** instead of an agent for a plain shell in that folder, on any of the devices.
 
 For Claude Code it also lists the folder's earlier sessions, from the terminal or the Claude desktop app. Pick one to
 carry on with it. If it's still open somewhere else, it is closed there first (the dialog says so before you press),

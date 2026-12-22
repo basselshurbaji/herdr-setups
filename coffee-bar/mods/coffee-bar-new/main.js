@@ -9,6 +9,8 @@ const ROW = 30, SHOWN = 4;
 const since = (ms) => { const m = Math.floor(ms / 6e4); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
 const LIST = 'cd -- "$1" && ls -1Ap | grep "/$" | head -500';
 
+const TERMINAL = { key: "terminal", name: "Terminal" }; // a plain shell, offered beside the agents; not remembered as the last choice
+
 export default class CoffeeBarNew extends View {
   init(_props, cx) {
     const pane = panes().find((p) => p.focused), space = spaces().find((s) => s.active);
@@ -45,7 +47,7 @@ export default class CoffeeBarNew extends View {
 
   /** Switches to a device, with a folder that exists there. */
   use(machine, cx, folder) {
-    this.machine = machine; this.error = ""; this.query = ""; this.at = -1; this.agent = this.last().agent ?? "claude";
+    this.machine = machine; this.error = ""; this.query = ""; this.at = -1; if (this.agent !== TERMINAL.key) this.agent = this.last().agent ?? "claude";
     this.set(folder || this.recent()[0] || "~");
     this.fetch(cx);
   }
@@ -106,20 +108,20 @@ export default class CoffeeBarNew extends View {
   /** What the main button will do, and a word about it. */
   plan(space, full) {
     const s = this.session, where = space ? `Opens as a new tab in ${space.name}` : full ? "Opens in a new space" : "";
-    if (!s) return ["Start", where];
+    if (!s) return [this.agent === TERMINAL.key ? "Open" : "Start", where];
     if (this.open(s)) return ["Go to it", "Already open in Herdr."];
     if (!s.pid) return ["Resume", where];
     const there = s.app ? "in the Claude app" : "in the other terminal";
     return s.busy ? ["Stop and move", `It's working ${there} now. Moving it stops that.`] : ["Move here", `Closes it ${there}, then opens it here.`];
   }
 
-  picked() { const all = this.agents[this.on]; return Array.isArray(all) ? all.find((a) => a.key === this.agent) ?? all[0] : null; }
+  picked() { if (this.agent === TERMINAL.key) return TERMINAL; const all = this.agents[this.on]; return Array.isArray(all) ? all.find((a) => a.key === this.agent) ?? all[0] : null; }
   /** An open space for that folder takes the agent as a new tab. */
   space(folder) { return spaces().find((s) => s.machine === this.machine && s.folder === folder); }
   device() { return this.machine ?? "this computer"; }
 
   start(cx) {
-    const agent = this.picked(), folder = expand(this.folder.value(), this.home), machine = this.machine, on = this.on, first = this.task.value().trim(), s = this.session, there = this.open(s);
+    const agent = this.picked(), folder = expand(this.folder.value(), this.home), machine = this.machine, on = this.on, first = agent === TERMINAL ? "" : this.task.value().trim(), s = this.session, there = this.open(s);
     if (this.busy) return;
     if (there) { closeOverlay(props()?.overlay); return run("agent.focus", { terminal: there }); }
     this.error = !agent ? "No agent to start on this device." : !folder ? "Choose a folder from the list, or type a path that starts with / or ~." : "";
@@ -142,8 +144,8 @@ export default class CoffeeBarNew extends View {
       this.busy = false;
       if (this.error) return cx.notify();
       const old = shared(LAST) ?? {};
-      setShared(LAST, { ...old, [on]: { agent: agent.key, folders: [folder, ...(old[on]?.folders ?? []).filter((f) => f !== folder)].slice(0, 8) } });
-      const what = { folder, argv: [...agent.run, ...(s ? ["--resume", s.id] : [])], ...(first ? { task: first } : {}) }, space = this.space(folder);
+      setShared(LAST, { ...old, [on]: { agent: agent === TERMINAL ? old[on]?.agent : agent.key, folders: [folder, ...(old[on]?.folders ?? []).filter((f) => f !== folder)].slice(0, 8) } });
+      const what = { folder, ...(agent === TERMINAL ? {} : { argv: [...agent.run, ...(s ? ["--resume", s.id] : [])] }), ...(first ? { task: first } : {}) }, space = this.space(folder);
       closeOverlay(props()?.overlay);
       if (space) run("tab.new", { space: space.id, ...what }); else run("space.new", { machine: on, ...what });
     });
@@ -191,15 +193,16 @@ export default class CoffeeBarNew extends View {
     const looking = !rows.length && (this.query.trim() ? "No folder like that yet. A path can start with / or ~." : "Search, or type a path that starts with / or ~.");
     const top = Math.max(0, Math.min(this.at - SHOWN + 2, rows.length - SHOWN)); // the highlighted one always among them
     return v_flex().id("new-agent").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx)).w_full().min_h(0).p(18).bg(t.popover).text_color(t.foreground)
-      .child(div().text_size(15).font_semibold().child("New agent"))
+      .child(div().text_size(15).font_semibold().child(now === TERMINAL ? "New terminal" : "New agent"))
       .when(devices.length > 1, (el) => el.child(label("Device")).child(h_flex().flex_wrap().gap(6).children(devices.map((m) => {
         const off = !!m.name && m.layout !== "ready";
         return this.chip("d-" + (m.name ?? ""), (m.name ?? "This computer") + (off ? (m.layout === "loading" ? " (connecting)" : " (offline)") : ""), m.name === this.machine, t, (_e, cx) => { if (m.name !== this.machine) { this.use(m.name, cx); cx.notify(); } }, { off });
       }))))
-      .child(label("Agent")).child(h_flex().flex_wrap().gap(6).min_h(30).items_center()
+      .child(label("Agent or terminal")).child(h_flex().flex_wrap().gap(6).min_h(30).items_center()
         .children(Array.isArray(agents) ? agents.map((a) => this.chip("a-" + a.key, a.name, a.key === now?.key, t, (_e, cx) => { this.agent = a.key; this.session = null; cx.notify(); },
           { icon: a.icon ? (a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14)) : null })) : [])
-        .when(!Array.isArray(agents) || !agents.length, (el) => el.child(div().text_size(12.5).text_color(t.dim).child(agents === "failed" ? "Couldn't check what's installed there." : agents ? "No known agent is installed there." : "Checking what's installed…"))))
+        .when(!Array.isArray(agents) || !agents.length, (el) => el.child(div().text_size(12.5).text_color(t.dim).child(agents === "failed" ? "Couldn't check what's installed there." : agents ? "No known agent is installed there." : "Checking what's installed…")))
+        .child(this.chip("a-terminal", TERMINAL.name, now === TERMINAL, t, (_e, cx) => { this.agent = TERMINAL.key; this.session = null; this.error = ""; cx.notify(); }, { icon: svg("mods/workspace-chrome/terminal.svg").size(14).text_color(t.muted) })))
       .child(label("Folder")).child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(field(this.folder))).when(!this.machine, (el) => el.child(button("browse", "Browse…", false, (_e, cx) => this.browse(cx)))))
       .child(v_flex().w_full().h(ROW * SHOWN + 6).pt(6).overflow_hidden()
         .children(rows.slice(top, top + SHOWN).map((path) => h_flex().id("f-" + path).w_full().h(ROW).px(10).gap(8).items_center().rounded(7).cursor_pointer().when(path === rows[this.at] || path === full, (el) => el.bg(t.selected)).hover((x) => x.bg(t.hover))
@@ -207,7 +210,7 @@ export default class CoffeeBarNew extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(tilde(parent(path), this.home)))))
         .when(!!looking, (el) => el.child(div().px(10).pt(6).text_size(12.5).text_color(t.dim).child(looking))))
       .when(now?.key === "claude", (el) => el.child(label("Session")).child(this.history(t, full)))
-      .child(label(this.session ? "Next message" : "First task")).child(field(this.task))
+      .when(now !== TERMINAL, (el) => el.child(label(this.session ? "Next message" : "First task")).child(field(this.task)))
       .child(h_flex().pt(18).gap(8).items_center()
         .child(div().flex_1().min_w(0).text_size(12).text_color(this.error ? t.blocked ?? "#ff7a5c" : t.dim).child(this.error || word))
         .child(button("cancel", "Cancel", false, () => closeOverlay(props()?.overlay)))

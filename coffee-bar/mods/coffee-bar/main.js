@@ -504,7 +504,7 @@ export default class CoffeeBar extends View {
     const icon = (id, name, tip, click, dot) => h_flex().id(id).relative().w(34).h(34).items_center().justify_center().flex_none().rounded(8).text_color(t.muted).cursor_pointer().tooltip(tip)
       .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(click).child(svg(name.includes("/") ? `mods/${name}.svg` : `mods/workspace-chrome/${name}.svg`).size(16)).when(!!dot, (el) => el.child(div().absolute().top(6).right(6).size(5).rounded_full().bg(t.accent)));
     const { app, mode } = updates(), update = app.ready || (app.available && !(mode === "auto" && app.downloading));
-    return h_flex().w_full().flex_none().gap(4).items_center().px(12).py(10).border_t(1).border_color(t.border).child(action("new", "+ New agent", () => run("coffee-bar.new"))).child(div().w(4))
+    return h_flex().w_full().flex_none().gap(4).items_center().px(12).py(10).border_t(1).border_color(t.border).child(action("new", "+ New agent or terminal", () => run("coffee-bar.new"))).child(div().w(4))
       .child(h_flex().id("prs").h(34).px(9).gap(5).items_center().flex_none().rounded(8).text_color(t.muted).cursor_pointer().tooltip(reviews ? `${reviews} waiting for your review` : "Pull requests")
         .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => this.pulls()).child(svg("mods/coffee-bar-menu/pr.svg").size(16)).when(reviews > 0, (el) => el.child(div().text_size(12).child(String(reviews)))))
       .child(icon("search", "search", "Search or run", () => run("app.palette")))

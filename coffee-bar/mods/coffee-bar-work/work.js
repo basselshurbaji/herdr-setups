@@ -57,3 +57,6 @@ export function tree(paths, open, words = "") {
 }
 /** The folders above a path, so it can be shown in the tree. */
 export const above = (path) => path.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"));
+
+/** What the terminal's tab is called: its agent ("Claude"), or "Terminal" for a shell. */
+export const called = (program) => (program?.agent && program.name ? program.name.replace(/ Code$/, "") : "Terminal");

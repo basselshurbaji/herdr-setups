@@ -1,17 +1,17 @@
 // The agent's files and changes in full, in place of its terminal. Props: { view: "files" | "changes" } for a view,
-// { part: "sync" } for an invisible copy that is always there: it swaps the terminal and the view, and takes the commands
-// coffee-bar-work.files, .changes and .terminal. The layout has nodes "main" (the terminals), "panel" and in it the stack "panel-body".
+// { part: "bar" } for the same Claude / Files / Changes switch above the terminals, { part: "sync" } for an invisible copy that is always there: it swaps the terminal and the view, and takes the commands
+// coffee-bar-work.files, .changes and .terminal, and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, Editor, EditorState } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand } from "herdr";
-import { EMPTY, LINES, numstat, changed, grouped, diffRows, freshRows, tree, above } from "./work.js";
+import { spaces, panes, agents, focused, exec, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand, openOverlay, closeOverlay, shared, setShared } from "herdr";
+import { EMPTY, LINES, numstat, changed, grouped, diffRows, freshRows, tree, above, called } from "./work.js";
 
 const MARK = { A: "#93b56e", D: "#e2694f", U: "#ff7a5c", M: "#e8b45a" }, SAY = { A: "Added", D: "Deleted", U: "Conflict", M: "Changed" };
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", py: "python", rs: "rust", sh: "bash", zsh: "bash", md: "markdown" };
 const GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"]; // reads that write nothing
 const ROW = 28;
 const find = (node, id) => (!node ? null : node.id === id ? node : (node.children ?? []).reduce((hit, c) => hit ?? find(c, id), null));
-const jump = (globalThis.coffeeBarWork ??= {}); // { file }: what the Files view should open next
+const jump = (globalThis.coffeeBarWork ??= {}); // file, spot: what the Files view should open next, and where in it; here: the file shown; overlay: the search
 
 export const go = (view) => {
   if (!view || view === "terminal") { run("layout.show", { id: "main" }); run("layout.hide", { id: "panel" }); return; }
@@ -20,11 +20,13 @@ export const go = (view) => {
 
 export default class CoffeeBarWork extends View {
   init(_props, cx) {
-    this.view = props()?.view ?? null;
+    this.view = props()?.view ?? null; this.bar = props()?.part === "bar";
+    if (this.bar) return;
     if (!this.view) {
       if (checking()) return;
       cx.timer.every(250, (cx) => this.sync(cx)); // the tab row and Herdr's own commands change the panel too
-      cx.spawn(async () => { for (;;) { const c = await nextCommand(), l = layout(), now = find(l, "panel")?.hidden ? "terminal" : find(l, "panel-body")?.active; go(c === now ? "terminal" : c); } });
+      cx.spawn(async () => { for (;;) { const c = await nextCommand(); try { this.obey(c); } catch (e) { console.error(e); } } });
+      this.own();
       return;
     }
     this.scope = "now"; this.files = []; this.paths = []; this.open = new Set(); this.rows = []; this.wide = 0; this.pickd = null; this.code = null; this.said = ""; this.note = ""; this.at = 0; this.wait = 0;
@@ -32,8 +34,21 @@ export default class CoffeeBarWork extends View {
     this.search = InputState.new({ placeholder: "Find a file" }); this.search.on("change", (_e, cx) => cx.notify());
     this.message = InputState.new({ placeholder: "Commit message" }); this.message.on("change", (_e, cx) => cx.notify()); this.message.on("submit", (_e, cx) => this.commit(cx));
     if (checking()) return;
-    cx.timer.every(500, (cx) => this.tick(cx));
+    cx.timer.every(200, (cx) => this.tick(cx));
   }
+
+  obey(c) {
+    const l = layout(), now = find(l, "panel")?.hidden ? "terminal" : find(l, "panel-body")?.active;
+    if (c === "open") { const x = shared("coffee-bar.open"); if (x?.file) { jump.file = x.file; jump.spot = x; go("files"); } return; }
+    if (!c.startsWith("find-")) return go(c === now ? "terminal" : c);
+    const kind = c.slice(5), here = kind === "here" && now !== "terminal" ? jump.here : null, w = this.where();
+    if (jump.overlay) try { closeOverlay(jump.overlay); } catch {}
+    jump.overlay = openOverlay({ mod: "coffee-bar-find", kind: "dialog", width: 900, props: { mode: kind === "here" ? "text" : kind, ...w, only: here } });
+  }
+
+  /** The bar has Files and Changes, so Herdr's own two buttons go while this layout shows. Every layout shares that choice: close() puts it back. */
+  own() { const now = shared("workspace.panels") ?? ["files", "changes"]; if (now.length) { setShared("coffee-bar.panels", now); setShared("workspace.panels", []); } }
+  close() { if (this.view || this.bar || checking()) return; const was = shared("coffee-bar.panels"); if (was?.length && !shared("workspace.panels")?.length) setShared("workspace.panels", was); }
 
   /** Terminal or view, never both: a narrow third column helps nobody. Going to another tab shows its terminal. */
   sync(cx) {
@@ -46,8 +61,14 @@ export default class CoffeeBarWork extends View {
   }
 
   where() {
-    const s = spaces().find((x) => x.active), f = focused(), pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null, any = panes().find((p) => p.tab === s?.tabs.find((x) => x.active)?.id);
-    return { cwd: pane?.cwd || any?.cwd || f?.cwd || s?.folder || null, on: s?.machine ?? null };
+    const s = spaces().find((x) => x.active);
+    return { cwd: this.pane()?.cwd || focused()?.cwd || s?.folder || null, on: s?.machine ?? null };
+  }
+
+  /** The pane you're on; while a view has the keyboard, the shown tab's agent. */
+  pane() {
+    const tab = spaces().find((x) => x.active)?.tabs.find((x) => x.active)?.id, id = focused()?.pane, mine = panes().filter((p) => p.tab === tab);
+    return (id && panes().find((p) => p.pane === id)) || mine.find((p) => p.program?.agent) || mine[0] || null;
   }
 
   tick(cx) {
@@ -55,7 +76,7 @@ export default class CoffeeBarWork extends View {
     if (!panel || panel.hidden || body?.active !== this.view || (this.loaded && window()?.visible === false)) return;
     const w = this.where(), key = JSON.stringify(w), moved = key !== this.key;
     if (moved) { this.key = key; this.root = null; this.files = []; this.paths = []; this.open = new Set(); this.pick(null, cx); this.error = ""; this.note = ""; this.scope = "now"; this.loaded = false; this.busy = false; this.at = 0; }
-    if (this.view === "files" && jump.file && this.loaded) { const f = jump.file; jump.file = null; for (const d of above(f)) this.open.add(d); this.pick(f, cx); }
+    if (this.view === "files" && jump.file && this.loaded) { const f = jump.file; jump.file = null; for (const d of above(f)) this.open.add(d); this.search.set_value(""); this.pick(f, cx, jump.spot); jump.spot = null; }
     if (this.busy || Date.now() - this.at < this.wait) return;
     this.busy = true; const began = Date.now();
     cx.spawn(async (cx) => {
@@ -96,10 +117,25 @@ export default class CoffeeBarWork extends View {
   }
 
   /** Shows a file: its diff, or its text. */
-  pick(path, cx) {
+  pick(path, cx, spot) {
+    if (path) { jump.here = path; if (this.view === "files") this.remember(path); }
     this.pickd = path; this.rows = []; this.said = ""; this.code?.release(); this.code = null;
-    if (path) cx.spawn(async (cx) => { try { await this.read(path); } catch { if (this.pickd === path) this.said = "Can't show this file: it's too large or can't be read."; } cx.notify(); });
+    if (path) cx.spawn(async (cx) => { try { await this.read(path); if (spot?.line && this.code && this.pickd === path) this.show(spot, cx); } catch { if (this.pickd === path) this.said = "Can't show this file: it's too large or can't be read."; } cx.notify(); });
     cx.notify();
+  }
+
+  /** Selects what was searched for, which scrolls to it once the editor has been laid out. */
+  show(spot, cx) {
+    const code = this.code, lines = code.value().split("\n"), start = lines.slice(0, spot.line - 1).reduce((n, l) => n + l.length + 1, 0) + (spot.col ?? 0), end = start + (spot.len || Math.max(0, (lines[spot.line - 1]?.length ?? 0) - (spot.col ?? 0)));
+    const below = lines.slice(0, spot.line + 11).reduce((n, l) => n + l.length + 1, 0), last = code.value().length; // seen first, so the match isn't left on the bottom edge
+    code.focus(); code.set_selected_range({ start: Math.min(below, last), end: Math.min(below, last) });
+    for (const [ms, from] of [[120, end], [300, start]]) cx.timer.after(ms, () => { if (this.code === code) code.set_selected_range({ start: from, end }); }); // its end first, so a match far to the right is seen whole
+  }
+
+  /** Files opened lately, per repo, for the search. */
+  remember(path) {
+    const key = `${this.on ?? ""}:${this.root}`, { [key]: mine = [], ...rest } = shared("coffee-bar.recent") ?? {};
+    if (mine[0] !== path) setShared("coffee-bar.recent", { ...Object.fromEntries(Object.entries(rest).slice(-19)), [key]: [path, ...mine.filter((p) => p !== path)].slice(0, 30) });
   }
 
   async read(path) {
@@ -140,16 +176,34 @@ export default class CoffeeBarWork extends View {
   }
   items() { return this.view === "files" ? tree(this.paths, this.open, this.search.value()) : grouped(this.files); }
 
+  /** Claude / Files / Changes: the same three, in the same place, over the terminals and over the views. */
+  tabs(t) {
+    const now = this.view ?? "terminal", n = this.view === "changes" ? this.files.length : 0;
+    return [["terminal", called(this.pane()?.program)], ["files", "Files"], ["changes", n ? `Changes ${n}` : "Changes"]].map(([id, label]) => { const on = id === now;
+      return h_flex().id("v-" + id).h(26).px(11).items_center().flex_none().rounded(6).text_size(12.5).bg(on ? t.selected : t.background).text_color(on ? t.foreground : t.muted).cursor_pointer().hover((x) => x.bg(t.hover)).on_click(() => go(id)).child(label); });
+  }
+
+  strip(t, note, more) {
+    return h_flex().w_full().h(44).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border).bg(t.background).children(this.tabs(t))
+      .child(div().flex_1().min_w(0).truncate().px(10).text_size(12).text_color(t.dim).child(note.filter(Boolean).join(" · ")))
+      .child(h_flex().id("find").size(28).flex_none().items_center().justify_center().rounded(6).text_color(t.muted).cursor_pointer().tooltip("Search files and text").hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => run("coffee-bar-work.find-text")).child(svg("mods/workspace-chrome/search.svg").size(15))).when(!more, (el) => el.child(this.fold(t)));
+  }
+
+  /** Hides or shows the café. While it's away, a dot tells that someone needs you, or is ready. */
+  fold(t) {
+    const cafe = find(layout(), "cafe"), all = cafe?.hidden ? agents().map((a) => a.status) : [], dot = all.includes("blocked") ? t.blocked : all.includes("done") ? t.done : null;
+    return h_flex().id("fold").relative().size(28).flex_none().items_center().justify_center().rounded(6).text_color(t.muted).cursor_pointer().tooltip(cafe?.hidden ? "Show the café" : "Hide the café").hover((x) => x.bg(t.hover).text_color(t.foreground))
+      .on_click(() => run("layout.toggle", { id: "cafe" })).child(svg("mods/workspace-chrome/panel-right.svg").size(15)).when(!!dot, (el) => el.child(div().absolute().top(4).right(4).size(6).rounded_full().bg(dot)));
+  }
+
   header(t) {
     const add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
-    const tab = (id, label) => { const on = id === this.view; return h_flex().id("v-" + id).h(26).px(11).items_center().flex_none().rounded(6).text_size(12.5).bg(on ? t.selected : t.background).text_color(on ? t.foreground : t.muted).cursor_pointer().hover((x) => x.bg(t.hover)).on_click(() => go(id)).child(label); };
     const scope = (id, label, tip) => { const on = id === this.scope; return h_flex().id("s-" + id).h(24).px(9).items_center().flex_none().rounded(6).border(1).border_color(on ? t.accent : t.border).text_size(12).text_color(on ? t.foreground : t.muted).cursor_pointer().tooltip(tip).hover((x) => x.bg(t.hover))
       .on_click((_e, cx) => { this.scope = id; this.at = 0; this.wait = 0; this.pick(null, cx); }).child(label); };
-    return h_flex().w_full().h(44).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border)
-      .child(tab("terminal", "Terminal")).child(tab("files", "Files")).child(tab("changes", this.view === "changes" && this.files.length ? `Changes ${this.files.length}` : "Changes"))
-      .child(div().flex_1().min_w(0).truncate().px(10).text_size(12).text_color(t.dim).child([this.root?.split("/").pop(), this.branch].filter(Boolean).join(" · ")))
+    return this.strip(t, [this.root?.split("/").pop(), this.branch], true)
       .when(this.view === "changes" && !!this.base, (el) => el.child(scope("now", "Uncommitted", "Not committed yet")).child(scope("branch", "Whole branch", "Everything since the branch began, committed or not")))
-      .when(this.view === "changes" && this.files.length > 0, (el) => el.child(h_flex().flex_none().pl(8).gap(7).text_size(12).child(div().text_color(MARK.A).child(`+${add}`)).child(div().text_color(MARK.D).child(`−${del}`))));
+      .when(this.view === "changes" && this.files.length > 0, (el) => el.child(h_flex().flex_none().pl(8).gap(7).text_size(12).child(div().text_color(MARK.A).child(`+${add}`)).child(div().text_color(MARK.D).child(`−${del}`))))
+      .child(this.fold(t));
   }
 
   /** The list on the left. */
@@ -195,6 +249,7 @@ export default class CoffeeBarWork extends View {
   }
 
   render(cx) {
+    if (this.bar) { const p = this.pane(); return this.strip(theme(), [p?.cwd?.split("/").pop(), p?.branch]); }
     if (!this.view) { this.sync(cx); return div().size_full(); }
     const t = theme(), can = !!this.message.value().trim() && !this.committing, none = this.view === "changes" ? !this.files.length : !this.paths.length;
     const W = Math.round(Math.max(180, Math.min(320, ((this.width ?? 900) / settings().zoom) * 0.3)));

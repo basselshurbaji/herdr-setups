@@ -52,8 +52,10 @@ The café column, top to bottom:
 - **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
   front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three
   dots hold the same actions and **Go home**, which asks once more and then ends the program.
-- **Files and Changes** take the terminal's place at full size: list on the left, file or diff on the right, a Terminal / Files / Changes switch on top.
+- **Files and Changes** take the terminal's place at full size: list on the left, file or diff on the right, a Claude / Files / Changes switch on top.
+  The same switch is always above the terminal (`work-bar`), so nothing moves when you change. Its first tab is named after the agent. Its last button hides and shows the café. Pane headers show only when a tab is split.
   An invisible copy of `coffee-bar-work` in the 8px strip under the sheet hides `main` while `panel` shows, since the tab row only toggles `panel`.
+- **Search** (`coffee-bar-find`): one dialog with Files, Text and Recent, results above a preview, on the JetBrains keys. `coffee-bar-work` opens it and shows the chosen line.
 - **Dialogs:** New agent (device, agent or a plain terminal, folder, earlier Claude sessions; no folder is preselected), Reply (the end of the agent's screen, its choices as buttons, or
   a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), and Going home (close agents idle for a day or whose PR is merged).
 - **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes.
@@ -64,7 +66,7 @@ The café column, top to bottom:
 - **Layout** `layouts/coffee-bar.json`: Herdr's `main` layout (`sheet-side`, `sheet-tabs`, `sheet-pane`) with a hidden sidebar and one
   more column, block `cafe`, mod `coffee-bar`. `toast` is `coffee-bar-toast`. Options: animations, names, alerts, tracker, and `main`'s own.
 - **Theme** `themes/coffee-bar.json`.
-- **Mods:** `coffee-bar` (room, tickets, footer), `coffee-bar-menu`, `coffee-bar-new`, `coffee-bar-reply`, `coffee-bar-prs`, `coffee-bar-tidy`, `coffee-bar-work`,
+- **Mods:** `coffee-bar` (room, tickets, footer), `coffee-bar-menu`, `coffee-bar-new`, `coffee-bar-reply`, `coffee-bar-prs`, `coffee-bar-tidy`, `coffee-bar-work`, `coffee-bar-find`,
   `coffee-bar-toast`. Dialogs use `"place": "none"` and open with `openOverlay` or `mod.open`. Props: `coffee-bar` takes `{demo}`,
   `coffee-bar-reply` `{terminal, title, quick, text}`, `coffee-bar-tidy` `{items, command}`.
 - **Inside `coffee-bar`:** `logic.js` (poses and places), `names.js`, `facts.js` (git, GitHub, Asana), `trackers.js` (task links and requests), `tools.js`

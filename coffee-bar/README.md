@@ -23,7 +23,7 @@ started afterwards show their stages. `tools/install.py --remove` takes everythi
 
 `--keys` adds these to `~/.config/herdr-app/keys.json` (backed up first, keys you already use are kept). They work in
 this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to the agent that has waited longest, ctrl-shift-r
-replies to it, ctrl-shift-p opens your pull requests, ctrl-shift-e the files and ctrl-shift-g the changes. For a made-up shift to look at, run
+replies to it, ctrl-shift-p opens your pull requests, ctrl-shift-e the files and ctrl-shift-g the changes. The search keys are under [Search](#search). For a made-up shift to look at, run
 `herdr-app do coffee-bar.demo`, and again to end it.
 
 ## How far along they are
@@ -98,12 +98,30 @@ The button beside each one continues the work:
 
 ## Files and changes
 
-**Files** and **Changes** above the terminal open in its place, at full size beside the café, for the folder of the agent you're on. Pressing the button again,
-**Terminal**, Escape, a ticket or a tab brings the terminal back.
+**Claude / Files / Changes** is always above the terminal. Files and Changes open in the terminal's place, at full size beside the café, for the folder of
+the agent you're on. The first one is named after the agent, or **Terminal** for a plain shell. Pressing it, Escape, a ticket or a tab brings the terminal back.
 
 - **Changes** lists what's not committed by folder, with the diff beside it. On a branch, **Whole branch** shows everything since it began, also what
   the agent has committed. The arrow keys go through the files. You can commit everything from the bottom line.
 - **Files** has the tree and a search; files git ignores are left out. **Whole file** and **See changes** go from one to the other.
+
+The last button of that bar, or ctrl-shift-c, hides the café and brings it back. While it's hidden, a dot there means an agent needs you or is ready.
+
+Herdr's own Files and Changes buttons, at the end of the tab row, are hidden while this layout shows. Other layouts keep them.
+
+## Search
+
+The magnifier above the terminal, or the keys of JetBrains editors (added by `--keys`, for macOS):
+
+| Key | Finds |
+|---|---|
+| cmd-shift-o | **Files** by name: part of it, first letters (`UPV` for `UserProfileView.ts`), a path, or `name:42` for a line |
+| cmd-shift-f | **Text** in files, with match case, whole words, regular expressions, and only some files (`*.js`, `!test`) |
+| cmd-e | **Recent** files, then those with uncommitted changes |
+| cmd-f | Text in the file you're looking at, once you've clicked in Files or Changes. In a terminal it's Herdr's own search |
+
+Arrow keys choose, with a preview below; Enter opens the file at that line; Tab goes to the next kind. It searches the repo of the agent you're
+on, also on other machines, with `git grep`: new files count, ignored ones don't. Shift twice can't be bound in Herdr.
 
 ## Going home
 
@@ -191,6 +209,7 @@ The parts are separate mods. These work in any Herdr layout, without the café:
 | `coffee-bar-reply` | `mod.open {"name":"coffee-bar-reply"}` for whoever has waited longest, or props `{terminal, title, quick}` |
 | `coffee-bar-toast` | `"toast": "coffee-bar-toast"` in a layout |
 | `coffee-bar-work` | A layout with nodes `main`, `panel` and `panel-body` like this one's; see the top of its `main.js` |
+| `coffee-bar-find` | `coffee-bar-work`, which opens it and shows what you choose |
 | `coffee-bar-tidy` | `openOverlay` with props `{items, command}` |
 | `coffee-bar-new` | `mod.open {"name":"coffee-bar-new"}` |
 

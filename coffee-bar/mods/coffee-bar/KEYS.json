@@ -5,6 +5,12 @@
     "ctrl-shift-r": "mod.open:coffee-bar-reply",
     "ctrl-shift-p": "coffee-bar.prs",
     "ctrl-shift-e": "coffee-bar-work.files",
-    "ctrl-shift-g": "coffee-bar-work.changes"
+    "ctrl-shift-g": "coffee-bar-work.changes",
+    "cmd-shift-o": "coffee-bar-work.find-files",
+    "cmd-shift-f": "coffee-bar-work.find-text",
+    "cmd-e": "coffee-bar-work.find-recent"
+  },
+  "mod:coffee-bar-work": {
+    "cmd-f": "coffee-bar-work.find-here"
   }
 }

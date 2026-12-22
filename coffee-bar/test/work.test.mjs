@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
-import { numstat, changed, grouped, diffRows, freshRows, tree, above } from "../mods/coffee-bar-work/work.js";
+import { numstat, changed, grouped, diffRows, freshRows, tree, above, called } from "../mods/coffee-bar-work/work.js";
 test("what changed", () => { const s = numstat("3\t1\ta/x.js\0-\t-\tlogo.png\0"), l = changed("M\0a/x.js\0A\0logo.png\0D\0b.js\0M\0c.js\0", s, " M a/x.js\0?? a/new file.js\0UU c.js\0");
   assert.deepEqual(l.map((f) => [f.path, f.mark, f.add, f.del]), [["a/new file.js", "A", 0, 0], ["a/x.js", "M", 3, 1], ["b.js", "D", 0, 0], ["c.js", "U", 0, 0], ["logo.png", "A", 0, 0]]); assert.equal(l[4].binary, true); assert.equal(l[0].fresh, true); assert.deepEqual(changed("", {}, ""), []);
   assert.deepEqual(grouped(l).map((x) => x.name ?? `[${x.dir}]`), ["b.js", "c.js", "logo.png", "[a]", "new file.js", "x.js"]); });
@@ -8,4 +8,7 @@ test("a diff has both line numbers", () => { const r = diffRows("diff --git a b\
 test("the tree", () => { const p = ["src/b.js", "src/lib/a.js", "README.md", "docs/x.md"], n = (o, w) => tree(p, new Set(o), w).map((x) => " ".repeat(x.depth) + x.name);
   assert.deepEqual(n([]), ["docs", "src", "README.md"]); assert.deepEqual(n(["src", "src/lib"]), ["docs", "src", " lib", "  a.js", " b.js", "README.md"]); assert.deepEqual(n([], "SRC .js"), ["src/b.js", "src/lib/a.js"]); assert.deepEqual(above("src/lib/a.js"), ["src", "src/lib"]); assert.deepEqual(above("a"), []); });
 test("the layout has what the view needs", () => { const all = [], walk = (n) => { all.push(n); (n.children ?? []).forEach(walk); }; walk(JSON.parse(readFileSync(new URL("../layouts/coffee-bar.json", import.meta.url), "utf8"))); const by = (id) => all.find((n) => n.id === id);
-  assert.equal(by("panel").hidden, true); assert.equal(by("panel").size, undefined); assert.deepEqual(by("panel-body").children.map((c) => [c.id, c.content.props.view]), [["files", "files"], ["changes", "changes"]]); assert.ok(by("main") && by("work-bottom").content); });
+  assert.equal(by("panel").hidden, true); assert.equal(by("panel").size, undefined); assert.deepEqual(by("panel-body").children.map((c) => [c.id, c.content.props.view]), [["files", "files"], ["changes", "changes"]]); assert.ok(by("work-bottom").content);
+  assert.deepEqual(by("main").children.map((c) => c.id), ["work-top", "terminals"]); assert.equal(by("work-bar").content.props.part, "bar"); assert.equal(by("terminals").content.tab, "active");
+  for (const set of Object.values(by("root").options.pane_gaps.set)) { for (const id of Object.keys(set)) assert.ok(by(id), id); assert.ok(by("terminals").content.pane && set.terminals.content.pane); } });
+test("the terminal's tab is called after its agent", () => { assert.equal(called({ agent: true, name: "Claude Code" }), "Claude"); assert.equal(called({ agent: true, name: "Codex" }), "Codex"); assert.equal(called({ shell: true, name: "zsh" }), "Terminal"); assert.equal(called(null), "Terminal"); });

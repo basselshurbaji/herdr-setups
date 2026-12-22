@@ -1,1 +1,6 @@
-{ "place": "none", "title": "Files and changes" }
+{ "place": "none", "title": "Files and changes",
+  "palette": [
+    { "title": "Go to file", "command": "coffee-bar-work.find-files", "words": "open search find name" },
+    { "title": "Find in files", "command": "coffee-bar-work.find-text", "words": "search text grep" },
+    { "title": "Recent files", "command": "coffee-bar-work.find-recent", "words": "open last" }
+  ] }

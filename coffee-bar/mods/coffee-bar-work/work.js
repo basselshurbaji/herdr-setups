@@ -60,3 +60,14 @@ export const above = (path) => path.split("/").slice(0, -1).map((_, i, all) => a
 
 /** What the terminal's tab is called: its agent ("Claude"), or "Terminal" for a shell. */
 export const called = (program) => (program?.agent && program.name ? program.name.replace(/ Code$/, "") : "Terminal");
+
+/** Markdown to show: the settings some files begin with (front matter) as a block of code, not as a heading. */
+export const prose = (text) => text.replace(/^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?=\r?\n|$)/, (_all, head) => "```yaml\n" + head + "\n```\n");
+/** The file a link in another file goes to, from the top of the folder, or null: a web address, a place in the same file, or outside. */
+export function linked(from, url) {
+  let to = String(url).replace(/[?#].*$/, ""); try { to = decodeURIComponent(to); } catch {}
+  if (!to || /^[a-z][a-z\d+.-]*:|^\/\//i.test(to)) return null;
+  const out = to.startsWith("/") ? [] : from.split("/").slice(0, -1);
+  for (const p of to.split("/")) { if (p === "..") { if (!out.length) return null; out.pop(); } else if (p && p !== ".") out.push(p); }
+  return out.join("/") || null;
+}

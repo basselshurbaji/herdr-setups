@@ -2,14 +2,14 @@
 // { part: "bar" } for the same Claude / Files / Changes switch above the terminals, { part: "sync" } for an invisible copy that is always there: it swaps the terminal and the view, and takes the commands
 // coffee-bar-work.files, .changes, .comments and .terminal, to-comments and to-helper (stay there when the tab changes too), and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, Editor, EditorState } from "gpui-base";
+import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, Editor, EditorState, TextView } from "gpui-base";
 import { spaces, panes, agents, focused, exec, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand, openOverlay, closeOverlay, shared, setShared, layoutOptions } from "herdr";
-import { EMPTY, LINES, numstat, changed, grouped, diffRows, freshRows, tree, above, called } from "./work.js";
+import { EMPTY, LINES, numstat, changed, grouped, diffRows, freshRows, tree, above, called, prose, linked } from "./work.js";
 import * as comments from "./comments.js";
 import * as helper from "./helper.js";
 
 const MARK = { A: "#93b56e", D: "#e2694f", U: "#ff7a5c", M: "#e8b45a" }, SAY = { A: "Added", D: "Deleted", U: "Conflict", M: "Changed" };
-const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", py: "python", rs: "rust", sh: "bash", zsh: "bash", md: "markdown" };
+const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", py: "python", rs: "rust", sh: "bash", zsh: "bash", md: "markdown", markdown: "markdown" };
 const GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"]; // reads that write nothing
 const ROW = 28, SPECIAL = { comments, helper };
 // Lines added and removed since the last commit. New files count too.
@@ -33,7 +33,7 @@ export default class CoffeeBarWork extends View {
       this.own();
       return;
     }
-    this.scope = "now"; this.files = []; this.paths = []; this.open = new Set(); this.rows = []; this.wide = 0; this.pickd = null; this.code = null; this.said = ""; this.note = ""; this.at = 0; this.wait = 0;
+    this.scope = "now"; this.files = []; this.paths = []; this.open = new Set(); this.rows = []; this.wide = 0; this.pickd = null; this.code = null; this.md = null; this.raw = false; this.said = ""; this.note = ""; this.at = 0; this.wait = 0;
     this.handle = cx.focus_handle();
     SPECIAL[this.view]?.init(this, cx);
     this.search = InputState.new({ placeholder: "Find a file" }); this.search.on("change", (_e, cx) => cx.notify());
@@ -146,7 +146,7 @@ export default class CoffeeBarWork extends View {
   /** Shows a file: its diff, or its text. */
   pick(path, cx, spot) {
     if (path) { jump.here = path; if (this.view === "files") this.remember(path); }
-    this.pickd = path; this.rows = []; this.said = ""; this.code?.release(); this.code = null;
+    this.pickd = path; this.rows = []; this.said = ""; this.code?.release(); this.code = null; this.md = null; this.raw = !!spot?.line; // a line to go to needs the source
     if (path) cx.spawn(async (cx) => { try { await this.read(path); if (spot?.line && this.code && this.pickd === path) this.show(spot, cx); } catch { if (this.pickd === path) this.said = "Can't show this file: it's too large or can't be read."; } cx.notify(); });
     cx.notify();
   }
@@ -174,6 +174,7 @@ export default class CoffeeBarWork extends View {
       if (text.includes("\0")) { this.said = "Not a text file."; return; }
       if (this.view === "changes") { this.rows = freshRows(text); f.add = this.rows.length; } else {
         const t = theme(), ext = path.split("/").pop().includes(".") ? path.split(".").pop().toLowerCase() : "txt";
+        this.md = LANG[ext] === "markdown" && text.length <= 400000 ? prose(text) : null;
         this.code = EditorState.new({ language: LANG[ext] ?? ext, readonly: true, value: text.length > 400000 ? text.slice(0, 400000) + "\n… (cut here)" : text, syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 } });
       }
     } else {
@@ -255,6 +256,16 @@ export default class CoffeeBarWork extends View {
         .child(Scrollbar.vertical("work-" + this.view).absolute().inset_0()));
   }
 
+  /** A Markdown file as it reads. Links to other files of the folder open here. */
+  page(t) {
+    const from = this.pickd;
+    return div().id("md-" + from).w_full().flex_1().min_h(0).overflow_y_scrollbar().child(div().w_full().max_w(860).px(24).py(18).text_size(14).text_color(t.foreground)
+      .child(TextView.markdown("md-text-" + from, this.md).raw_html(false).selectable(true).on_link_click((url, cx) => {
+        if (/^https?:/i.test(url)) return cx.open_url(url);
+        const path = linked(from, url); if (path && path !== from && this.paths.includes(path)) { for (const d of above(path)) this.open.add(d); this.pick(path, cx); }
+      })));
+  }
+
   /** The chosen file on the right. */
   sheet(t) {
     const f = this.files.find((x) => x.path === this.pickd), size = settings().font_size ?? 12, h = Math.ceil(size * 1.75), ch = size * 0.64, num = Math.ceil(5 * ch), at = this.pickd?.lastIndexOf("/") ?? -1;
@@ -262,14 +273,16 @@ export default class CoffeeBarWork extends View {
       : h_flex().w_full().h(h).items_center().when(x.kind === "+", (el) => el.bg(MARK.A + "1f")).when(x.kind === "-", (el) => el.bg(MARK.D + "1f"))
         .children([x.old, x.now].map((n) => div().w(num).flex_none().text_right().text_color(t.dim).child(n == null ? "" : String(n))))
         .child(div().w(26).flex_none().text_center().text_color(MARK[x.kind === "+" ? "A" : "D"]).child(x.kind === " " ? "" : x.kind === "-" ? "−" : "+")).child(div().flex_1().whitespace_nowrap().child(x.text)));
+    const button = (id) => h_flex().id(id).h(24).px(9).items_center().flex_none().rounded(6).border(1).border_color(t.input).text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground));
     return v_flex().flex_1().min_w(0).h_full()
       .when(!!this.pickd, (el) => el.child(h_flex().w_full().h(36).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(h_flex().flex_1().min_w(0).text_size(12.8).child(div().min_w(0).truncate().text_color(t.dim).child(at < 0 ? "" : this.pickd.slice(0, at + 1))).child(div().flex_none().text_color(t.foreground).child(this.pickd.slice(at + 1))))
         .when(!!f, (x) => x.child(div().flex_none().text_size(12).text_color(MARK[f.mark] ?? t.muted).child(SAY[f.mark] ?? "")))
-        .when(!!f && f.mark !== "D", (x) => x.child(h_flex().id("other").h(24).px(9).items_center().flex_none().rounded(6).border(1).border_color(t.input).text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .when(this.md !== null, (x) => x.child(button("raw").on_click((_e, cx) => { this.raw = !this.raw; cx.notify(); }).child(this.raw ? "Preview" : "Source")))
+        .when(!!f && f.mark !== "D", (x) => x.child(button("other")
           .on_click(() => { if (this.view === "changes") { jump.file = this.pickd; go("files"); } else go("changes"); }).child(this.view === "changes" ? "Whole file" : "See changes")))))
       .child(!this.pickd || this.said ? div().flex_1().p(16).text_size(12.8).text_color(t.dim).child(this.said || (this.view === "files" ? "Choose a file on the left." : ""))
-        : this.view === "files" ? (this.code ? Editor.new(this.code).font_family(settings().font_family ?? "JetBrains Mono").text_size(size).flex_1().min_h(0) : div().flex_1())
+        : this.md !== null && !this.raw ? this.page(t) : this.view === "files" ? (this.code ? Editor.new(this.code).font_family(settings().font_family ?? "JetBrains Mono").text_size(size).flex_1().min_h(0) : div().flex_1())
           : div().relative().w_full().flex_1().min_h(0).font_family(settings().font_family ?? "JetBrains Mono").text_size(size)
             .child(div().id("diff-x").size_full().overflow_x_scrollbar().child(div().w_full().min_w(this.wide * ch + num * 2 + 50).h_full()
               .child(v_virtual_list("work-diff", this.rows.length, h, (i) => String(i), (r) => this.rows.slice(r.start, r.end).map(line)).size_full())))

@@ -105,6 +105,7 @@ the agent you're on. The first one is named after the agent, or **Terminal** for
 - **Changes** lists what's not committed by folder, with the diff beside it. On a branch, **Whole branch** shows everything since it began, also what
   the agent has committed. The arrow keys go through the files. You can commit everything from the bottom line.
 - **Files** has the tree and a search; files git ignores are left out. **Whole file** and **See changes** go from one to the other.
+  Markdown opens formatted, and **Source** shows it as written. Links to other files open there too. Pictures are not loaded, and HTML stays as text.
 
 The last button of that bar, or ctrl-shift-c, hides the café and brings it back. While it's hidden, a dot there means an agent needs you or is ready.
 

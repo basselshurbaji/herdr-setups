@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
-import { numstat, changed, grouped, diffRows, freshRows, tree, above, called } from "../mods/coffee-bar-work/work.js";
+import { numstat, changed, grouped, diffRows, freshRows, tree, above, called, prose, linked } from "../mods/coffee-bar-work/work.js";
 test("what changed", () => { const s = numstat("3\t1\ta/x.js\0-\t-\tlogo.png\0"), l = changed("M\0a/x.js\0A\0logo.png\0D\0b.js\0M\0c.js\0", s, " M a/x.js\0?? a/new file.js\0UU c.js\0");
   assert.deepEqual(l.map((f) => [f.path, f.mark, f.add, f.del]), [["a/new file.js", "A", 0, 0], ["a/x.js", "M", 3, 1], ["b.js", "D", 0, 0], ["c.js", "U", 0, 0], ["logo.png", "A", 0, 0]]); assert.equal(l[4].binary, true); assert.equal(l[0].fresh, true); assert.deepEqual(changed("", {}, ""), []);
   assert.deepEqual(grouped(l).map((x) => x.name ?? `[${x.dir}]`), ["b.js", "c.js", "logo.png", "[a]", "new file.js", "x.js"]); });
@@ -12,3 +12,6 @@ test("the layout has what the view needs", () => { const all = [], walk = (n) =>
   assert.deepEqual(by("main").children.map((c) => c.id), ["work-top", "terminals"]); assert.equal(by("work-bar").content.props.part, "bar"); assert.equal(by("terminals").content.tab, "active");
   for (const set of Object.values(by("root").options.pane_gaps.set)) { for (const id of Object.keys(set)) assert.ok(by(id), id); assert.ok(by("terminals").content.pane && set.terminals.content.pane); } });
 test("the terminal's tab is called after its agent", () => { assert.equal(called({ agent: true, name: "Claude Code" }), "Claude"); assert.equal(called({ agent: true, name: "Codex" }), "Codex"); assert.equal(called({ shell: true, name: "zsh" }), "Terminal"); assert.equal(called(null), "Terminal"); });
+test("front matter is shown as code", () => { assert.equal(prose("---\nname: x\n---\n# Hi\n"), "```yaml\nname: x\n```\n\n# Hi\n"); for (const s of ["# Hi\n\n---\na\n---\n", "", "---\nonly a line"]) assert.equal(prose(s), s); });
+test("links between files", () => { const l = (u) => linked("docs/a/x.md", u); assert.equal(l("y.md#part"), "docs/a/y.md"); assert.equal(l("../../README.md"), "README.md"); assert.equal(l("/src/b.js"), "src/b.js"); assert.equal(l("./my%20file.md"), "docs/a/my file.md");
+  for (const u of ["#part", "https://x.dev/a.md", "mailto:a@b.c", "//x.dev/a", "../../../out.md"]) assert.equal(l(u), null, u); });

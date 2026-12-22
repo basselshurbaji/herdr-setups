@@ -75,8 +75,9 @@ extension, and is remembered per device.
 ## When someone needs you
 
 - The Dock icon shows how many agents are asking something or have finished, and Herdr's alerts also appear as system
-  notifications while you're in another app (macOS and Linux). Clicking a system notification doesn't open the agent;
-  ctrl-shift-n does. Settings > Look > Alerts outside Herdr turns both off.
+  notifications while you're in another app (macOS and Linux). On macOS, clicking one opens Herdr on that
+  agent (with several, on the newest). They come from a small app called Coffee Bar, made on your computer the first time, so macOS asks once
+  whether it may notify you. On Linux a click does nothing; ctrl-shift-n goes to the agent. Settings > Look > Alerts outside Herdr turns both off.
 - The ticket says what it's asking. **Reply** shows the end of the agent's screen with its choices as buttons, or a
   message box with your quick replies, without leaving your terminal. A choice is sent only if the same question is
   still there, and a message is never typed into a question. Questions with tick boxes are answered in the terminal.

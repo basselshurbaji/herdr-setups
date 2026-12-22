@@ -127,7 +127,7 @@ def main():
         HOOK.unlink(missing_ok=True)
         for f in reversed(FILES):
             (APP / f).unlink(missing_ok=True)
-        for m in MODS + ["coffee-bar"]:  # the last holds the browser icons it saved
+        for m in MODS + ["coffee-bar"]:  # the last holds the browser icons and the notification app it made
             shutil.rmtree(APP / m, ignore_errors=True)
         print("Removed Coffee Bar.")
         return

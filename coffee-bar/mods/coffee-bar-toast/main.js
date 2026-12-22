@@ -2,7 +2,8 @@
 // A layout can offer a switch for it: options.alerts, on unless false.
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, window, exec, layoutOptions, checking } from "herdr";
+import { props, closeOverlay, run, theme, window, exec, layoutOptions, checking, appHome } from "herdr";
+import { VERSION, HELPER, SEND } from "./notifier.js";
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
 // The words go in as arguments, never as part of the script.
@@ -13,7 +14,10 @@ export default class CoffeeBarToast extends View {
     const w = window(), p = props() ?? {};
     if (checking() || !w || w.active || layoutOptions().alerts === false || !p.title) return;
     const title = String(p.title).slice(0, 120), body = String(p.body ?? "").slice(0, 240);
-    if (w.platform === "macos") exec("osascript", [...MAC, title, body]).catch(() => {});
+    if (w.platform === "macos") {
+      const notice = JSON.stringify({ title, body, action: p.action }), plain = () => exec("osascript", [...MAC, title, body]).catch(() => {}); // a click on this one does nothing
+      exec("sh", ["-c", SEND, "sh", `${appHome()}/coffee-bar`, VERSION, HELPER, notice, appHome()], { timeout: 15000 }).then((r) => { if (r.code !== 0) { console.error(r.stderr); plain(); } }).catch(plain);
+    }
     if (w.platform === "linux") exec("notify-send", ["--app-name=Herdr", "--", title, body]).catch(() => {});
   }
 

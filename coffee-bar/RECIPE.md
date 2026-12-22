@@ -78,6 +78,8 @@ The café column, top to bottom:
 - Bind keys to `coffee-bar.next`, with a dot. With a colon Herdr rejects the whole `keys.json`.
 - Saving any file in a mod's folder reloads that mod. Browser icons are therefore saved in `coffee-bar/browsers/` in the Herdr home, not in the mod.
 - After a reload the old copy of a mod still receives one command. It has to pass that on to the new one.
+- macOS opens the app a notification came from. One sent with plain `osascript` belongs to Script Editor, so `coffee-bar-toast` makes its own small
+  app with `osacompile` (its own bundle id, re-signed after editing) that shows notices, and on a click opens Herdr on the agent.
 - Match a PR to the session that opened it, not to the folder's branch: several agents share a folder.
 - Several tools can run at once. An agent is thinking only when none is still open.
 - Before sending a choice, read the screen again and check that the same question is there. Never type a message into a question.

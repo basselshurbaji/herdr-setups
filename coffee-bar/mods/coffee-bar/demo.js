@@ -10,7 +10,7 @@ const SHIFT = [
     script: [w("order", "", 5, { phase: at(1), steps: [1, 5] }), w("weigh", "limits.go", 7, { phase: at(1, 2), steps: [1, 5] }), w("grind", "Generate the client", 6, { phase: at(1, 2, 3), steps: [2, 5], open: { 1: ["terminal", 9e15] }, tools: { file: 9e15, git: 9e15 } }), w("brew", "limits.go", 10, { phase: at(1, 2, 3), steps: [3, 5], open: { 1: ["edit", 9e15] }, tools: { terminal: 9e15 } }), w("measure", "Run the API tests", 8, { phase: at(1, 2, 3, 4), steps: [4, 5] }), ["done", { phase: at(1, 2, 3, 4, 5) }, 7]] },
   { name: "web", effort: "medium", title: "Review the login PR", facts: { pr: pr(98, { review: "APPROVED" }), context: 41e3, cost: 0.87 },
     script: [w("cup", "login.tsx", 16, { phase: at(1, 2, 4), mode: "review", browser: { name: "Google Chrome", app: "/Applications/Google Chrome.app" }, tools: { github: 9e15 } }), w("cup", "Approve the PR", 7, { phase: at(1, 2, 4, 5), mode: "review", verdict: "approved" })] },
-  { name: "search", effort: "ultra", title: "Speed up indexing", facts: { git: { dirty: 2, ahead: 1 }, context: 132e3, cost: 11.6 },
+  { name: "search", effort: "high", ultra: true, title: "Speed up indexing", facts: { git: { dirty: 2, ahead: 1 }, context: 132e3, cost: 11.6 },
     script: [w("pull", "Time the indexer", 9, { phase: at(1, 2, 3, 4), mode: "bench", bench: B(42e7, 42e7, 1) }), w("brew", "index.rs", 8, { phase: at(1, 2, 3, 4, 3), missing: [{ what: "pr", label: "Open PR" }, { what: "task", label: "Asana task" }], mode: "bench", bench: B(42e7, 42e7, 1) }), w("pull", "Time the indexer", 10, { phase: at(1, 2, 3, 4, 3, 4), mode: "bench", bench: B(42e7, 31e7, 2) })] },
   { name: "infra", effort: "max", title: "Upgrade the cluster", facts: { pr: pr(1207, { failing: 1 }), task: task({ due_on: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) }) },
     script: [w("grind", "Plan the upgrade", 6, { phase: at(1, 2) }), ["blocked", { phase: at(1, 2, 3), question: "Apply the plan to staging?" }, 16], w("brew", "nodes.tf", 10, { phase: at(1, 2, 3), subs: 1 })] },
@@ -24,6 +24,6 @@ export function demoAgents(now) {
     let t = (now / 1000) % total, i = 0;
     while (t >= d.script[i][2]) t -= d.script[i++][2];
     const [status, act] = d.script[i];
-    return { address: "demo" + n, status, since: now - (d.away ? d.away * 3600e3 : t * 1000), space_name: d.name, title: d.title, focused: false, demo: true, effort: d.effort, facts: d.facts, act };
+    return { address: "demo" + n, status, since: now - (d.away ? d.away * 3600e3 : t * 1000), space_name: d.name, title: d.title, focused: false, demo: true, effort: d.effort, ultra: d.ultra, facts: d.facts, act };
   });
 }

@@ -374,25 +374,35 @@ LOOKS.forEach((look, i) => { sheet(look, POSES, (p) => OFF.includes(p)).save("ba
 /** One tongue of fire: outer, middle and core. x the middle, y the foot, `lean` where the tip goes. */
 const flame = (g, x, y, h, w, lean) => [["#e2432a", 1], ["#ff8a34", 0.72], ["#ffe07a", 0.4]].forEach(([c, k]) => { const a = w * k / 2, t = h * k;
   g.path(`M${n2(x - a)} ${n2(y - t * 0.22)}C${n2(x - a * 1.1)} ${n2(y - t * 0.55)} ${n2(x + lean * k - a * 0.2)} ${n2(y - t * 0.6)} ${n2(x + lean * k)} ${n2(y - t)}C${n2(x + lean * k + a * 0.5)} ${n2(y - t * 0.65)} ${n2(x + a * 1.2)} ${n2(y - t * 0.55)} ${n2(x + a)} ${n2(y - t * 0.22)}Q${n2(x + a * 0.8)} ${n2(y)} ${n2(x)} ${n2(y)}Q${n2(x - a * 0.8)} ${n2(y)} ${n2(x - a)} ${n2(y - t * 0.22)}Z`, c); });
+/** Tongues that burn as one fire: all the reds first, then the oranges, then the cores. */
+const blaze = (g, tongues) => { const all = []; for (const t of tongues) flame({ path: (...p) => all.push(p) }, ...t); for (const c of [0, 1, 2]) all.filter((_, i) => i % 3 === c).forEach((p) => g.path(...p)); };
 const wisp = (g, x, y, h, f, w = 1.1, o = 0.8) => { const d = f ? 1.3 : -1.3; g.line(`M${x} ${y}q${d} ${n2(-h / 4)} 0 ${n2(-h / 2)}t0 ${n2(-h / 2)}`, "#fff8ea", w, `opacity="${o}"`); };
 const spark = (g, x, y, r) => g.path(`M${x} ${n2(y - r)}Q${x} ${y} ${n2(x + r)} ${y}Q${x} ${y} ${x} ${n2(y + r)}Q${x} ${y} ${n2(x - r)} ${y}Q${x} ${y} ${x} ${n2(y - r)}Z`, "#fff0a0");
 const bolt = (g, x, y, k, m = 1) => g.path(`M${n2(x + 1.4 * k * m)} ${y}L${n2(x - 1.6 * k * m)} ${n2(y + 4 * k)}H${x}L${n2(x - 1.2 * k * m)} ${n2(y + 7.4 * k)}L${n2(x + 2 * k * m)} ${n2(y + 2.9 * k)}H${n2(x + 0.3 * k * m)}Z`, "#ffd84d", 'stroke="#fff6c8" stroke-width=".3" stroke-linejoin="round"');
 /** Frames side by side, each clipped to its own cell. */
 const strip = (w, h, scale, frames) => { const g = new Art(w * frames.length, h, scale); frames.forEach((draw, i) => { const one = new Art(w, h, 1); draw(one); g.add(`<svg x="${i * w}" y="0" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${one.out.join("\n")}</svg>`); }); return g; };
 const both = (keys, draw) => keys.flatMap((key) => [0, 1].map((f) => (g) => draw(g, key, f)));
+/** What burns behind each hat, fitted to its outline. A tongue: x, foot, height, width, lean. Further right than 20.4 it would cover the "!" they hold up. */
+const FIRE = {
+  none: [[6.9, 18.4, 9, 6, -0.4], [16.9, 18.4, 8.8, 5.8, 0.4], [12, 15.4, 9.6, 7.4, 0]],
+  low: [[6.7, 18.4, 8.6, 6, -0.4], [16.9, 18.4, 9.8, 6, 0.4], [12, 15.8, 10.2, 7.4, 0]],
+  medium: [[6.9, 17.4, 8, 6, -0.3], [17.2, 17.4, 8, 6, 0.4], [11.2, 15, 9.4, 7.4, 0]],
+  high: [[6.6, 18.4, 8.4, 5.6, -1.2], [17.1, 18.4, 7.8, 5.4, 1.2], [8.6, 14, 8.2, 6, -0.2], [15.8, 14, 7.4, 5.6, 0.3], [12.2, 11.4, 7.4, 6.8, 0]],
+  xhigh: [[7.8, 18.2, 11.6, 7, 0], [17.2, 18.4, 9.4, 5.6, 0.2]],
+  max: [[7.6, 18.4, 8.6, 6, -0.3], [16.6, 18.4, 8.8, 6, 0.4], [12, 16.6, 10.6, 7, 0]],
+};
 // Hats, the same from behind. The middle of the head is at 12, 22: a hat rests on it at about 19 and is high enough for a bun.
-strip(24, 24, 5, both(COLUMNS, (g, key, f) => {
+strip(24, 24, 5, [false, true].flatMap((fire) => both(COLUMNS, (g, key, f) => { // as they are, then on fire (Ultra)
+  if (fire) blaze(g, FIRE[key].map(([x, y, h, w, l], i) => [x, y, (i + f) % 2 ? h * 1.12 : h, w, l + (f ? 0.6 : -0.6)])); // all sway together, every other one is higher
   if (key === "none") { g.path("M6.2 19.2Q6 12.8 12 12.8T17.8 19.2Q12 17.2 6.2 19.2Z", "#8b8287"); g.line("M6.4 19.1Q12 17.1 17.6 19.1", "#6d6468", 1.5); }
   if (key === "low") { g.path("M6 19.4Q5.8 12.8 12 12.8T18 19.4Q12 17.4 6 19.4Z", "#8fb0a8"); g.line("M9.4 14.2Q8.6 16 8.7 17.6M12 13.4V17.4M14.6 14.2Q15.4 16 15.3 17.6", "#769990", 0.5); g.line("M6.3 19.2Q12 17.2 17.7 19.2", "#dfeae5", 1.9); g.oval(12, 12.6, 1.6, 1.5, "#dfeae5"); }
   if (key === "medium") { g.path("M6.6 19Q2.8 16.8 5.6 14.4Q8.6 12 14 12.4Q20.8 13 20.4 16.4Q20 18.6 17.4 19Q12 17 6.6 19Z", "#c9a36a"); g.path("M6.6 19Q2.8 16.8 5 15Q9 18 20.4 16.6Q19.8 18.6 17.4 19Q12 17 6.6 19Z", "#a9824c"); g.line("M6.7 19.1Q12 17.1 17.3 19.1", "#6b4a2a", 1.1); g.line("M12.6 12.4l.5 -1.3", "#a9824c", 0.9); }
   if (key === "high") { for (const [x, y, r] of [[7.6, 12.6, 3], [16.4, 12.6, 3], [12, 11.2, 3.9]]) g.oval(x, y, r, r, "#fffaf0"); g.path("M7 13.4H17L17.2 19.2Q12 17.2 6.8 19.2Z", "#fffaf0"); g.line("M9.6 13.2v3M12 12.6v3.2M14.4 13.2v3", "#dccfb8", 0.5); g.path("M6.6 16.8Q12 14.8 17.4 16.8V19.3Q12 17.3 6.6 19.3Z", "#e8b45a"); }
   if (key === "xhigh") { g.path("M7.4 18Q9.4 12 11.4 8.4Q12.8 5.6 16.6 5.4Q14.6 7.4 15 10Q15.6 14 16.6 18Z", "#5a4a9c"); g.path("M12.4 17.6Q13.4 12 13.2 8.6Q13.4 6.4 16.6 5.4Q14.6 7.4 15 10Q15.6 14 16.6 18Z", "#46397f"); g.oval(12, 18.6, 8.2, 1.7, "#46397f"); g.path("M7.2 18.3Q8 16.4 8.2 15.6Q12 17 15.9 15.6L16.8 18.3Q12 19.8 7.2 18.3Z", "#ef8f4d");
-    spark(g, 11.4, 12.6, f ? 1.9 : 1.2); spark(g, 13.7, 9.6, f ? 0.7 : 1.2); spark(g, f ? 18.8 : 5.6, f ? 9 : 11, f ? 1.5 : 1.3); }
-  if (key === "max") { g.oval(12, 16, 8.5, 6, "url(#glow)"); g.path("M6.4 19.2L5.4 12.6L8.9 15.4L12 11L15.1 15.4L18.6 12.6L17.6 19.2Q12 17.2 6.4 19.2Z", "#ffcf3f"); g.path("M6.4 19.2L6.1 17.2Q12 15.2 17.9 17.2L17.6 19.2Q12 17.2 6.4 19.2Z", "#e0a020"); for (const [x, y] of [[5.4, 12.4], [12, 10.8], [18.6, 12.4]]) g.oval(x, y, 0.9, 0.9, "#fff0a0"); g.oval(12, 17.2, 0.9, 0.8, "#d6452c"); g.oval(8.6, 17.7, 0.6, 0.6, "#3f9fd0"); g.oval(15.4, 17.7, 0.6, 0.6, "#3f9fd0");
-    for (const [x, y, r] of f ? [[3.4, 9.6, 1.7], [16.4, 9, 1.2]] : [[20.6, 9.6, 1.7], [8, 9, 1.2]]) spark(g, x, y, r); }
-  if (key === "ultra") { for (const [x, h, w, l] of [[8, 9, 5, -0.8], [16, 9, 5, 0.8], [12, 13, 7.4, 0.9]]) flame(g, x, 19, h + (f === (x === 12 ? 1 : 0) ? 1.4 : 0), w, f ? l : -l);
-    g.path("M6.4 19.3L6 15.6L8.8 17L12 14.8L15.2 17L18 15.6L17.6 19.3Q12 17.3 6.4 19.3Z", "#4a2c26"); g.oval(12, 17, 0.8, 0.8, "#ffb347"); }
-})).save("effort-hats");
+    spark(g, 11.4, 12.6, f ? 1.9 : 1.2); spark(g, 13.7, 9.6, f ? 0.7 : 1.2); if (fire) flame(g, 16.4, 6.9, f ? 3.9 : 3.2, 2.5, f ? 0.4 : -0.2); else spark(g, f ? 18.8 : 5.6, f ? 9 : 11, f ? 1.5 : 1.3); }
+  if (key === "max") { if (!fire) g.oval(12, 16, 8.5, 6, "url(#glow)"); g.path("M6.4 19.2L5.4 12.6L8.9 15.4L12 11L15.1 15.4L18.6 12.6L17.6 19.2Q12 17.2 6.4 19.2Z", "#ffcf3f"); g.path("M6.4 19.2L6.1 17.2Q12 15.2 17.9 17.2L17.6 19.2Q12 17.2 6.4 19.2Z", "#e0a020"); for (const [x, y] of [[5.4, 12.4], [12, 10.8], [18.6, 12.4]]) g.oval(x, y, 0.9, 0.9, "#fff0a0"); g.oval(12, 17.2, 0.9, 0.8, "#d6452c"); g.oval(8.6, 17.7, 0.6, 0.6, "#3f9fd0"); g.oval(15.4, 17.7, 0.6, 0.6, "#3f9fd0");
+    if (!fire) for (const [x, y, r] of f ? [[3.4, 9.6, 1.7], [16.4, 9, 1.2]] : [[20.6, 9.6, 1.7], [8, 9, 1.2]]) spark(g, x, y, r); }
+}))).save("effort-hats");
 
 // ---------- trainee and signs ----------
 const shadow = new Art(16, 6, 6); shadow.oval(8, 3, 7.5, 2.7, "#2a150c", 'opacity=".16"'); shadow.oval(8, 3, 5.4, 1.9, "#2a150c", 'opacity=".2"'); shadow.save("shadow");

@@ -194,8 +194,9 @@ the button left of the tabs or cmd-b brings it back.
   They show the request in the Reply box; you can add to it, then send it, and the agent does it with the tools it has. Choose where your tasks are
   in Settings > Look > Tasks. It's off until you do.
 - **Preview** of the PR's branch. Click to open it.
-- **Effort**, by the three dots: how hard a Claude Code agent thinks, as the hat it works in: a beanie, a beret, a chef's hat, a wizard's hat, a crown, and for Ultra a crown on fire. Click it to choose another; that
-  types `/effort` into that agent. It needs the hook to know the level. The hat comes off on a break.
+- **Effort**, by the three dots: how hard a Claude Code agent thinks, as the hat it works in: a beanie, a beret, a chef's hat, a wizard's hat or a crown. **Ultra** (Claude Code's
+  ultracode) goes with any of them, and sets the hat on fire. Click it to choose another level or to switch Ultra; that types `/effort` into that agent. It needs the hook to know the
+  level at all times. The hat comes off on a break.
 - The three dots open a menu: reply, the PR, the preview (without a PR, of the branch the folder is on, which it names). **Go home** closes the session: it asks once more, ends the program, and the barista is beamed up. Claude Code
   keeps the conversation, so `claude --resume` brings it back.
 

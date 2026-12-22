@@ -8,7 +8,7 @@ import { hire, assist, release, repoName, folderName } from "./names.js";
 import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting, effortOn } from "./screen.js";
-import { told, glimpse, levelOf, shownEffort, choose, openPicks, HATS, HEAD } from "./effort.js";
+import { told, glimpse, levelOf, shownEffort, choose, openPicks, lift, wordFor, ULTRA, HEAD } from "./effort.js";
 import { hat, badge } from "./effort-art.js";
 import { TRACKERS, findTask, taskSays, request, unshared, wantsPr } from "./trackers.js";
 import { demoAgents } from "./demo.js";
@@ -117,20 +117,20 @@ export default class CoffeeBar extends View {
     const seen = Object.fromEntries(agents().map((a) => [a.address, this.heard(a)]).filter(([, e]) => e)), was = shared("coffee-bar.efforts") ?? {};
     const picks = shared("coffee-bar.effort-picks") ?? {}, open = openPicks(picks, was, seen, Date.now());
     if (Object.keys(open).length < Object.keys(picks).length) setShared("coffee-bar.effort-picks", open);
-    const efforts = Object.fromEntries(Object.entries(seen).map(([id, { key }]) => [id, { key }])); // for the picker
+    const efforts = Object.fromEntries(Object.entries(seen).map(([id, { level, ultra }]) => [id, { level, ultra }])); // for the picker
     if (JSON.stringify(efforts) !== JSON.stringify(was)) setShared("coffee-bar.efforts", efforts);
   }
 
-  /** Types the levels chosen in the picker, one agent's commands after the other. */
+  /** Types what was chosen in the picker, one agent's commands after the other. */
   async setEfforts() {
     const { ...asks } = shared("coffee-bar.effort-asks") ?? {}, mine = Object.entries(asks).filter(([id]) => !this.typing.has(id));
     if (!mine.length) return;
     for (const [id] of mine) { delete asks[id]; this.typing.add(id); }
     setShared("coffee-bar.effort-asks", asks);
     await Promise.all(mine.filter(([id, ask]) => Date.now() - ask.at < 15000 || !this.typing.delete(id)).map(async ([id, ask]) => { // an older one is from before a restart
-      const error = await choose(id, ask.key, ask.ultra || !!this.known[`effort:${id}`]?.value?.ultra, hc); this.typing.delete(id);
+      const error = await choose(id, ask, hc); this.typing.delete(id);
       if (!error) return;
-      const { [id]: pick, ...rest } = shared("coffee-bar.effort-picks") ?? {}; if (pick?.at === ask.at) setShared("coffee-bar.effort-picks", rest);
+      const { [id]: _, ...rest } = shared("coffee-bar.effort-picks") ?? {}; if (!shared("coffee-bar.effort-asks")?.[id]) setShared("coffee-bar.effort-picks", rest); // unless you chose again since
       notify({ title: "Effort not changed", body: error, level: "warning" });
     }));
   }
@@ -415,10 +415,10 @@ export default class CoffeeBar extends View {
 
   pose(a) { const id = a.address, at = this.stand(id); return at.ms ? (at.away ? "away" : "walk") : stance(this.shown[id].pose, this.places[id].pose); }
 
-  /** The hat that tells how hard they think. Null on a break or when that isn't known. */
+  /** The hat that tells how hard they think, on fire while Ultra is on. Null on a break or when nothing is known. */
   hat(a, k) {
-    const key = this.effortOf(a)?.key, low = this.pose(a) === "fail" ? 0.7 : 0; // the head hangs a little
-    return HATS[key] === undefined || a.status === "idle" ? null : div().absolute().left(0).top((HEAD - 22 + low) * k).child(hat(`e-${a.address}`, key, 24 * k, layoutOptions().animations === false));
+    const e = this.effortOf(a), low = this.pose(a) === "fail" ? 0.7 : 0; // the head hangs a little
+    return !(e?.level || e?.ultra) || a.status === "idle" ? null : div().absolute().left(0).top((HEAD - 22 + low) * k).child(hat(`e-${a.address}`, e, 24 * k, layoutOptions().animations === false));
   }
 
   sprite(a, k) {
@@ -477,7 +477,7 @@ export default class CoffeeBar extends View {
     const arabic = layoutOptions().names === "arabic";
     const boxes = list.filter((a) => a.status !== "idle").map((a) => {
       const spot = this.stand(a.address), [x, y] = project(spot.x, spot.y), name = this.name(a), web = a.status !== "idle" && !!this.browser(a);
-      return { id: a.address, of: a.address, x: x * s, y: (y - CELL.h * TALL + Math.min(a.status === "blocked" ? -2 : 1, 1 - (HATS[this.effortOf(a)?.key] ?? 0) * TALL)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
+      return { id: a.address, of: a.address, x: x * s, y: (y - CELL.h * TALL + Math.min(a.status === "blocked" ? -2 : 1, 1 - lift(this.effortOf(a) ?? {}) * TALL)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
     });
     for (const a of list) this.beside(a).forEach((h, i) => {
       const spot = this.stand(h.id), [x, y] = project(spot.x, spot.y), name = this.aide(h);
@@ -604,19 +604,20 @@ export default class CoffeeBar extends View {
       .children([0, 1, 2].map(() => div().w(3).h(3).rounded_full().bg(t.muted)));
   }
 
-  /** The level to show: the one it told, or the one just chosen. Null for programs without such a setting. */
+  /** The effort to show, { level, ultra, pending }: what it told, or what was just chosen. Null for programs without such a setting. */
   effortOf(a) {
-    if (a.demo) return { key: a.effort ?? null, pending: false };
+    if (a.demo) return { level: a.effort ?? null, ultra: !!a.ultra, pending: false };
     return /claude/i.test(a.app ?? "") ? shownEffort(this.heard(a), shared("coffee-bar.effort-picks")?.[a.address]) : null;
   }
-  /** Its hat: how hard it thinks. Press to choose another level for this very agent. */
+  /** Its hat: how hard it thinks. Press to choose another level for this very agent, or to switch Ultra. */
   strength(a, t, word) {
     const e = this.effortOf(a); if (!e || this.sure?.id === a.address) return null;
-    const l = levelOf(e.key), name = this.name(a);
+    const l = levelOf(e.level), name = this.name(a), says = wordFor(e);
     return h_flex().id(`ef-${a.address}`).flex_none().h(24).px(5).gap(4).items_center().rounded(6).cursor_pointer().hover((x) => x.bg(t.raised)).active((x) => x.opacity(0.6))
-      .tooltip(!l ? `${name}'s effort. Known after its next step; click to choose` : e.pending ? `${l.name}, from ${name}'s next step` : `${l.name} effort. Click to change it for ${name}`)
+      .tooltip(!says ? `${name}'s effort. Known after its next step; click to choose` : e.pending ? `${says}, from ${name}'s next step` : `${says} effort. Click to change it for ${name}`)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); if (!a.demo) openOverlay({ mod: "coffee-bar-effort", kind: "popup", width: 470, props: { terminal: a.address, name, look: this.who(a).look } }); })
-      .child(badge(`ec-${a.address}`, e.key).opacity(e.pending ? 0.5 : 1)).when(word && !!l, (el) => el.child(div().text_size(12).whitespace_nowrap().text_color(l.color).opacity(e.pending ? 0.6 : 1).child(l.name)));
+      .child(badge(`ec-${a.address}`, e).opacity(e.pending ? 0.5 : 1)).when(word && !!says, (el) => el.child(h_flex().gap(4).text_size(12).whitespace_nowrap().opacity(e.pending ? 0.6 : 1)
+        .children([l && div().text_color(l.color).child(l.name), e.ultra && div().text_color(ULTRA.color).child(l ? `+ ${ULTRA.name}` : ULTRA.name)].filter(Boolean))));
   }
 
   /** The three dots, or the question before a session closes. */

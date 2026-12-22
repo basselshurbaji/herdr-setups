@@ -195,7 +195,7 @@ the button left of the tabs or cmd-b brings it back.
   in Settings > Look > Tasks. It's off until you do.
 - **Preview** of the PR's branch. Click to open it.
 - **Effort**, by the three dots: how hard a Claude Code agent thinks, as a cup from calm to on fire. Click it to choose another; that
-  types `/effort` into that agent. It needs the hook to know the level. From Extra high up, steam, sparks or flames show around the barista too.
+  types `/effort` into that agent. It needs the hook to know the level. In the café it is the hat they work in: a beanie, a beret, a chef's hat, a wizard's hat, a crown, and for Ultra a crown on fire. It comes off on a break.
 - The three dots open a menu: reply, the PR, the preview (without a PR, of the branch the folder is on, which it names). **Go home** closes the session: it asks once more, ends the program, and the barista is beamed up. Claude Code
   keeps the conversation, so `claude --resume` brings it back.
 

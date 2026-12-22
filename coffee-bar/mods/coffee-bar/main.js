@@ -8,8 +8,8 @@ import { hire, assist, release, repoName, folderName } from "./names.js";
 import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting } from "./screen.js";
-import { told, levelOf, shownEffort } from "./effort.js";
-import { aura, cup } from "./effort-art.js";
+import { told, levelOf, shownEffort, HATS, HEAD } from "./effort.js";
+import { cup, hat } from "./effort-art.js";
 import { TRACKERS, findTask, taskSays, request, unshared, wantsPr } from "./trackers.js";
 import { demoAgents } from "./demo.js";
 
@@ -393,17 +393,26 @@ export default class CoffeeBar extends View {
     this.turn = next; cx.timer.after(Math.max(1, Math.ceil(next - now)), (cx) => { if (this.turn === next) this.turn = 0; cx.notify(); });
   }
 
+  pose(a) { const id = a.address, at = this.stand(id); return at.ms ? (at.away ? "away" : "walk") : stance(this.shown[id].pose, this.places[id].pose); }
+
+  /** The hat that tells how hard they think. Null on a break or when that isn't known. */
+  hat(a, k) {
+    const key = this.effort(a), low = this.pose(a) === "fail" ? 0.7 : 0; // the head hangs a little
+    return HATS[key] === undefined || a.status === "idle" ? null : div().absolute().left(0).top((HEAD - 22 + low) * k).child(hat(`e-${a.address}`, key, 24 * k, layoutOptions().animations === false));
+  }
+
   sprite(a, k) {
-    const id = a.address, at = this.stand(id), pose = at.ms ? (at.away ? "away" : "walk") : stance(this.shown[id].pose, this.places[id].pose), off = OFF.includes(pose);
+    const id = a.address, at = this.stand(id), pose = this.pose(a), off = OFF.includes(pose);
     const fun = pose === "idle" ? hobbyOf(this.who(a).hobby) : null, sheet = fun ? HOBBIES.length : POSES.length; // on a break: their hobby, from its own sheet
     const look = this.who(a).look, col = (fun ? HOBBIES.indexOf(fun) : POSES.indexOf(pose)) * 2, w = CELL.w * k, h = CELL.h * k, still = layoutOptions().animations === false;
     const period = fun ? fun.ms : at.ms ? STRIDE : off ? 3600 : pose === "done" ? 1300 : 560;
     const frame = (f) => div().id(`f${f}-${id}`).absolute().left(0).top(0).w(w).h(h).overflow_hidden()
       .child(image(`${ART}${fun ? "hobby" : "barista"}-${look}.svg`).absolute().left(-(col + f) * w).top(0).w(w * sheet * 2).h(h));
-    if (still) return frame(0);
+    const hat = [this.hat(a, k)].filter(Boolean);
+    if (still) return div().absolute().left(0).top(0).w(w).h(h).child(frame(0)).children(hat);
     // Far past 0 and 1, so the swap between the two frames is a cut and not a fade.
     const swap = (el, up) => el.loop("opacity", { from: up ? -8 : 9, to: up ? 9 : -8, period, easing: "linear" });
-    const body = div().id(`s-${id}`).absolute().left(0).top(0).w(w).h(h).child(swap(frame(0), false)).child(swap(frame(1), true));
+    const body = div().id(`s-${id}`).absolute().left(0).top(0).w(w).h(h).child(swap(frame(0), false)).child(swap(frame(1), true)).children(hat);
     return at.ms ? body.loop("top", { from: 0, to: -0.6 * k, period: STRIDE / 2 }) : body; // up and down once a step; feet stay on the floor otherwise
   }
 
@@ -420,7 +429,6 @@ export default class CoffeeBar extends View {
     return this.slide(div().id(`b-${id}`), id).absolute().left(x * s - w / 2).top(y * s - h + 2 * k).w(w).h(h).cursor_pointer()
       .tooltip(`${this.name(a)}: ${[...Object.values(this.label(a)), this.hobby(a)].filter(Boolean).join(" - ")}`).on_click(() => this.go(a))
       .child(image(`${ART}shadow.svg`).absolute().left(w / 2 - 8 * k).top(h - 4.6 * k).w(16 * k).h(6 * k))
-      .children([a.status === "idle" ? null : aura(`e-${id}`, this.effort(a), k, still)].filter(Boolean))
       .child(this.sprite(a, k))
       .when(pose === "rest" && !spot.ms, (el) => el.child(div().id(`z-${id}`).absolute().left(w * 0.68).top(h * 0.06).text_size(5.5 * s).font_semibold().text_color("#aeb6d8").whitespace_nowrap().frames(still ? ["z z"] : ["z", "z z", "z z z", ""], 900)))
       .when(!!sign, (el) => el.child(image(`${ART}${sign}.svg`).absolute().left(w - 5 * k).top(6 * k).w(9 * k).h(11 * k)));
@@ -442,7 +450,7 @@ export default class CoffeeBar extends View {
     const arabic = layoutOptions().names === "arabic";
     const boxes = list.filter((a) => a.status !== "idle").map((a) => {
       const spot = this.stand(a.address), [x, y] = project(spot.x, spot.y), name = this.name(a), web = a.status !== "idle" && !!this.browser(a);
-      return { id: a.address, of: a.address, x: x * s, y: (y - CELL.h * TALL + (a.status === "blocked" ? -2 : 1)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
+      return { id: a.address, of: a.address, x: x * s, y: (y - CELL.h * TALL + Math.min(a.status === "blocked" ? -2 : 1, 1 - (HATS[this.effort(a)] ?? 0) * TALL)) * s, w: name.length * (arabic ? 6 : 6.6) + 31 + (web ? 21 : 0), h: 19, name, a: web ? a : null, status: a.status, cup: a.status === "done" ? 5 : this.act(a)?.phase?.at };
     });
     for (const a of list) this.beside(a).forEach((h, i) => {
       const spot = this.stand(h.id), [x, y] = project(spot.x, spot.y), name = this.aide(h);

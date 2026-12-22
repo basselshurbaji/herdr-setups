@@ -1,6 +1,6 @@
-// Draws the effort cups and what burns around them. Two frames each, swapped natively.
+// Draws the effort cups and hats. Two frames each, swapped natively.
 import { div, image } from "gpui-kit";
-import { CUPS, AURAS } from "./effort.js";
+import { CUPS, HATS } from "./effort.js";
 
 const ART = "mods/coffee-bar/art/";
 const PERIOD = { none: 0, low: 0, medium: 4200, high: 3800, xhigh: 3200, max: 2800, ultra: 2400 };
@@ -14,5 +14,5 @@ function moving(id, file, cols, col, w, h, period, still) {
 }
 /** The cup for a level, `h` high. */
 export const cup = (id, key, h, still) => moving(id, "effort-cups", CUPS.length, Math.max(0, CUPS.indexOf(key)), h * 0.8, h, PERIOD[key ?? "none"], still);
-/** Steam, sparks or flames around a barista of scale k, to go behind it. Null below that. */
-export const aura = (id, key, k, still) => (AURAS.includes(key) ? div().absolute().left(-6 * k).top(-12 * k).w(36 * k).h(46 * k).opacity(0.7).child(moving(id, "effort-aura", AURAS.length, AURAS.indexOf(key), 36 * k, 46 * k, PERIOD[key], still)) : null);
+/** The hat for a level, `size` wide and high. The plain ones don't move. */
+export const hat = (id, key, size, still) => moving(id, "effort-hats", Object.keys(HATS).length, Object.keys(HATS).indexOf(key), size, size, PERIOD[key], still || !["xhigh", "max", "ultra"].includes(key));

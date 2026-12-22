@@ -27,3 +27,4 @@ test("the demo has levels we know", () => { for (const a of demoAgents(0)) asser
 test("the mods that draw effort have the same copy", async () => { // a mod can't import from another
   const { readFileSync } = await import("node:fs"), at = (m, f) => readFileSync(new URL(`../mods/${m}/${f}`, import.meta.url), "utf8");
   for (const f of ["effort.js", "effort-art.js"]) for (const m of ["coffee-bar-effort"]) assert.equal(at(m, f), at("coffee-bar", f)); });
+test("every level has a hat", async () => { const { HATS, LEVELS } = await import("../mods/coffee-bar/effort.js"); assert.deepEqual(Object.keys(HATS), LEVELS.map((l) => l.key)); });

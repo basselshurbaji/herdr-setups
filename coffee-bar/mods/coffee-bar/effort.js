@@ -9,8 +9,10 @@ export const LEVELS = [
 ];
 /** The columns of effort-cups.svg: the unknown one first. */
 export const CUPS = ["none", ...LEVELS.map((l) => l.key)];
-/** What stands around a barista. The columns of effort-aura.svg. */
-export const AURAS = ["xhigh", "max", "ultra"];
+/** The hats of effort-hats.svg, in its order, and how much higher than the head they need the name to be. */
+export const HATS = { low: 0, medium: 0, high: 2.5, xhigh: 6.5, max: 1.5, ultra: 6 };
+/** How far down a barista's cell the middle of the head is. In the sheet that is at 22. */
+export const HEAD = 10.2;
 export const levelOf = (key) => LEVELS.find((l) => l.key === key) ?? null;
 
 /** What the hook last wrote, in our words: { key, level, ultra, at }, or null. Ultra (Claude Code's "ultracode") is a switch beside the level, not a level. */

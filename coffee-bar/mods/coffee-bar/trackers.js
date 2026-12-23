@@ -40,6 +40,6 @@ export const wantsPr = (git, all, repo) => (!all.length ? unshared(git) : !!git 
 /** What to add to the request when the session has PRs already. */
 export function besides({ pr, prs }, repo) {
   if (!pr) return "";
-  if (finished(pr)) return ` The earlier one, ${pr.url}, is ${pr.state.toLowerCase()}, so this is a new one.`;
+  if (finished(pr)) return `${repo ? ` This one is for the work in ${name(repo)}.` : ""} The earlier one, ${pr.url}, is ${pr.state.toLowerCase()}, so this is a new one.`;
   return ` This one is for the work in ${name(repo)}, besides ${links(prs)}.`;
 }

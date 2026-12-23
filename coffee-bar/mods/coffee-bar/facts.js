@@ -31,7 +31,7 @@ export function sortPrs(all, last) {
   const pr = of.find((p) => p.link === last) ?? of.at(-1) ?? null, prs = open.length ? open : pr ? [pr] : [];
   return { pr, prs, past: known.filter((p) => !prs.includes(p)) };
 }
-/** "koussa #12" where there are several, for they may be in different repos. */
+/** "koussa #12": always with its repo, which needn't be the one of the agent's folder. */
 export const called = (p) => `${p.repo} #${p.number}`;
 export function prSays(p) {
   if (p.state === "MERGED") return ["merged", MERGED];
@@ -62,8 +62,8 @@ export const AT_API = "at API prices. On a subscription this isn't what you pay.
 export function chips({ git, prs = [], past = [], task, context, previews = [], cost, costWarn }) {
   const out = [], many = prs.length > 1;
   prs.forEach((p, i) => {
-    const [text, color] = prSays(p); out.push({ id: `pr${i || ""}`, label: many ? called(p) : `PR #${p.number}`, text, color, url: p.url, tip: many ? p.title : undefined });
-    if (p.open) out.push({ id: `comments${i || ""}`, label: "", text: `${p.open} comment${p.open > 1 ? "s" : ""}`, color: WAIT, tip: `Unresolved review comments${many ? ` on ${called(p)}` : ""}`, view: p.link ?? true });
+    const [text, color] = prSays(p); out.push({ id: `pr${i || ""}`, label: called(p), text, color, url: p.url, tip: p.title });
+    if (p.open) out.push({ id: `comments${i || ""}`, label: "", text: `${p.open} comment${p.open > 1 ? "s" : ""}`, color: WAIT, tip: `Unresolved review comments on ${called(p)}`, view: p.link ?? true });
   });
   if (past.length) out.push({ id: "past", label: "", text: `+${past.length} ${past.every((p) => p.state === "MERGED") ? "merged" : "finished"}`, color: CALM, tip: `Earlier in this session: ${past.map(called).join(", ")}` });
   if (task) { const [text, color] = task.says; out.push({ id: "task", label: task.name, text, color, url: task.url }); }

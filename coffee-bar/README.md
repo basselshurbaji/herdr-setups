@@ -47,7 +47,7 @@ checks, task, uncommitted files, context and cost. Nearly everything on it can b
 
 ## Beside your terminal
 
-- **Files, Changes and Pull Request** open in the terminal's place. Tick review comments on a pull request to send them to the agent. With several pull requests, choose one at the top.
+- **Files, Changes and Pull Request** open in the terminal's place. Tick review comments on a pull request to send them to the agent. Choose at the top which of the session's pull requests to see, finished ones too, or open a new one.
 - **Search** finds files and text in the agent's repo.
 - **Pull requests**, in the footer, lists the ones waiting for your review and your own. Pick up the session that worked on one, or start a new one.
 - **+ New** starts an agent or a terminal on any of your devices, or carries on with an earlier Claude session.

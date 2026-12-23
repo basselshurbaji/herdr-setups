@@ -194,7 +194,7 @@ export default class CoffeeBar extends View {
     const all = Object.fromEntries(agents().flatMap((a) => {
       const facts = this.facts(a), { git, task } = facts, repo = this.known["origin:" + this.where(a).key]?.value ?? ""; if (!wantsPr(git, this.pulled(a), repo)) return [];
       const text = request("pr", { tracker: this.tracker, task }, this.own.ask) + besides(facts, repo);
-      return [[a.address, { text, branch: git.branch, dirty: git.dirty, ahead: git.ahead }]];
+      return [[a.address, { text, repo: repo.split("/").pop() || this.label(a).repo, branch: git.branch, dirty: git.dirty, ahead: git.ahead }]];
     }));
     if (JSON.stringify(all) !== JSON.stringify(shared("coffee-bar.offers") ?? {})) setShared("coffee-bar.offers", all);
   }
@@ -203,7 +203,7 @@ export default class CoffeeBar extends View {
   tell() {
     const was = shared("coffee-bar.threads") ?? {}, told = Object.fromEntries(Object.values(was).flatMap((x) => x.list ?? []).map((x) => [x.url, x.open]));
     const count = (p) => { const k = this.known["open:" + p.link]; return finished(p) || k?.value === undefined ? 0 : this.counted[p.link] === k.at ? told[p.link] ?? k.value : k.value; };
-    const all = Object.fromEntries(agents().map((a) => [a.address, sortPrs(this.pulled(a), this.act(a)?.pr)]).filter(([, x]) => x.pr).map(([id, { pr, prs }]) => [id, { main: pr.link, list: prs.map((p) => ({ url: p.link, repo: p.repo, number: p.number, open: count(p) })) }]));
+    const all = Object.fromEntries(agents().map((a) => [a.address, sortPrs(this.pulled(a), this.act(a)?.pr)]).filter(([, x]) => x.pr).map(([id, { pr, prs, past }]) => [id, { main: pr.link, list: [...prs, ...past.reverse()].map((p) => ({ url: p.link, repo: p.repo, number: p.number, title: p.title, done: finished(p) ? p.state.toLowerCase() : "", open: count(p) })) }]));
     for (const { list } of Object.values(all)) for (const { url } of list) this.counted[url] = this.known["open:" + url]?.at;
     if (JSON.stringify(all) !== JSON.stringify(was)) setShared("coffee-bar.threads", all);
   }
@@ -593,7 +593,7 @@ export default class CoffeeBar extends View {
   actions(a) {
     const { prs, previews = [], git } = this.facts(a), id = a.address, many = prs.length > 1, page = previews.length || a.demo ? null : previewUrl(this.own.previews, this.known["origin:" + this.where(a).key]?.value, git?.branch);
     const b = this.browser(a), shown = this.reachable(b);
-    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...prs.map((p) => ({ label: `Open ${many ? called(p) : `PR #${p.number}`}`, icon: "pr", command: `coffee-bar.open:${p.url}` })),
+    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...prs.map((p) => ({ label: `Open ${called(p)}`, icon: "pr", command: `coffee-bar.open:${p.url}` })),
       ...previews.map((p) => ({ label: `Preview ${many ? p.repo : p.branch}`, icon: "preview", command: `coffee-bar.open:${p.url}` })),
       // Without a PR it's the branch the folder is on, which may be another session's: so it is named.
       ...(page ? [{ label: `Preview ${git.branch}`, icon: "preview", command: `coffee-bar.open:${page}` }] : []), ...this.missing(a).map(({ what, label }) => ({ label: `Ask for ${what === "pr" ? "a PR" : TRACKERS[this.tracker].a}`, icon: what === "pr" ? "pr" : "task", command: `coffee-bar.ask-${what}:${id}` })), { label: "Go home", icon: "leave", command: `coffee-bar.leave:${id}` }];

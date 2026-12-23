@@ -2,20 +2,20 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
 import { exec, hc, shared, setShared, settings, window } from "herdr";
-import { THREADS, RESOLVE, REOPEN, REPLY, COMMENT, threads, spot, handed, brief, code, work } from "./threads.js";
+import { THREADS, RESOLVE, REOPEN, REPLY, COMMENT, threads, spot, handed, brief, code, work, place } from "./threads.js";
 import { diffRows } from "./work.js";
 
 const EVERY = 20000;
 const ago = (ms) => { const m = Math.floor(ms / 6e4); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
 const gh = async (query, vars) => { const r = await exec("gh", ["api", "graphql", "-f", query, ...Object.entries(vars).flatMap(([k, x]) => ["-f", `${k}=${x}`])], { timeout: 20000 }); if (r.code !== 0) throw new Error(/auth|login/i.test(r.stderr) ? "GitHub needs a sign-in: run gh auth login." : "GitHub didn't accept that."); return r.stdout; };
 
-/** { main, list: [{ url, repo, number, open }] }: the PRs of the agent you're on, and the link of the one it's on now. The café finds them out and shares them. */
+/** { main, list: [{ url, repo, number, title, done, open }] }: the PRs of the agent you're on, open ones first (`done` is how a finished one ended), and the link of the one it's on now. The café finds them out and shares them. */
 const linked = (v) => shared("coffee-bar.threads")?.[v.pane()?.terminal] ?? null;
 
 /** How many review comments are unresolved on all of them. */
 export const unresolved = (v) => (linked(v)?.list ?? []).reduce((n, x) => n + x.open, 0);
 
-/** { text, branch, dirty, ahead }: the request for a pull request, when there's work for one. From the café too. */
+/** { text, repo, branch, dirty, ahead }: the request for a pull request, when there's work for one. From the café too. */
 const offered = (v) => shared("coffee-bar.offers")?.[v.pane()?.terminal] ?? null;
 
 export function init(v, cx) {
@@ -28,10 +28,12 @@ export function init(v, cx) {
 
 /** The PR to show. It stays the same while you look, also when the agent goes on to another one; after you were away it's the one the agent is on, unless you had begun something. */
 function which(v, who) {
-  const has = linked(v), now = Date.now(), ask = shared("coffee-bar.pr-pick"), begun = v.ticked.size > 0 || !!v.reply.value().trim() || !!v.word.value().trim();
-  if (who !== v.who || (now - (v.seen ?? 0) > 2000 && !begun)) v.hold = null;
+  const has = linked(v), now = Date.now(), ask = shared("coffee-bar.pr-pick"), begun = v.ticked.size > 0 || [v.reply, v.word, v.more].some((x) => !!x.value().trim());
+  if (who !== v.who || (now - (v.seen ?? 0) > 2000 && !begun)) { v.hold = null; v.fresh = false; }
   v.seen = now;
-  if (ask?.terminal === who && ask.at !== v.askAt && now - ask.at < 5000) { v.askAt = ask.at; if (typeof ask.url === "string") v.hold = ask.url; } // from a ticket's "3 comments"
+  if (ask?.terminal === who && ask.at !== v.askAt && now - ask.at < 5000) { v.askAt = ask.at; v.fresh = false; if (typeof ask.url === "string") v.hold = ask.url; } // from a ticket's "3 comments"
+  if (v.due?.who === who && has?.main && !v.due.had.includes(has.main)) { v.hold = has.main; v.fresh = false; v.due = null; } // the one you asked for is there
+  if (!offered(v)) v.fresh = false;
   return (v.hold = has?.list?.length ? v.hold ?? has.main : null);
 }
 
@@ -98,8 +100,8 @@ async function send(pane, text) {
 
 /** Asks the agent you're on to open a pull request. */
 function request(v, cx) {
-  const offer = offered(v), pane = v.pane(); if (!offer) return;
-  act(v, cx, async () => { await send(pane, [offer.text, v.more.value().trim()].filter(Boolean).join(" ")); v.asked[pane.terminal] = Date.now(); if (v.who === pane.terminal) v.more.set_value(""); });
+  const offer = offered(v), pane = v.pane(), had = (linked(v)?.list ?? []).map((x) => x.url); if (!offer) return;
+  act(v, cx, async () => { await send(pane, [offer.text, v.more.value().trim()].filter(Boolean).join(" ")); v.asked[pane.terminal] = Date.now(); v.due = { who: pane.terminal, had }; if (v.who === pane.terminal) v.more.set_value(""); });
 }
 
 /** Gives the picked threads to the agent you're on, which may split them over subagents of its own. */
@@ -113,7 +115,7 @@ function hand(v, cx) {
   });
 }
 
-export function step(v, by, cx) { if (v.part !== "threads") return; const l = v.pr?.list ?? [], i = l.findIndex((x) => x.id === v.pickd), n = l[Math.max(0, Math.min(l.length - 1, i + by))]; if (n) { choose(v, n.id); cx.notify(); } }
+export function step(v, by, cx) { if (v.part !== "threads" || v.fresh) return; const l = v.pr?.list ?? [], i = l.findIndex((x) => x.id === v.pickd), n = l[Math.max(0, Math.min(l.length - 1, i + by))]; if (n) { choose(v, n.id); cx.notify(); } }
 const visit = (url) => { if (/^https:\/\//.test(url)) exec(window()?.platform === "macos" ? "open" : window()?.platform === "windows" ? "explorer" : "xdg-open", [url]).catch(() => {}); };
 
 const INKS = ["#e0a458", "#93b56e", "#7fa8c9", "#d98c7a", "#b796c9", "#6fb3a4"];
@@ -129,12 +131,15 @@ function bubble(c, t, rich) {
       .children(rich ? [] : c.text.split("\n").map((l) => div().w_full().min_h(19).text_size(13).text_color(t.foreground).child(l || "\u00a0"))));
 }
 
-/** With several PRs, a row to choose one, each with the number of its unresolved comments. */
+/** The row to choose from: every PR of the session, and a new one if there's work for it. Not there when it would hold one thing only. */
 function choice(v, t) {
-  const list = linked(v)?.list ?? []; if (list.length < 2) return null;
-  return h_flex().w_full().flex_none().flex_wrap().px(10).py(7).gap(6).items_center().border_b(1).border_color(t.border).children(list.map((x) => { const on = x.url === v.url;
-    return h_flex().id("pr-" + x.url).h(24).px(9).gap(6).items_center().flex_none().rounded(6).border(1).border_color(on ? t.accent : t.border).text_size(12).text_color(on ? t.foreground : t.muted).cursor_pointer().tooltip(x.open ? `${x.open} unresolved` : "No unresolved review comments").hover((s) => s.bg(t.hover)).on_click((_e, cx) => { v.hold = x.url; tick(v, cx); })
-      .child(div().child(`${x.repo} #${x.number}`)).when(x.open > 0, (el) => el.child(div().text_color(t.accent).child(String(x.open)))); }));
+  const list = linked(v)?.list ?? [], offer = list.length ? offered(v) : null; if (list.length + (offer ? 1 : 0) < 2) return null;
+  const pill = (id, on, tip, click) => h_flex().id(id).h(26).px(10).gap(6).items_center().flex_none().rounded(6).border(1).border_color(on ? t.accent : t.border).bg(on ? t.selected : t.background).text_size(12.5).text_color(on ? t.foreground : t.muted).cursor_pointer().tooltip(tip).hover((s) => s.bg(t.hover))
+    .on_click((_e, cx) => { v.note = ""; v.bad = false; click(); tick(v, cx); cx.notify(); });
+  return h_flex().w_full().flex_none().flex_wrap().px(14).py(8).gap(6).items_center().border_b(1).border_color(t.border)
+    .children(list.map((x) => pill("pr-" + x.url, !v.fresh && x.url === v.url, `${x.title || x.repo}${x.open ? `. ${x.open} unresolved` : ""}`, () => { v.fresh = false; v.hold = x.url; }).child(div().child(`${x.repo} #${x.number}`))
+      .when(!!x.done, (el) => el.child(div().text_color(t.dim).child(x.done))).when(x.open > 0, (el) => el.child(div().text_color(t.accent).child(String(x.open))))))
+    .when(!!offer, (el) => el.child(pill("pr-new", !!v.fresh, `Open a pull request for ${place(offer)}`, () => { v.fresh = true; }).max_w(420).child(div().min_w(0).truncate().child(`+ Open in ${place(offer)}`))));
 }
 export function body(v, t, W) {
   const row = choice(v, t), rest = page(v, t, W);
@@ -154,14 +159,14 @@ function page(v, t, W) {
       .child(div().pt(1).flex_none().child(box("t-" + y.id, on, () => (on ? v.ticked.delete(y.id) : v.ticked.add(y.id)))))
       .child(v_flex().flex_1().min_w(0).gap(2).child(h_flex().w_full().gap(8).text_size(12.5).child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(spot(y))).when(y.outdated, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child("outdated"))).when(!!to, (el) => el.child(div().flex_none().text_size(11).text_color(t.accent).child(`sent to ${to}`))))
         .child(div().w_full().truncate().text_size(12).text_color(t.muted).child(`${y.comments[0].by}: ${y.comments[0].text.replace(/\s+/g, " ")}`))); };
-  const offer = !v.url || v.pr ? offered(v) : null, asked = v.asked[v.pane()?.terminal], ask = offer && v_flex().w_full().max_w(680).gap(12)
-    .child(v_flex().gap(4).child(div().text_size(15).font_semibold().text_color(t.foreground).child(v.url ? "Open another pull request" : "No pull request yet")).child(div().text_size(12.5).text_color(t.muted).child(work(offer))))
+  const offer = offered(v), asked = v.asked[v.pane()?.terminal], ask = offer && v_flex().w_full().max_w(680).gap(12)
+    .child(v_flex().gap(4).child(div().text_size(15).font_semibold().text_color(t.foreground).child(v.url ? `Open ${offer.repo ? "a" : "another"} pull request${offer.repo ? ` in ${offer.repo}` : ""}` : "No pull request yet")).child(div().text_size(12.5).text_color(t.muted).child(work(offer))))
     .child(div().w_full().px(12).py(10).rounded(8).bg(t.raised).border(1).border_color(t.border).text_size(13).text_color(t.foreground).child(offer.text))
     .child(div().w_full().child(field(v.more)))
     .child(h_flex().w_full().gap(10).items_center().child(button("open-pr", asked ? `Ask ${name} again` : `Ask ${name} to open it`, !v.doing, !asked, (_e, cx) => request(v, cx)))
       .child(div().flex_1().min_w(0).text_size(12).text_color(v.bad ? t.blocked : t.muted).child(v.doing ? "One moment…" : v.note || (asked ? `Asked ${ago(Date.now() - asked)}. It shows here once it's open.` : ""))));
-  if (!v.url && ask) return v_flex().w_full().flex_1().min_h(0).child(div().w_full().p(18).child(ask));
-  if (v.pr && !v.error && v.part === "about") return overview(v, t, { ask, field, button });
+  if (ask && (!v.url || v.fresh)) return v_flex().w_full().flex_1().min_h(0).child(div().w_full().p(18).child(ask));
+  if (v.pr && !v.error && v.part === "about") return overview(v, t, { field, button });
   if (empty) return div().flex_1().p(18).text_size(13).text_color(t.dim).child(empty);
 
   const size = settings().font_size ?? 12, h = Math.ceil(size * 1.7), every = n === list.length;
@@ -191,17 +196,17 @@ function page(v, t, W) {
         .child(button("hand", n ? `Send ${n} to ${name}` : `Send to ${name}`, n > 0 && !v.doing, true, (_e, cx) => hand(v, cx)))));
 }
 /** The pull request as a whole. */
-function overview(v, t, { ask, field, button }) {
+function overview(v, t, { field, button }) {
   const p = v.pr.about, n = v.pr.list.length, ink = { good: "#93b56e", bad: t.blocked, wait: "#e8b45a" }, line = () => div().w_full().h(1).flex_none().bg(t.border);
   return v_flex().w_full().flex_1().min_h(0)
     .child(v_flex().id("about-" + v.pr.number).w_full().flex_1().min_h(0).overflow_y_scrollbar().child(v_flex().w_full().flex_none().max_w(860).p(18).gap(14)
       .child(v_flex().w_full().gap(6)
+        .child(h_flex().w_full().gap(6).text_size(13).child(div().font_medium().text_color(t.accent).child(v.pr.repo)).child(div().text_color(t.muted).child(`#${v.pr.number}`)))
         .child(h_flex().w_full().gap(12).items_start().child(div().flex_1().min_w(0).text_size(17).font_semibold().text_color(t.foreground).child(p.title))
           .child(div().id("gh-pr").flex_none().pt(3).text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(() => visit(v.pr.url)).child("Open on GitHub")))
         .child(h_flex().w_full().flex_wrap().gap(12).text_size(12.5).children(p.says.map(([text, how]) => div().flex_none().text_color(ink[how] ?? t.muted).child(text)))
           .child(h_flex().flex_none().gap(6).child(div().text_color(ink.good).child(`+${p.add}`)).child(div().text_color("#e2694f").child(`−${p.del}`)).child(div().text_color(t.muted).child(`in ${p.files} file${p.files === 1 ? "" : "s"}`))))
         .child(div().w_full().text_size(12.5).text_color(t.dim).child(`${p.by} · ${p.from} → ${p.to} · opened ${ago(Date.now() - p.at)}`)))
-      .when(!!ask, (el) => el.child(line()).child(ask))
       .child(line())
       .child(p.body ? div().w_full().min_w(0).text_size(13.5).text_color(t.foreground).child(words("about-body-" + v.pr.number, p.body)) : div().text_size(13).text_color(t.dim).child("No description."))
       .child(line())
@@ -219,6 +224,6 @@ export function tools(v, t) {
   const small = (id, label, click) => h_flex().id(id).h(24).px(9).items_center().flex_none().rounded(6).border(1).border_color(t.border).text_size(12).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(click).child(label);
   const part = (id, label) => { const on = v.part === id; return h_flex().id("p-" + id).h(24).px(9).items_center().flex_none().rounded(6).border(1).border_color(on ? t.accent : t.border).text_size(12).text_color(on ? t.foreground : t.muted).cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => { v.part = id; cx.notify(); }).child(label); };
   const n = v.pr?.list.length;
-  return h_flex().flex_none().gap(6).when(!!v.pr, (el) => el.child(part("about", "Overview")).child(part("threads", n ? `Review comments ${n}` : "Review comments"))).when(v.undo?.length > 0 && !v.doing, (el) => el.child(small("undo", `Undo resolving ${v.undo.length}`, (_e, cx) => reopen(v, cx))))
+  return h_flex().flex_none().gap(6).when(!!v.pr && !v.fresh, (el) => el.child(part("about", "Overview")).child(part("threads", n ? `Review comments ${n}` : "Review comments"))).when(v.undo?.length > 0 && !v.doing, (el) => el.child(small("undo", `Undo resolving ${v.undo.length}`, (_e, cx) => reopen(v, cx))))
     .when(!!v.url, (el) => el.child(small("refresh", v.busy ? "Refreshing…" : "Refresh", (_e, cx) => { if (!v.busy) { v.at = 0; tick(v, cx); cx.notify(); } })));
 }

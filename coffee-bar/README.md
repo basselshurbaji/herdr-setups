@@ -5,7 +5,7 @@ working, how far along they are, and who needs you.
 
 ![Coffee Bar](preview.png)
 
-Early release: made and used on macOS, with Herdr 0.1.21 and Claude Code. Linux works in a test setup. Windows is new and hasn't been tried on a real one yet.
+Early release: made and used on macOS, with Herdr 0.1.21 and Claude Code. Linux works in a test setup. On Windows the installer, hooks and scripts are tested, but nobody has seen the café itself there yet: tell me how it goes.
 
 ## Install
 

@@ -72,6 +72,9 @@ The café column, top to bottom:
   Messages between agents are Claude Code's own (`SendMessage`); the board gives the name to use. Lines are marked as information, not instructions, wherever an agent reads them.
   The café shares what it knows of each agent as `coffee-bar.board`; the **Chalkboard** tab of `coffee-bar-work` shows it, behind a divider as it's about everyone. In the room it stands in the middle, with up to three
   lines on it (`chalk-<n>.svg`). Whoever wrote a line in the last minute walks there, writes for 4 s and goes back, one at a time (`turns()` in `walk.js`); its helpers stay. Not without animations. The ticket shows an agent's line instead of its session's name, for two hours.
+- **An envelope** flies from one barista to another when its session messages the other's with `SendMessage`: up and over in 1.5 s, then it stays with the receiver for 7 s (`notes.js`). The hook keeps only which session
+  it went to and when, for the last five, looked up by name or socket in Claude Code's `sessions/`. Not for messages older than 15 s, or to sessions that aren't here. Without animations it simply arrives.
+- **Collaborate with…** in Reply, the three dots and the Chalkboard tab: a message to the agent that names who to work with, or lets it choose, and says to agree who does what first. Only with the Chalkboard's script.
 - **A subagent leaves** when the hook says it finished. One that was stopped has no hook for it: every 1.5 s the café reads the last line of the running ones' logs, which then says so (not on Windows).
 - **A subagent's session** (a view of `coffee-bar-work`): read from the log Claude Code keeps of it, live, for reading only. Opened from its row on the ticket or its figure in the café.
 - **Search** (`coffee-bar-find`): one dialog with Files, Text and Recent, results above a preview, on the JetBrains keys. `coffee-bar-work` opens it and shows the chosen line.

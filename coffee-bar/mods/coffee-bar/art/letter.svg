@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90" viewBox="0 0 12 9"><defs>
+<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#47705f"/><stop offset="1" stop-color="#385a4e"/></linearGradient>
+<linearGradient id="wr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8a78"/><stop offset="1" stop-color="#487061"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fcfe0"/><stop offset="1" stop-color="#d5eef0"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2342"/><stop offset="1" stop-color="#3a4570"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+<linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".34"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".03"/></linearGradient>
+<radialGradient id="tv"><stop offset="0" stop-color="#7fe0c8" stop-opacity=".42"/><stop offset="1" stop-color="#7fe0c8" stop-opacity="0"/></radialGradient>
+<radialGradient id="feed"><stop offset="0" stop-color="#9cc8ff" stop-opacity=".45"/><stop offset="1" stop-color="#9cc8ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="round"><stop offset="0" stop-color="#ffffff" stop-opacity=".1"/><stop offset=".28" stop-color="#ffffff" stop-opacity=".3"/><stop offset=".55" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".34"/></linearGradient>
+<linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".2"/></linearGradient>
+</defs><rect x="0.7" y="1.1" width="10.6" height="7.2" rx="0.9" fill="#8a5a36" />
+<rect x="1" y="0.8" width="10" height="7" rx="0.7" fill="#fff4dc" />
+<path d="M1.3 7.4L4.7 4.4M10.7 7.4L7.3 4.4" fill="none" stroke="#d9c3a0" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M1.2 1.1L6 5.3L10.8 1.1Z" fill="#f3e2c0" />
+<path d="M1.2 1.1L6 5.3L10.8 1.1" fill="none" stroke="#c9ad82" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="6" cy="4.9" rx="1.25" ry="1.25" fill="#c9523a" /></svg>

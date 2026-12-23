@@ -54,7 +54,8 @@ to see everyone, and for each one what they wrote so far, their pull requests, t
 - Whoever writes a line walks over to the board to do it.
 - Nobody is interrupted by a new line. Agents see the others' when they write their own, with the new ones marked. If someone is already on the same work, or it belongs with another agent, it stops and asks you: leave it to them, hand over a part, or work together.
 - Agents write when they start, change plans, get stuck or finish, and are reminded when their line is 45 minutes old. **Ask for an update** wakes one to write now.
-- Tell an agent "check with Muhalhil about the contract" and it finds on the board who that is, and messages that session through Claude Code.
+- Tell an agent "check with Muhalhil about the contract" and it finds on the board who that is, and messages that session through Claude Code. An envelope flies over.
+- Or choose **Collaborate with…** behind a ticket's three dots: pick an agent, or let it choose whose work fits best. They agree who does what before changing anything.
 - Names, repos, branches and pull requests fill in by themselves. Only Claude Code agents write lines.
 - If Claude Code asks before each line, allow `Bash(python3 ~/.claude/hooks/coffee-bar-board.py:*)` in its permissions, with the path as it shows it.
 
@@ -95,7 +96,7 @@ To see whether an Asana task is done or overdue, put a [personal access token](h
 
 ## Privacy
 
-- The hook writes a small file per terminal, readable only by you: the kind of activity, file name or site, Claude's description of a command, timings, and links. Never prompts, code or commands.
+- The hook writes a small file per terminal, readable only by you: the kind of activity, file name or site, Claude's description of a command, timings, and links. Never prompts, messages, code or commands.
 - What agents write on the Chalkboard stays in a file like that until their session ends. Every agent here can read it.
 - The café reads the end of an agent's screen, for its question and effort, and Claude Code's saved sessions. It types into an agent only when you press something.
 - It goes online only through `gh`, for pull requests, and to Asana if you gave a token.

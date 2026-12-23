@@ -25,6 +25,6 @@ export function demoAgents(now) {
     let t = (now / 1000) % total, i = 0;
     while (t >= d.script[i][2]) t -= d.script[i++][2];
     const [status, plan] = d.script[i], act = plan?.crew ? { ...plan, helpers: Object.fromEntries(plan.crew.map(([id, what, at]) => ["demo-" + id, { from: now - t * 1000, t: now, what, at }])) } : plan;
-    return { address: "demo" + n, status, since: now - (d.away ? d.away * 3600e3 : t * 1000), space_name: d.name, title: d.title, say: d.say, wrote: d.say ? now - (now + n * 17e3) % 80e3 : 0, focused: false, demo: true, effort: d.effort, ultra: d.ultra, facts: d.facts, act };
+    return { address: "demo" + n, status, since: now - (d.away ? d.away * 3600e3 : t * 1000), space_name: d.name, title: d.title, notes: [[1, 0], [0, 7e3]][n] ? [{ to: "demo" + [1, 0][n], t: now - (now - [0, 7e3][n]) % 40e3 }] : [], say: d.say, wrote: d.say ? now - (now + n * 17e3) % 80e3 : 0, focused: false, demo: true, effort: d.effort, ultra: d.ultra, facts: d.facts, act };
   });
 }

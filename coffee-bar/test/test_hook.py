@@ -14,6 +14,20 @@ class T(unittest.TestCase):
         for ev, act in [(pre("Read"), "weigh"), (pre("Edit"), "brew"), (pre("Bash", command="ls -la"), "grind"), (pre("Bash", command="cd x && npm test"), "measure"),
                         (pre("Bash", command='echo "npm test"'), "grind"), (pre("Bash", command="go test ./..."), "measure"), (pre("Bash", command="CI=1 npx vitest"), "measure")]:
             self.assertEqual(play(ev)["act"], act, ev)
+    def test_who_was_written_to_but_not_what(self):
+        with tempfile.TemporaryDirectory() as d:
+            for pid, more in ((7, dict(sessionId="old", parkedJobId="x")), (8, dict(sessionId="s8")), (9, dict(sessionId="s9", name="Web"))):
+                (pathlib.Path(d) / f"{pid}.json").write_text(json.dumps(dict(dict(name="Api", messagingSocketPath=f"/tmp/{pid}.sock"), **more)))
+            (pathlib.Path(d) / "bad.json").write_text("[")
+            def send(to, name="PostToolUse", ok=True, **i): return dict(hook_event_name=name, tool_name="SendMessage", tool_input=dict(dict(to=to, message="secret plan", summary="secret"), **i), tool_response=dict(success=ok))
+            old, hook.SESSIONS = hook.SESSIONS, d
+            try:
+                for to, want in (("Api", "s8"), ("Api [07ab3f]", "s8"), ("uds:/tmp/9.sock", "s9"), ("Web", "s9")):
+                    s = play(send(to)); self.assertEqual(s["notes"], [{"to": want, "t": 1}], to); self.assertNotIn("secret", json.dumps(s))
+                self.assertEqual(play(dict(send("Web"), agent_id="h"))["notes"][0]["to"], "s9")  # a helper writes in its agent's name
+                for ev in (send("main"), send(""), send("Web", ok=False), send("Web", message=""), send("Web", name="PreToolUse"), send("Web", name="PostToolUseFailure")): self.assertNotIn("notes", play(ev))
+                self.assertEqual(len(play(*[send("Web")] * 9)["notes"]), 5)
+            finally: hook.SESSIONS = old
     def test_review_lasts_until_edit_or_stop(self):
         s = play(pre("Bash", command="gh pr diff 12"), pre("Read"))
         self.assertEqual(s["mode"], "review")

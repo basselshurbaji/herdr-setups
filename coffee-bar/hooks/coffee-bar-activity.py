@@ -3,12 +3,13 @@
 
 A Claude Code hook. Writes one small file per terminal, <state>/<HC_TERMINAL_ID>.json, readable only by you:
 the kind of activity, the name of the file or site in hand, Claude's own one-line description of a command,
-counts, timings, the effort level, the session's id, which kinds of tools were used, the links of the session's pull requests, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, how far it is, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
+counts, timings, the effort level, the session's id, which kinds of tools were used, which session it messaged and when, the links of the session's pull requests, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, how far it is, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, messages, code, other full paths or commands.
 Outside Herdr it does nothing. No network. Failures are silent, so it can't get in Claude's way.
 """
 import fcntl, glob, json, os, re, sys, time
 
 STATE = os.environ.get("COFFEE_BAR_STATE") or os.path.expanduser("~/.local/state/coffee-bar")
+SESSIONS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "sessions")
 READ = {"Read", "Grep", "Glob", "LS", "NotebookRead", "LSP", "WebSearch", "WebFetch", "ToolSearch"}
 EDIT = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 # Commands count only at the start of a command, not inside quotes or heredocs.
@@ -274,8 +275,34 @@ def progress(s, ev, now):
         move(ph, p)
 
 
+def reached(to):
+    """The id of the session a message went to, by its name or its socket. None if it isn't one on this computer."""
+    to, found = re.sub(r"\s*\[\w+\]$", "", str(to or "")), None
+    for path in glob.glob(os.path.join(SESSIONS, "*.json")):
+        try:
+            with open(path) as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if to and isinstance(d, dict) and d.get("sessionId") and to in (d.get("name"), f"uds:{d.get('messagingSocketPath')}"):
+            found = d["sessionId"]
+            if not d.get("parkedJobId"):  # one that went on elsewhere keeps its name
+                break
+    return found
+
+
+def wrote(s, ev, now):
+    """A message to another session, sent by the agent or by a helper in its name. Never what it says."""
+    inp, res = ev.get("tool_input") or {}, ev.get("tool_response")
+    if ev.get("hook_event_name") == "PostToolUse" and ev.get("tool_name") == "SendMessage" and inp.get("message") and not (isinstance(res, dict) and res.get("success") is False):
+        to = reached(inp.get("to"))
+        if to:
+            s["notes"] = (s.get("notes") or [])[-4:] + [{"to": to, "t": now}]
+
+
 def update(s, ev, now):
     change(s, ev, now)
+    wrote(s, ev, now)
     progress(s, ev, now)
     level = (ev.get("effort") or {}).get("level") if isinstance(ev.get("effort"), dict) else None
     if not ev.get("agent_id") and ev.get("session_id"):

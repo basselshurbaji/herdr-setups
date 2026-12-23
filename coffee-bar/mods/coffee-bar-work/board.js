@@ -64,7 +64,7 @@ function person(v, a, t, now, leave) {
         .child(h_flex().w_full().gap(9).items_center().child(div().flex_none().text_size(17).font_semibold().text_color(t.foreground).child(a.name)).child(div().flex_none().text_size(14).font_medium().text_color(a.now.color).child(a.now.say)).child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.muted).child(a.now.what ?? "")))
         .child(div().w_full().truncate().text_size(12.5).text_color(t.muted).child(a.title))
         .child(div().w_full().truncate().text_size(12.5).text_color(t.dim).child([a.folder || a.repo, a.branch].filter(Boolean).join(" · "))))
-      .when(!a.demo, (el) => el.child(button("b-reply", "Reply", false, () => run(`coffee-bar.reply:${a.id}`))).child(button("b-open", "Go to session", true, () => { run("agent.focus", { terminal: a.id }); leave(); }))))
+      .when(!a.demo, (el) => el.child(button("b-reply", "Reply", false, () => run(`coffee-bar.reply:${a.id}`))).when(can && people().filter((x) => !x.demo).length > 1, (y) => y.child(button("b-with", "Collaborate with…", false, () => run(`coffee-bar.collab:${a.id}`)))).child(button("b-open", "Go to session", true, () => { run("agent.focus", { terminal: a.id }); leave(); }))))
     .child(v_flex().w_full().gap(8).child(board)
       .when(can || !!v.note, (el) => el.child(h_flex().w_full().gap(10).items_center().when(can, (y) => y.child(button("b-ask", v.doing ? "Asking…" : asked ? "Ask again" : "Ask for an update", false, (_e, cx) => ask(v, a, cx))))
         .child(div().flex_1().min_w(0).text_size(12).text_color(v.bad ? t.blocked : t.muted).child(v.note || (asked ? `Asked ${since(now - asked)}.` : ""))))))

@@ -433,6 +433,7 @@ LOOKS.forEach(({ apron }, look) => { const kids = new Art(50, 15, 8); // one she
 });
 kids.save("trainee-" + look); });
 const sign = (name, draw) => { const g = new Art(9, 11, 10); draw(g); g.save(name); };
+{ const g = new Art(12, 9, 10); g.rect(0.7, 1.1, 10.6, 7.2, 0.9, "#8a5a36"); g.rect(1, 0.8, 10, 7, 0.7, "#fff4dc"); g.line("M1.3 7.4L4.7 4.4M10.7 7.4L7.3 4.4", "#d9c3a0", 0.45); g.path("M1.2 1.1L6 5.3L10.8 1.1Z", "#f3e2c0"); g.line("M1.2 1.1L6 5.3L10.8 1.1", "#c9ad82", 0.5); g.oval(6, 4.9, 1.25, 1.25, "#c9523a"); g.save("letter"); }
 sign("commit", (g) => { g.path("M1.6 3h5.8l-.7 6.6q-2.2 .8 -4.4 0Z", WHITE); g.path("M1.8 5h5.4l-.3 2.8H2.1Z", "#d19a64"); g.rect(1, 1.6, 7, 1.7, 0.7, INK); });
 const bag = (g) => { g.path("M1.4 2.4Q4.5 1 7.6 2.4L8 9.4Q4.5 10.6 1 9.4Z", "#d19a64"); g.path("M1.4 2.4Q4.5 1 7.6 2.4L7.7 3.8H1.3Z", "#855232"); g.oval(4.5, 6.6, 2.5, 2.4, "#fff6e3"); };
 sign("approved", (g) => { bag(g); g.line("M3.3 6.7l.9 1l1.6 -2.1", "#2f8a45", 0.8); });

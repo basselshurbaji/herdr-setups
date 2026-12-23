@@ -26,7 +26,7 @@ INTRO = f"""You're in Coffee Bar, where several agents work side by side. They s
 - {ASK}
 - For everyone's branch and pull requests, and how to message them: {ME}
   Nobody is told of new lines. When your work depends on another agent's, look again before you build on it.
-The user may call an agent by its name on the board. Look there when you're asked to work with one. No need to mention the board otherwise."""
+The user may call an agent by its name on the board. Asked to collaborate with one, message it and agree who does what before either changes anything. If the user names nobody, choose the one whose work fits best and say who. No need to mention the board otherwise."""
 
 
 def load(path):

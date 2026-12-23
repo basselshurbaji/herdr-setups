@@ -2,6 +2,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
 import { ROOM, CELL, POSES, ACT, OFF, SPOTS, STATIONS, wanted, settle, post, seat, stationOf, zoneOf, stance, track, project, spread, duration, ago, task } from "./logic.js";
+import { carry, FLY, REST } from "./notes.js";
 import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS, CHALK, turns, WRITE } from "./walk.js";
 import { HOBBIES, hobbyOf } from "./hobbies.js";
 import { hire, assist, release, repoName, folderName } from "./names.js";
@@ -35,6 +36,7 @@ export default class CoffeeBar extends View {
     this.costs = {};     // terminal -> dollars so far, from the status line
     this.shown = {};     // terminal -> { pose, since }
     this.board = null;   // whose turn it is at the Chalkboard (walk.js)
+    this.mail = null;    // the envelopes under way (notes.js)
     this.homes = {};     // terminal -> its spot at the counter or the sofa, also while it is at the board
     this.places = {};    // terminal -> { pose: station, since }
     this.spots = {};     // terminal -> floor spot
@@ -415,11 +417,28 @@ export default class CoffeeBar extends View {
     for (const id of Object.keys(walks)) if (!spots[id] && !stands[id]) delete walks[id];
     this.dismiss(stands, list, now, cx);
     this.shown = shown; this.places = places; this.spots = spots; this.homes = homes; this.board = board; this.stands = stands; this.duty = duty; this.walks = walks;
+    this.deliver(list, now, cx);
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
     const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.line(a), this.written(a).length, this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what, h.at]), this.act(a)?.steps, this.act(a)?.phase, this.effortOf(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.values(stands), Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
+  }
+
+  /** Sends an envelope off for each message between two who are here. Phases: 0 with the sender, 1 up, 2 down, 3 arrived, 4 gone. */
+  deliver(list, now, cx) {
+    const old = new Set(this.mail?.out), still = layoutOptions().animations === false; this.mail = carry(this.mail, list.map((a) => ({ id: a.address, session: a.demo ? a.address : this.act(a)?.session, notes: a.demo ? a.notes : this.act(a)?.notes })), now);
+    const chest = (id) => { const { x, y } = this.stand(id), p = project(x, y); return [p[0], p[1] - 17 * TALL]; };
+    for (const l of this.mail.out) { if (old.has(l)) continue;
+      l.a = chest(l.from); l.b = chest(l.to); if (still) l.phase = 3;
+      const steps = [[60, 1], [60 + FLY / 2, 2], [60 + FLY, 3], [60 + FLY + REST, 4]].filter(([, p]) => p > l.phase);
+      for (const [ms, p] of steps) cx.timer.after(l.at - now + ms, (cx) => { l.phase = p; if (p === 2 && this.spots[l.to]) l.b = chest(l.to); cx.notify(); });
+    }
+  }
+  /** An envelope in the air, in an arc. */
+  letter({ key, a, b, phase }, s) {
+    const top = Math.max(16, Math.min(a[1], b[1]) - 24), [x, y] = [a, [(a[0] + b[0]) / 2, top], b][phase], w = 12 * s, h = 9 * s, duration = FLY / 2;
+    return div().id(`l-${key}`).absolute().left(x * s - w / 2).top(y * s - h / 2).w(w).h(h).transition("left", { duration, easing: "linear" }).transition("top", { duration, easing: phase === 2 ? "ease-in" : "ease-out" }).child(image(`${ART}letter.svg`).w(w).h(h));
   }
 
   /** What an agent is doing: a word, its color, and what it's doing it to. */
@@ -500,12 +519,14 @@ export default class CoffeeBar extends View {
     const id = a.address, spot = this.stand(id), [x, y] = project(spot.x, spot.y), k = s * TALL, w = CELL.w * k, h = CELL.h * k;
     const act = this.act(a), pose = this.shown[id].pose, still = layoutOptions().animations === false;
     const sign = act?.mode === "review" && ["approved", "changes"].includes(act.verdict) ? act.verdict : act?.commitT && Date.now() - act.commitT < 20000 ? "commit" : null;
+    const note = this.mail?.out.findLast((l) => l.to === id && l.phase === 3), from = note && this.list().find((o) => o.address === note.from);
     return this.slide(div().id(`b-${id}`), id).absolute().left(x * s - w / 2).top(y * s - h + 2 * k).w(w).h(h).cursor_pointer()
-      .tooltip(`${this.name(a)}: ${[...Object.values(this.label(a)), this.hobby(a)].filter(Boolean).join(" - ")}`).on_click(() => this.go(a))
+      .tooltip(`${this.name(a)}: ${[...Object.values(this.label(a)), this.hobby(a), from && `a note from ${this.name(from)}`].filter(Boolean).join(" - ")}`).on_click(() => this.go(a))
       .child(image(`${ART}shadow.svg`).absolute().left(w / 2 - 8 * k).top(h - 4.6 * k).w(16 * k).h(6 * k))
       .child(this.sprite(a, k))
       .when(pose === "rest" && this.pose(a) === "rest", (el) => el.child(div().id(`z-${id}`).absolute().left(w * 0.68).top(h * 0.06).text_size(5.5 * s).font_semibold().text_color("#aeb6d8").whitespace_nowrap().frames(still ? ["z z"] : ["z", "z z", "z z z", ""], 900)))
-      .when(!!sign, (el) => el.child(image(`${ART}${sign}.svg`).absolute().left(w - 5 * k).top(6 * k).w(9 * k).h(11 * k)));
+      .when(!!sign, (el) => el.child(image(`${ART}${sign}.svg`).absolute().left(w - 5 * k).top(6 * k).w(9 * k).h(11 * k)))
+      .when(!!note, (el) => el.child(image(`${ART}letter.svg`).absolute().left(-2 * k).top(13 * k).w(10.5 * k).h(7.9 * k)));
   }
 
   /** A subagent in its barista's apron. Frame 0 stands, 1 and 2 walk towards you, 3 and 4 away. */
@@ -580,7 +601,7 @@ export default class CoffeeBar extends View {
       .when(!night, (el) => el.child(full("sun"))).when(open, (el) => el.child(full("bulbs")))
       .children(["build", "gather", "order", "check", "serve"].filter((z) => lit.has(z)).map((z) => full("lit-" + z)))
       .children(things.filter((x) => behind(x.p)).map((x) => x.el())).child(full("lounge")).children(things.filter((x) => !behind(x.p)).map((x) => x.el()))
-      .children(this.tags(list, s));
+      .children(this.tags(list, s)).children((this.mail?.out ?? []).filter((l) => l.phase < 3 && l.at <= Date.now() + 40).map((l) => this.letter(l, s)));
   }
 
   // ---------- the tickets ----------
@@ -625,20 +646,22 @@ export default class CoffeeBar extends View {
   actions(a) {
     const { prs, previews = [], git } = this.facts(a), id = a.address, many = prs.length > 1, page = previews.length || a.demo ? null : previewUrl(this.own.previews, this.known["origin:" + this.where(a).key]?.value, git?.branch);
     const b = this.browser(a), shown = this.reachable(b);
-    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...prs.map((p) => ({ label: `Open ${called(p)}`, icon: "pr", command: `coffee-bar.open:${p.url}` })),
+    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(this.mates(a).length ? [{ label: "Collaborate with…", icon: "together", command: `coffee-bar.collab:${id}` }] : []), ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...prs.map((p) => ({ label: `Open ${called(p)}`, icon: "pr", command: `coffee-bar.open:${p.url}` })),
       ...previews.map((p) => ({ label: `Preview ${many ? p.repo : p.branch}`, icon: "preview", command: `coffee-bar.open:${p.url}` })),
       // Without a PR it's the branch the folder is on, which may be another session's: so it is named.
       ...(page ? [{ label: `Preview ${git.branch}`, icon: "preview", command: `coffee-bar.open:${page}` }] : []), ...this.missing(a).map(({ what, label }) => ({ label: `Ask for ${what === "pr" ? "a PR" : TRACKERS[this.tracker].a}`, icon: what === "pr" ? "pr" : "task", command: `coffee-bar.ask-${what}:${id}` })), { label: "Go home", icon: "leave", command: `coffee-bar.leave:${id}` }];
   }
 
   menu(a) { openOverlay({ mod: "coffee-bar-menu", kind: "popup", width: 210, props: { items: this.actions(a) } }); }
-  reply(a, text) { if (!a.demo) openOverlay({ mod: "coffee-bar-reply", kind: "dialog", width: 640, height: 560, props: { terminal: a.address, title: `${this.name(a)}: ${this.label(a).session}`, quick: this.own.quickReplies, text } }); }
+  /** Who else an agent can be asked to work with: Claude Code sessions on this computer. */
+  mates(a) { const can = (x) => !x.demo && LOCAL.test(x.address) && /claude/i.test(x.app ?? ""); return can(a) ? this.list().filter((x) => x !== a && x.address !== a.address && can(x)).map((x) => ({ id: x.address, name: this.name(x), call: this.who(x).name, about: this.line(x) ?? this.label(x).session })) : []; }
+  reply(a, text, collab = false) { if (!a.demo) openOverlay({ mod: "coffee-bar-reply", kind: "dialog", width: 640, height: 560, props: { terminal: a.address, title: `${this.name(a)}: ${this.label(a).session}`, quick: this.own.quickReplies, text, name: this.name(a), mates: text ? [] : this.mates(a), collab } }); }
   pulls() {
     const on = (of) => agents().flatMap((a) => of(a).filter(Boolean).map((url) => [url, a.address])); // whoever worked on it last goes before whoever once did
     openOverlay({ mod: "coffee-bar-prs", kind: "dialog", width: 760, height: 640, props: { agents: Object.fromEntries([...on((a) => this.links(a)), ...on((a) => [this.act(a)?.pr])]) } });
   }
   /** The made-up shift, on or off. Hidden: herdr-app do coffee-bar.demo, for pictures and for trying things out. */
-  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.places = {}; this.spots = {}; this.homes = {}; this.board = null; this.stands = {}; this.walks = {}; cx.notify(); }
+  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.places = {}; this.spots = {}; this.homes = {}; this.board = null; this.mail = null; this.stands = {}; this.walks = {}; cx.notify(); }
   /** To whoever has waited longest; again for the one after. */
   next() { const all = waiting(agents()), a = all.find((x) => !x.focused); if (a) this.go(a); }
 
@@ -650,6 +673,7 @@ export default class CoffeeBar extends View {
     if (verb === "prs") this.pulls();
     if (verb === "demo") this.shift(cx);
     if (verb === "reply" && a) this.reply(a);
+    if (verb === "collab" && a) this.reply(a, undefined, true);
     if (verb === "ask-pr" && a) this.request(a, "pr");
     if (verb === "ask-task" && a) this.request(a, "task");
     if (verb === "front" && a) this.front(a, cx);

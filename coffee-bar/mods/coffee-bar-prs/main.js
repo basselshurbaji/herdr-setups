@@ -5,22 +5,27 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, run, props, closeOverlay, theme, spaces, panes, agents, knownAgents, readTextFile, home, shared, setShared, pickFolder, window, checking, appHome, terminals } from "herdr";
+import { gh } from "./github.js";
 import { START, offer, request, answer, says, ago, fill, tabName, folders, slug, sift, tally, short } from "./prs.js";
 
-const KEPT = "coffee-bar.prs"; // shared key: { list, folders, view }: the last answer shows at once; folders picked by hand and the filters are kept
+const KEPT = "coffee-bar.prs"; // shared key: { folders, view }: folders picked by hand and the filters are kept
+const latest = (globalThis.coffeeBarPrs ??= {}); // { list }: the last answer shows at once. Not shared, as Herdr would keep the titles in a file
 const TONE = { bad: "#f08a70", wait: "#dcbf7c", good: "#9dbf86" };
 // The folders given, then their neighbours, each with where it was cloned from.
 const FIND = '{ for d in "$@"; do printf "%s\\n" "$d"; done; for d in "$@"; do dirname "$d"; done | sort -u | while read -r p; do [ "$p" = "$HOME" ] || [ "$p" = / ] || ls -1d "$p"/*/ 2>/dev/null | head -200; done; } | while read -r d; do d=${d%/}; [ -e "$d/.git" ] && r=$(git -C "$d" remote get-url origin 2>/dev/null) && printf "%s\\t%s\\n" "$d" "$r"; done';
 
+const plain = (text) => Object.assign(new Error(text), { plain: true }); // words for people. Whatever else goes wrong isn't shown as it is
+
 export default class CoffeeBarPrs extends View {
   init(_props, cx) {
-    this.kept = shared(KEPT) ?? {}; this.list = this.kept.list ?? null; this.error = ""; this.note = ""; this.started = new Set(); this.config = {};
+    this.kept = shared(KEPT) ?? {}; this.list = latest.list ?? null; this.error = ""; this.shut = ""; this.note = ""; this.started = new Set(); this.config = {};
     this.sessions = null; // PR link -> the newest session that worked on it, once looked through
     this.view = { tab: "review", review: {}, mine: {}, ...this.kept.view }; // which list, and per list { repo, author }
     this.search = InputState.new({ placeholder: "Title, number, or a state such as conflicts" });
     this.search.on("change", (_e, cx) => cx.notify());
     this.handle = cx.focus_handle(); this.search.focus();
     if (checking()) return;
+    if (this.kept.list) this.keep({}); // from an earlier version
     this.found = this.find();
     this.looked = this.look();
     cx.spawn(async (cx) => { await this.looked; cx.notify(); });
@@ -28,16 +33,15 @@ export default class CoffeeBarPrs extends View {
   }
 
   async load() {
-    try { this.config = JSON.parse((await readTextFile(`${home()}/.config/coffee-bar/settings.json`)) ?? "{}").pullRequests ?? {}; } catch { this.note = "settings.json isn't valid JSON, so it was left out."; }
+    try { this.config = JSON.parse((await readTextFile(`${home()}/.config/coffee-bar/settings.json`)) ?? "{}").pullRequests ?? {}; } catch { this.note = "There's a typo in settings.json, so it was left out."; }
     try {
-      const r = await exec("gh", request(this.config.hide), { timeout: 30000 });
-      if (r.code !== 0) throw new Error(r.stderr);
-      this.list = answer(r.stdout); this.keep({ list: this.list });
-    } catch (e) { this.error = /auth|login/i.test(String(e)) ? "GitHub needs a sign-in: run gh auth login." : "Couldn't ask GitHub. This needs the gh command and a connection."; }
+      const said = await gh(exec, request(this.config.hide), { timeout: 30000 });
+      this.list = latest.list = answer(said);
+    } catch (e) { this.shut = e?.message || "GitHub didn't answer as expected."; }
   }
   /** Changes the list or its filters, and remembers it. What was typed is not kept. */
   show(tab, more, cx) { this.view = { ...this.view, tab, [tab]: { ...this.view[tab], ...more } }; this.keep({ view: this.view }); cx.notify(); }
-  keep(more) { this.kept = { ...(shared(KEPT) ?? {}), ...more }; setShared(KEPT, this.kept); }
+  keep(more) { const { list: _, ...old } = shared(KEPT) ?? {}; this.kept = { ...old, ...more }; setShared(KEPT, this.kept); }
 
   /** Where each repo is on this computer: next to anything open or used lately. */
   async find() {
@@ -55,7 +59,7 @@ export default class CoffeeBarPrs extends View {
     const dir = await pickFolder({ prompt: `Use for ${p.repo}` });
     if (!dir) return null;
     const r = await exec("git", ["-C", dir, "remote", "get-url", "origin"], { timeout: 5000 });
-    if (slug(r.stdout) !== key) throw new Error(`That folder isn't ${p.repo}.`);
+    if (slug(r.stdout) !== key) throw plain(`That folder isn't ${p.repo}.`);
     this.keep({ folders: { ...this.kept.folders, [key]: dir } });
     return dir;
   }
@@ -86,18 +90,18 @@ export default class CoffeeBarPrs extends View {
         await this.looked; this.looked = this.look(); await this.looked;
         const s = this.sessions[p.url], there = this.on(p);
         if (there) return this.go(there);
-        if (s?.pid && (s.id !== saw?.id || s.pid !== saw?.pid || s.busy !== saw?.busy)) throw new Error("It's open somewhere else. Press again to move it here.");
-        const all = (await knownAgents()).filter((a) => a.installed), last = shared("coffee-bar.new")?.[""]?.agent, claude = all.find((a) => a.key === "claude");
+        if (s?.pid && (s.id !== saw?.id || s.pid !== saw?.pid || s.busy !== saw?.busy)) throw plain("It's open somewhere else. Press again to move it here.");
+        const all = (await knownAgents().catch(() => { throw plain("Couldn't check which agents are installed. Try again."); })).filter((a) => a.installed), last = shared("coffee-bar.new")?.[""]?.agent, claude = all.find((a) => a.key === "claude");
         const old = s && claude, agent = old ? claude : all.find((a) => a.key === last) ?? claude ?? all[0];
-        if (!agent) throw new Error("No agent is installed here.");
+        if (!agent) throw plain("No agent is installed here.");
         const folder = old ? s.folder : await this.folder(p);
         if (!folder) return;
         // Two programs writing to one session would garble it: go on only once the other has ended.
-        if (old && s.pid && (await this.python("close", String(s.pid), s.id)) !== "closed") throw new Error("It's still open there. Close it yourself, then try again.");
+        if (old && s.pid && (await this.python("close", String(s.pid), s.id)) !== "closed") throw plain("It's still open there. Close it yourself, then try again.");
         const what = { folder, argv: [...agent.run, ...(old ? ["--resume", s.id] : [])], ...(old ? {} : { task: fill(this.config.start ?? START, p) }) }, space = spaces().find((x) => !x.machine && x.folder === folder);
         closeOverlay(props()?.overlay);
         if (space) run("tab.new", { space: space.id, name, ...what }); else run("space.new", { machine: "", tab: name, ...what });
-      } catch (e) { this.error = e?.message || "Couldn't start it."; } finally { this.started.delete(name); cx.notify(); }
+      } catch (e) { this.error = e?.plain ? e.message : "Couldn't start it."; } finally { this.started.delete(name); cx.notify(); }
     });
   }
   go(terminal) { closeOverlay(props()?.overlay); run("agent.focus", { terminal }); }
@@ -140,7 +144,8 @@ export default class CoffeeBarPrs extends View {
       .child(Input.new(this.search).h(34).flex_none().px(10).rounded(8).border(1).border_color(t.input).bg(t.background).text_size(12.8).text_color(t.foreground))
       .when(!!repos || !!authors, (el) => el.child(v_flex().w_full().flex_none().gap(7).px(2).when(!!repos, (x) => x.child(repos)).when(!!authors, (x) => x.child(authors))))
       .child(v_flex().id("list").w_full().flex_1().min_h(0).overflow_y_scrollbar().border_t(1).border_color(t.border).pt(6)
-        .when(!l && !this.error, (el) => el.child(none("Asking GitHub…")))
+        .when(!!this.shut, (el) => el.child(div().w_full().px(10).py(8).text_size(13).text_color(l ? TONE.wait : t.foreground).child(`${this.shut} ${l ? "This is the list from last time." : "After that, open this again."}`)))
+        .when(!l && !this.shut, (el) => el.child(none("Asking GitHub…")))
         .children(found.map((p) => this.row(p, tab === "review" ? "review" : "check", t)))
         .when(!!l && !found.length, (el) => el.child(none(filtered && all.length ? "None match." : tab === "review" ? "Nothing to review. Enjoy your coffee." : "No open pull requests.")))
         .when(total > all.length, (el) => el.child(none(`Showing the ${all.length} updated last, of ${total}.`))))

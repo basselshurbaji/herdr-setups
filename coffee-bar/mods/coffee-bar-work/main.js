@@ -15,6 +15,8 @@ const GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.au
 const ROW = 28, SPECIAL = { comments, helper, board };
 // Lines added and removed since the last commit. New files count too.
 const SUM = `cd "$(git rev-parse --show-toplevel)" || exit 1; { git --no-optional-locks -c core.fsmonitor=false diff --no-ext-diff --numstat HEAD -- 2>/dev/null; git ls-files -o --exclude-standard -z | xargs -0 grep -cI "" /dev/null 2>/dev/null | awk -F: '{ print $NF "\t0" }'; } | awk '{ a += $1; d += $2 } END { print a + 0, d + 0 }'`;
+// Every file of a folder without git. Not for the home folder: that takes long, and macOS would ask for access to your photos and documents.
+const ALL = `{ [ "$PWD" = "$HOME" ] || [ "$PWD" = / ]; } && exit 3; find . -type f -not -path '*/.*' -not -path '*/node_modules/*' 2>/dev/null | head -5000`;
 const find = (node, id) => (!node ? null : node.id === id ? node : (node.children ?? []).reduce((hit, c) => hit ?? find(c, id), null));
 const jump = (globalThis.coffeeBarWork ??= {}); // file, spot: what the Files view should open next, and where in it; here: the file shown; overlay: the search
 
@@ -125,7 +127,8 @@ export default class CoffeeBarWork extends View {
     this.on = on; this.repo = top.code === 0; this.root = this.repo ? top.stdout.trim() : cwd; this.error = "";
     if (!this.repo) {
       if (this.view === "changes") { this.error = "Not a git repository, so there's nothing to compare."; return; }
-      const r = await exec("sh", ["-c", "find . -type f -not -path '*/.*' -not -path '*/node_modules/*' 2>/dev/null | head -5000"], { cwd, on, timeout: 20000 });
+      const r = await exec("sh", ["-c", ALL], { cwd, on, timeout: 20000 });
+      if (r.code === 3) { this.error = "This is your home folder, which is too much to list. Go to an agent or terminal in a project to see its files."; return; }
       if (this.key === key) this.paths = r.stdout.split("\n").filter(Boolean).map((p) => p.slice(2));
       return;
     }
@@ -217,7 +220,7 @@ export default class CoffeeBarWork extends View {
   }
 
   strip(t, note, more, last = more !== true) {
-    return h_flex().w_full().h(44).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border).bg(t.background).children(this.tabs(t))
+    return h_flex().w_full().h(44).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border).bg(t.background).child(h_flex().id("tabs").min_w(0).gap(4).items_center().overflow_x_scroll().children(this.tabs(t))) // in a narrow window the tabs scroll, and the buttons at the end stay
       .child(div().flex_1().min_w(0).truncate().px(10).text_size(12).text_color(t.dim).child(note.filter(Boolean).join(" · ")))
       .child(h_flex().id("find").size(28).flex_none().items_center().justify_center().rounded(6).text_color(t.muted).cursor_pointer().tooltip("Search files and text").hover((x) => x.bg(t.hover).text_color(t.foreground)).on_click(() => run("coffee-bar-work.find-text")).child(svg("mods/workspace-chrome/search.svg").size(15))).when(!!more && more !== true, (el) => el.child(more)).when(last, (el) => el.child(this.fold(t)));
   }
@@ -233,11 +236,15 @@ export default class CoffeeBarWork extends View {
     const add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
     const scope = (id, label, tip) => { const on = id === this.scope; return h_flex().id("s-" + id).h(24).px(9).items_center().flex_none().rounded(6).border(1).border_color(on ? t.accent : t.border).text_size(12).text_color(on ? t.foreground : t.muted).cursor_pointer().tooltip(tip).hover((x) => x.bg(t.hover))
       .on_click((_e, cx) => { this.scope = id; this.at = 0; this.wait = 0; this.pick(null, cx); }).child(label); };
-    return this.strip(t, [this.root?.split("/").pop(), this.branch], true)
+    const slim = this.slim, more = (slim ? this.below(t) : this.strip(t, [this.root?.split("/").pop(), this.branch], true))
       .when(this.view === "changes" && !!this.base, (el) => el.child(scope("now", "Uncommitted", "Not committed yet")).child(scope("branch", "Whole branch", "Everything since the branch began, committed or not")))
-      .when(this.view === "changes" && this.scope === "branch" && this.files.length > 0, (el) => el.child(h_flex().flex_none().pl(8).gap(7).text_size(12).child(div().text_color(MARK.A).child(`+${add}`)).child(div().text_color(MARK.D).child(`−${del}`))))
-      .child(this.fold(t));
+      .when(this.view === "changes" && this.scope === "branch" && this.files.length > 0, (el) => el.child(h_flex().flex_none().pl(8).gap(7).text_size(12).child(div().text_color(MARK.A).child(`+${add}`)).child(div().text_color(MARK.D).child(`−${del}`))));
+    if (!slim) return more.child(this.fold(t));
+    return v_flex().w_full().flex_none().child(this.strip(t, [])).when(this.view === "changes" && !!this.base, (el) => el.child(more));
   }
+  /** Too narrow for the tabs and a view's own buttons side by side: those get a row of their own. */
+  get slim() { return this.width / (Number(settings().zoom) || 1) < 860; }
+  below(t) { return h_flex().w_full().h(38).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border).bg(t.background); }
 
   /** The list on the left. */
   side(t, W) {
@@ -300,7 +307,8 @@ export default class CoffeeBarWork extends View {
     const W = Math.round(Math.max(180, Math.min(320, ((this.width ?? 900) / settings().zoom) * 0.3)));
     return v_flex().id("work").track_focus(this.handle).size_full().min_h(0).overflow_hidden().bg(t.background).text_color(t.foreground).on_size_change((s, cx) => { if (s.width !== this.width) { this.width = s.width; cx.notify(); } })
       .on_key_down((e, cx) => { if (e.key === "escape") go("terminal"); else if (SPECIAL[this.view]) { if (e.key === "down" || e.key === "up") SPECIAL[this.view].step?.(this, e.key === "down" ? 1 : -1, cx); } else if (e.key === "down" || e.key === "up") this.step(e.key === "down" ? 1 : -1, cx); })
-      .child(this.view === "comments" ? this.strip(t, this.fresh ? [] : [this.pr && `${this.pr.repo.split("/").pop()} #${this.pr.number}`, this.pr?.branch], comments.tools(this, t)) : this.view === "helper" ? this.strip(t, helper.note(this), helper.tools(this, t, () => go("terminal"))) : this.view === "board" ? this.strip(t, board.note(), board.tools()) : this.header(t))
+      .child(this.view === "comments" ? this.strip(t, this.fresh ? [] : [this.pr && `${this.pr.repo.split("/").pop()} #${this.pr.number}`, this.pr?.branch], this.slim ? null : comments.tools(this, t)) : this.view === "helper" ? this.strip(t, helper.note(this), helper.tools(this, t, () => go("terminal"))) : this.view === "board" ? this.strip(t, board.note(), board.tools()) : this.header(t))
+      .when(this.view === "comments" && this.slim && !!this.url, (el) => el.child(this.below(t).child(comments.tools(this, t))))
       .child(SPECIAL[this.view] ? SPECIAL[this.view].body(this, t, W, () => go("terminal")) : this.error || (none && this.view === "changes") ? div().flex_1().p(18).text_size(13).text_color(t.dim).child(this.error || (!this.loaded ? "Looking…" : this.base && this.scope === "now" ? "Everything is committed. Whole branch shows what was." : "Nothing has changed."))
         : h_flex().w_full().flex_1().min_h(0).items_start().child(this.side(t, W)).child(this.sheet(t)))
       .when(this.view === "changes" && this.scope === "now" && this.files.length > 0, (el) => el.child(h_flex().w_full().flex_none().p(8).gap(8).items_center().border_t(1).border_color(t.border)

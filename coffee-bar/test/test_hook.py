@@ -1,4 +1,4 @@
-import importlib.util, json, os, pathlib, subprocess, sys, tempfile, unittest
+import importlib.util, json, os, pathlib, plistlib, shutil, subprocess, sys, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "hooks/coffee-bar-activity.py"
 sys.dont_write_bytecode = True
@@ -168,20 +168,22 @@ class T(unittest.TestCase):
             of(link(1), link(2)); s = play(dict(hook_event_name="Stop", transcript_path=str(p))); self.assertEqual((s["prs"], s["pr"]), ([url % 1, url % 2], url % 2))
     def test_process(self):
         with tempfile.TemporaryDirectory() as d:
-            def go(ev, term="t9"):
-                env = dict(os.environ, COFFEE_BAR_STATE=d); env.pop("HC_TERMINAL_ID", None)
+            def go(ev, term="t9", via="cli"):
+                env = dict(os.environ, COFFEE_BAR_STATE=d, CLAUDE_CODE_ENTRYPOINT=via); env.pop("HC_TERMINAL_ID", None)
                 if term: env["HC_TERMINAL_ID"] = term
                 r = subprocess.run([sys.executable, HOOK], input=ev if isinstance(ev, str) else json.dumps(ev), text=True, env=env, capture_output=True)
                 self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
             go(pre("Read"), None); go(pre("Read"), "../x"); self.assertEqual(os.listdir(d), [])
             go(pre("Bash", command="echo SECRET")); text = pathlib.Path(d, "t9.json").read_text(); self.assertNotIn("SECRET", text); self.assertEqual(json.loads(text)["act"], "grind")
+            for ev in ("SessionStart", "SessionEnd"): go(dict(hook_event_name=ev), via="sdk-cli")  # a `claude -p` the agent runs in its terminal
+            self.assertEqual(pathlib.Path(d, "t9.json").read_text(), text)
             go("not json"); go(dict(hook_event_name="SessionEnd")); self.assertNotIn("t9.json", os.listdir(d))
     def test_install_keeps_other_hooks(self):
         with tempfile.TemporaryDirectory() as d:
             app, cl = pathlib.Path(d, "app"), pathlib.Path(d, "claude"); app.mkdir(); cl.mkdir()
             mine = {"model": "x", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}}
             (cl / "settings.json").write_text(json.dumps(mine))
-            env = dict(os.environ, HERDR_APP_HOME=str(app), CLAUDE_CONFIG_DIR=str(cl))
+            env = dict(os.environ, HOME=d, COFFEE_BAR_STATE=str(pathlib.Path(d, "state")), HERDR_APP_HOME=str(app), CLAUDE_CONFIG_DIR=str(cl))
             run = lambda *a: subprocess.run([sys.executable, ROOT / "tools/install.py", *a], env=env, check=True, capture_output=True)
             run("--hooks"); run("--hooks"); s = json.loads((cl / "settings.json").read_text())
             self.assertEqual([len(s["hooks"][k]) for k in ("Stop", "PreToolUse")], [2, 1]); self.assertTrue((app / "layouts/coffee-bar.json").exists())
@@ -189,7 +191,7 @@ class T(unittest.TestCase):
     def test_cost(self):
         with tempfile.TemporaryDirectory() as d:
             app, cl, st = (pathlib.Path(d, n) for n in ("app", "claude", "state")); app.mkdir(); cl.mkdir()
-            env = dict(os.environ, HERDR_APP_HOME=str(app), CLAUDE_CONFIG_DIR=str(cl), COFFEE_BAR_STATE=str(st), HC_TERMINAL_ID="t9")
+            env = dict(os.environ, HOME=d, HERDR_APP_HOME=str(app), CLAUDE_CONFIG_DIR=str(cl), COFFEE_BAR_STATE=str(st), HC_TERMINAL_ID="t9")
             run = lambda *a: subprocess.run([sys.executable, ROOT / "tools/install.py", *a], env=env, check=True, capture_output=True)
             now = lambda: json.loads((cl / "settings.json").read_text())
             say = lambda text, **e: subprocess.run(now()["statusLine"]["command"], shell=True, input=text, env={**env, **e}, capture_output=True, text=True)
@@ -204,4 +206,69 @@ class T(unittest.TestCase):
             (cl / "settings.json").write_text("{}"); run("--cost"); other = {"statusLine": {"type": "command", "command": "new"}}
             (cl / "settings.json").write_text(json.dumps(other)); run("--remove"); self.assertEqual(now(), other)  # changed since: left alone
             subprocess.run([sys.executable, HOOK], input='{"hook_event_name":"SessionEnd"}', env=env, text=True, check=True); self.assertFalse((st / "t9.cost.json").exists())
+    def fresh(self):
+        """A stranger's Mac: a home with a space in its name, Herdr opened once, and a run(...) of the installer that says how it ended."""
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); home = pathlib.Path(d.name).resolve() / "my home"; app, cl = home / ".config/herdr-app", home / ".claude"; app.mkdir(parents=True)
+        self.env = {"HOME": str(home), "PATH": "/usr/bin:/bin"}
+        return home, app, cl, lambda *a: subprocess.run([sys.executable, ROOT / "tools/install.py", *a], env=self.env, capture_output=True, text=True)
+    def test_install_with_one_command(self):
+        home, app, cl, run = self.fresh(); cl.mkdir(); now = lambda: (cl / "settings.json").read_text(); board = cl / "hooks/coffee-bar-board.py"
+        r = run(); self.assertEqual((r.returncode, r.stderr), (0, "")); self.assertIn("layout.switch", r.stdout)
+        first = now(); self.assertIn("coffee-bar-activity.py", first); self.assertIn("coffee-bar-board.py", first); self.assertNotIn("statusLine", first); self.assertIn("coffee-bar.next", (app / "keys.json").read_text())
+        (app / "keys.json").write_text("{}"); board.write_text("old")  # an update: no shortcut comes back that you took out, no script stays old, nothing else moves
+        self.assertIn("Updated", run().stdout); self.assertEqual((now(), (app / "keys.json").read_text()), (first, "{}")); self.assertGreater(len(board.read_text()), 100); self.assertEqual(list(cl.glob("*.before-*")), [])
+        run("--remove"); run("--hooks"); run(); self.assertNotIn("coffee-bar-board.py", now())  # what you left out stays out
+        board.write_text("old"); run("--layout"); self.assertGreater(len(board.read_text()), 100)
+    def test_install_without_claude_code(self):
+        home, app, cl, run = self.fresh(); r = run(); self.assertEqual(r.returncode, 0); self.assertIn("Claude Code isn't", r.stdout); self.assertFalse(cl.exists()); self.assertTrue((app / "layouts/coffee-bar.json").exists())
+        self.assertEqual(run("--hooks").returncode, 0); self.assertTrue((cl / "settings.json").exists())  # asked for by name
+    def test_install_says_what_to_do(self):
+        home, app, cl, run = self.fresh(); cl.mkdir(); s = cl / "settings.json"
+        def no(*a):
+            r = run(*a); self.assertEqual(r.returncode, 1); self.assertNotIn("Traceback", r.stderr); return r.stderr
+        for bad in ('{"a": 1, // mine\n}', "[]", '{"hooks": []' , '{"hooks": {"Stop": null}}'):
+            s.write_text(bad)
+            for a in ((), ("--hooks",), ("--remove",)): self.assertIn("Nothing was changed", no(*a))
+            self.assertEqual((s.read_text(), list(app.iterdir())), (bad, []))
+        self.assertEqual(run("--layout", "--keys").returncode, 0); self.assertEqual(s.read_text(), bad)
+        for ok in ("", '{"hooks": null}'): s.write_text(ok); self.assertEqual(run().returncode, 0); run("--remove"); self.assertNotIn("coffee-bar", s.read_text())
+        self.assertIn("--hoks", no("--hoks")); self.assertIn("alone", no("--remove", "--hooks")); self.assertEqual(run("--help").returncode, 0)
+        (app / "keys.json").write_text("{ // mine\n}"); r = run("--keys"); self.assertIn("by hand", r.stdout); self.assertNotIn("Shortcuts added", r.stdout)
+        shutil.rmtree(app / "mods"); app.chmod(0o500); err = no(); self.assertIn("run the same command again", err)
+        app.chmod(0o700); app.rename(home / "gone"); self.assertIn("open it once", no())
+    def test_install_an_older_herdr(self):
+        home, app, cl, run = self.fresh(); at = home / "Herdr.app/Contents"; (at / "MacOS").mkdir(parents=True); (at / "MacOS/Herdr").touch(mode=0o755); (home / ".local/bin").mkdir(parents=True); (home / ".local/bin/herdr-app").symlink_to(at / "MacOS/Herdr")
+        for v, old in (("0.1.9", True), ("0.1.21", False), ("0.2.0", False)):
+            (at / "Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": v})); r = run(); self.assertEqual((r.returncode, f"You have Herdr {v}" in r.stdout), (0, old), v)
+        self.assertIn(f"{home}/.local/bin/herdr-app", r.stdout)  # this terminal doesn't find it by its name
+    def test_remove_gives_everything_back(self):
+        home, app, cl, run = self.fresh(); (home / "dots").mkdir(); cl.mkdir(); real, link = home / "dots/claude.json", cl / "settings.json"
+        mine, keys = '{"env": {"KEY": "é"},\n "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "mine"}]}]}}', '{"global": {"ctrl-1":   "x"}}'
+        real.write_text(mine); real.chmod(0o600); link.symlink_to(real); (app / "keys.json").write_text(keys); (home / ".config/coffee-bar").mkdir(); (home / ".config/coffee-bar/settings.json").write_text("{}")
+        state = home / ".local/state/coffee-bar"; state.mkdir(parents=True); (state / "t1.json").write_text("{}"); (state / ".lock").touch(); (app / "data/coffee-bar").mkdir(parents=True); (app / "data/files").mkdir(); shared = '{"theirs": 1, "coffee-bar.board": {}}'; (app / "shared.json").write_text(shared)
+        run("--cost"); run("--hooks", "--board", "--keys"); self.assertTrue(link.is_symlink()); self.assertEqual(real.stat().st_mode & 0o777, 0o600)
+        for f in cl.glob("*.before-*"): self.assertEqual(f.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(len(list(cl.glob("*.before-*"))), 2)  # one for each time it changed
+        r = run("--remove"); self.assertEqual((r.returncode, real.read_text(), (app / "keys.json").read_text()), (0, mine, keys)); self.assertTrue(link.is_symlink()); self.assertIn(".config/coffee-bar", r.stdout); self.assertIn("shared.json", r.stdout); self.assertEqual((app / "shared.json").read_text(), shared)
+        left = [f for at in (app, cl, home / ".local") for f in at.rglob("*coffee-bar*") if ".before-" not in f.name]; self.assertEqual(left, []); self.assertTrue((app / "data/files").exists())
+        run("--hooks"); shutil.rmtree(app); self.assertEqual(run("--remove").returncode, 0); self.assertEqual(real.read_text(), mine)  # also once Herdr itself is gone
+    def test_the_board_leaves_nothing_behind(self):
+        home, app, cl, run = self.fresh(); run("--board"); st, bin = home / ".local/state/coffee-bar", home / ".local/bin"; st.mkdir(parents=True); bin.mkdir()
+        go = lambda *a, i="", **e: subprocess.run([sys.executable, cl / "hooks/coffee-bar-board.py", *a], env=dict(self.env, HC_TERMINAL_ID="t1", **e), input=i, text=True, capture_output=True)
+        def hc(says, code=0): (bin / "hc").write_text(f"#!/bin/sh\ncat <<'E'\n{says}\nE\nexit {code}\n"); (bin / "hc").chmod(0o755)
+        ls = lambda *t: json.dumps(dict(terminals=[dict(address=a, state=s) for a, s in t]))
+        for t in ("t1", "t2", "t3", "t4", "t5"):
+            for end in (".json", ".cost.json", ".board.json"): (st / (t + end)).write_text("{}"); t != "t4" and os.utime(st / (t + end), (1, 1))
+        there = lambda: sorted({f.name.split(".")[0] for f in st.glob("t*")}); every = ["t1", "t2", "t3", "t4", "t5"]
+        for says, code in (("", 1), ("not json", 0), ("[]", 0), ("{}", 0), (ls(), 0), (ls(("t3", "finished")), 1)): hc(says, code); go(); self.assertEqual(there(), every, says)  # hc failed, or doesn't know
+        hc(ls(("t1", "live"), ("t2", "live"), ("t3", "finished"), ("t4", "finished"), ("mac/t5", "finished"))); go("say", "hi"); self.assertEqual(there(), ["t1", "t2", "t4", "t5"])  # t4 is from today, t5 not listed here
+        end = '{"hook_event_name":"SessionEnd"}'; go("hook", i=end, CLAUDE_CODE_ENTRYPOINT="sdk-cli"); self.assertTrue((st / "t1.board.json").exists())
+        self.assertIn("SessionEnd", json.loads((cl / "settings.json").read_text())["hooks"]); go("hook", i=end); self.assertFalse((st / "t1.board.json").exists()); self.assertTrue((st / "t2.board.json").exists())
+    def test_a_missing_script_stops_nobody(self):
+        home, app, cl, run = self.fresh(); run("--hooks", "--board"); table = json.loads((cl / "settings.json").read_text())["hooks"]; shutil.rmtree(cl / "hooks")
+        for h in [h for groups in table.values() for g in groups for h in g["hooks"]]: self.assertEqual(subprocess.run(h["command"], shell=True, env=self.env, input="{}", text=True, capture_output=True).returncode, 0)
+    def test_the_board_finds_herdr_with_a_bare_path(self):
+        home, app, cl, run = self.fresh(); run("--board"); bin = home / ".local/bin"; bin.mkdir(parents=True); (bin / "herdr-app").write_text('#!/bin/sh\necho \'{"layout":"coffee-bar"}\'\n'); (bin / "herdr-app").chmod(0o755)
+        cmd = json.loads((cl / "settings.json").read_text())["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        r = subprocess.run(cmd, shell=True, env=dict(self.env, HC_TERMINAL_ID="t9"), input='{"hook_event_name":"SessionStart"}', text=True, capture_output=True); self.assertIn("Chalkboard", r.stdout)
 unittest.main()

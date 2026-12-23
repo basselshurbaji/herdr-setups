@@ -32,11 +32,11 @@ export function request(what, { tracker, task, prs = [] }, own) {
   const t = TRACKERS[tracker] ?? TRACKERS.github;
   return String(own?.[what] || ASK[what]).replaceAll("{task}", task ? ` It's for ${task.url}.` : "").replaceAll("{pr}", prs.length ? ` It goes with ${links(prs)}.` : "").replaceAll("{a}", t.a).replaceAll("{tracker}", t.name);
 }
-/** Is there work a pull request could be opened for? */
-export const unshared = (git) => !!git && (git.dirty > 0 || git.ahead > 0 || !/^(main|master|\(detached\)|)$/.test(git.branch));
+/** Is there work a pull request could be opened for? `main` is the branch they go into, if the repo calls it something else. */
+export const unshared = (git, main) => !!git && (git.dirty > 0 || git.ahead > 0 || (git.branch !== main && !/^(main|master|\(detached\)|)$/.test(git.branch)));
 const name = (repo) => repo.split("/").pop(); // a fork has the same name under another owner
-/** Whether to offer opening one: there's work and no PR, or work that none of its open PRs can be for, as each is in another repo. `all` are its PRs, those GitHub hasn't told about yet with only a link. `repo` is the folder's. */
-export const wantsPr = (git, all, repo) => (!all.length ? unshared(git) : !!git && (git.dirty > 0 || git.ahead > 0) && all.every((p) => finished(p) || (!!p.state && !!repo && name(repoOf(p.link)) !== name(repo))));
+/** Whether to offer opening one: there's work and no PR, or work that none of its open PRs can be for, as each is in another repo. `all` are its PRs, those GitHub hasn't told about yet with only a link. `repo` is the folder's, `main` its main branch. */
+export const wantsPr = (git, all, repo, main) => (!all.length ? unshared(git, main) : !!git && (git.dirty > 0 || git.ahead > 0) && all.every((p) => finished(p) || (!!p.state && !!repo && name(repoOf(p.link)) !== name(repo))));
 /** What to add to the request when the session has PRs already. */
 export function besides({ pr, prs }, repo) {
   if (!pr) return "";

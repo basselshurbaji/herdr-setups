@@ -2,7 +2,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, machines, knownAgents, exec, home, pickFolder, shared, setShared, checking, readTextFile, appHome, terminals } from "herdr";
-import { expand, tilde, base, parent, lookIn, isPath, offer } from "./folders.js";
+import { expand, tilde, base, parent, around, lookIn, isPath, offer } from "./folders.js";
 
 const LAST = "coffee-bar.new"; // shared key: per device, the agent and folders used last
 const ROW = 30, SHOWN = 4;
@@ -85,7 +85,7 @@ export default class CoffeeBarNew extends View {
       const key = `${on}:${folder}`;
       try { this.sessions[key] = await this.python(machine, ["list", folder]); } catch (e) { this.sessions[key] = "failed"; throw e; }
     });
-    const want = isPath(this.query.trim()) ? [lookIn(this.query, this.home)] : this.recent().map(parent).slice(0, 8);
+    const want = isPath(this.query.trim()) ? [lookIn(this.query, this.home)] : this.recent().map((p) => around(p, this.home)).slice(0, 8);
     for (const dir of new Set(want.filter(Boolean))) once(`dir:${on}:${dir}`, async () => {
       const r = await exec("sh", ["-c", LIST, "sh", dir], { on: machine, timeout: 10000 });
       this.dirs[on] = { ...this.dirs[on], [dir]: r.stdout.split("\n").filter(Boolean).map((n) => n.slice(0, -1)) };
@@ -113,7 +113,7 @@ export default class CoffeeBarNew extends View {
     return s.busy ? ["Stop and move", `It's working ${there} now. Moving it stops that.`] : ["Move here", `Closes it ${there}, then opens it here.`];
   }
 
-  picked() { if (this.agent === TERMINAL.key) return TERMINAL; const all = this.agents[this.on]; return Array.isArray(all) ? all.find((a) => a.key === this.agent) ?? all[0] : null; }
+  picked() { if (this.agent === TERMINAL.key) return TERMINAL; const all = this.agents[this.on]; return Array.isArray(all) ? all.find((a) => a.key === this.agent) ?? all[0] ?? TERMINAL : null; }
   /** An open space for that folder takes the agent as a new tab. */
   space(folder) { return spaces().find((s) => s.machine === this.machine && s.folder === folder); }
   device() { return this.machine ?? "this computer"; }
@@ -122,7 +122,7 @@ export default class CoffeeBarNew extends View {
     const agent = this.picked(), folder = expand(this.folder.value(), this.home), machine = this.machine, on = this.on, s = this.session, there = this.open(s);
     if (this.busy) return;
     if (there) { closeOverlay(props()?.overlay); return run("agent.focus", { terminal: there }); }
-    this.error = !agent ? "No agent to start on this device." : !folder ? "Choose a folder from the list, or type a path that starts with / or ~." : "";
+    this.error = !agent ? (this.agents[on] === "failed" ? "Couldn't check which agents are installed. Choose Terminal, or open this again." : "Still checking what's installed. One moment.") : !folder ? "Choose a folder from the list, or type a path that starts with / or ~." : "";
     if (this.error) return cx.notify();
     this.busy = true; cx.notify();
     cx.spawn(async (cx) => {
@@ -199,7 +199,7 @@ export default class CoffeeBarNew extends View {
       .child(label("Agent or terminal")).child(h_flex().flex_wrap().gap(6).min_h(30).items_center()
         .children(Array.isArray(agents) ? agents.map((a) => this.chip("a-" + a.key, a.name, a.key === now?.key, t, (_e, cx) => { this.agent = a.key; this.session = null; cx.notify(); },
           { icon: a.icon ? (a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14)) : null })) : [])
-        .when(!Array.isArray(agents) || !agents.length, (el) => el.child(div().text_size(12.5).text_color(t.dim).child(agents === "failed" ? "Couldn't check what's installed there." : agents ? "No known agent is installed there." : "Checking what's installed…")))
+        .when(!Array.isArray(agents) || !agents.length, (el) => el.child(div().text_size(12.5).text_color(t.dim).child(agents === "failed" ? `Couldn't check what's installed ${this.machine ? "there" : "here"}.` : agents ? `No coding agent, such as Claude Code, is installed ${this.machine ? "there" : "here"} yet.` : "Checking what's installed…")))
         .child(this.chip("a-terminal", TERMINAL.name, now === TERMINAL, t, (_e, cx) => { this.agent = TERMINAL.key; this.session = null; this.error = ""; cx.notify(); }, { icon: svg("mods/workspace-chrome/terminal.svg").size(14).text_color(t.muted) })))
       .child(label("Folder")).child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(field(this.folder))).when(!this.machine, (el) => el.child(button("browse", "Browse…", false, (_e, cx) => this.browse(cx)))))
       .child(v_flex().w_full().h(ROW * SHOWN + 6).pt(6).overflow_hidden()

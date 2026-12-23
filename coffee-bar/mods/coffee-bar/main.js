@@ -6,7 +6,8 @@ import { carry, FLY, REST } from "./notes.js";
 import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS, CHALK, turns, WRITE } from "./walk.js";
 import { HOBBIES, hobbyOf } from "./hobbies.js";
 import { hire, assist, release, repoName, folderName } from "./names.js";
-import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, finished, sortPrs, called, prSays, tiers, AT_API } from "./facts.js";
+import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, finished, sortPrs, called, prSays, tiers, AT_API, unread, remoteOf, usable } from "./facts.js";
+import { gh } from "./github.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting, effortOn } from "./screen.js";
 import { told, glimpse, levelOf, shownEffort, choose, openPicks, lift, wordFor, ULTRA, HEAD } from "./effort.js";
@@ -23,8 +24,9 @@ const LOCAL = /^t[0-9a-z]+$/i; // a terminal on this machine
 const URGENT = { blocked: 0, done: 1, working: 2, idle: 3 };
 const BYE = { beam: 80, launch: 260, rise: 520, off: 1000, end: 1400 }; // going home, in ms: the light comes down, they shoot up through it (`launch` after the light starts), it goes out, all done
 const INK = "#1d1512";
+const HOOK = ".claude/hooks/coffee-bar-activity.py"; // in your home folder
 const HEEL = 350; // ms after which a helper goes after its barista, and the next one after that
-const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, past: 3600e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3, cut: 1500, effort: 900 }; // how often to ask again
+const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, past: 3600e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, hook: 30e3, ps: 5e3, cut: 1500, effort: 900 }; // how often to ask again
 
 export default class CoffeeBar extends View {
   init(_props, cx) {
@@ -58,7 +60,7 @@ export default class CoffeeBar extends View {
     this.born = Date.now();
     if (checking()) return;
     // After an update the old copy still gets one command. It passes that on to the new copy and stops.
-    const me = (globalThis.coffeeBar = {});
+    const me = (this.me = globalThis.coffeeBar = {});
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
@@ -76,7 +78,11 @@ export default class CoffeeBar extends View {
     });
   }
 
-  close() { setBadge(null); }
+  /** Herdr keeps what mods share in a file, so nothing about the agents stays there once the café is gone. After an update the new copy is already here: what's shared is its own then. */
+  close() {
+    setBadge(null);
+    if (this.me && globalThis.coffeeBar === this.me) for (const key of ["coffee-bar.board", "coffee-bar.threads", "coffee-bar.offers"]) setShared(key, {});
+  }
 
   /** How many agents wait for you, on the Dock icon. Counts while the window is hidden too. */
   badge() {
@@ -149,15 +155,21 @@ export default class CoffeeBar extends View {
     const old = this.known[key];
     if (this.asking.has(key) || (old && Date.now() - old.at < every)) return;
     this.asking.add(key);
-    let value;
-    try { value = await fetcher(); } catch { /* not installed, offline, or the machine is away */ }
-    this.known[key] = { value: value === undefined ? old?.value : value, at: Date.now() };
+    let value, why = "";
+    try { value = await fetcher(); } catch (e) { why = e?.message ?? ""; } // not installed, offline, or the machine is away
+    this.known[key] = { value: value === undefined ? old?.value : value, at: Date.now(), why };
     this.asking.delete(key);
   }
 
   async look() {
     if (this.demo) return;
-    await this.ask("settings", EVERY.settings, async () => JSON.parse((await readTextFile(`${home()}/.config/coffee-bar/settings.json`)) ?? "{}"));
+    await this.ask("settings", EVERY.settings, async () => {
+      const text = await readTextFile(`${home()}/.config/coffee-bar/settings.json`);
+      try { const own = usable(JSON.parse(text ?? "{}")); this.typo = null; return own; } catch { /* said once, below */ }
+      if (this.typo !== text) notify({ title: "Coffee Bar can't read your settings", body: "There's a typo in ~/.config/coffee-bar/settings.json, such as a missing comma. Changes in it count once that's fixed.", level: "warning" });
+      this.typo = text;
+    });
+    if (this.stage()) await this.ask("hook", EVERY.hook, async () => (await readTextFile(`${home()}/${HOOK}`)) !== null);
     const asked = agents().filter((a) => a.status === "blocked").map((a) => this.ask(`q:${a.address}:${a.since}`, EVERY.question, async () => { const r = await hc(["read", a.address]); return r.code === 0 ? parse(r.stdout) : undefined; }));
     const windows = window()?.platform === "windows" ? null : this.windows();
     const logs = window()?.platform === "windows" ? [] : agents().flatMap((a) => Object.entries(this.act(a)?.helpers ?? {})).filter(([, h]) => !h.end && h.log && Date.now() - h.t < 900e3);
@@ -167,8 +179,7 @@ export default class CoffeeBar extends View {
     }) : null;
     const count = this.ask("prs", EVERY.prs, async () => {
       const less = (this.own.pullRequests?.hide ?? []).filter((h) => /^[\w.-]+(\/[\w.-]+)?$/.test(h)).map((h) => ` -${h.includes("/") ? "repo" : "org"}:${h}`).join("");
-      const r = await exec("gh", ["api", "graphql", "-f", "query=query($q:String!){search(query:$q,type:ISSUE,first:1){issueCount}}", "-f", `q=is:pr is:open archived:false review-requested:@me${less}`], { timeout: 20000 });
-      return r.code === 0 ? JSON.parse(r.stdout).data.search.issueCount : undefined;
+      return JSON.parse(await gh(exec, ["api", "graphql", "-f", "query=query($q:String!){search(query:$q,type:ISSUE,first:1){issueCount}}", "-f", `q=is:pr is:open archived:false review-requested:@me${less}`])).data.search.issueCount;
     });
     // A finished PR is asked about rarely, and only for its state.
     const linked = [...new Set(agents().flatMap((a) => this.links(a)))], state = (url) => this.known["pr:" + url]?.value, live = linked.filter((url) => state(url) && !finished(state(url))), deploys = live.map((url) => this.ask("deploy:" + url, EVERY.deploy, async () => {
@@ -177,8 +188,8 @@ export default class CoffeeBar extends View {
     }));
     const me = linked.length ? this.ask("me", 864e5, async () => { const r = await exec("gh", ["api", "user", "-q", ".login"], { timeout: 20000 }); return r.code === 0 ? r.stdout.trim() : undefined; }) : null;
     const prs = linked.map((url) => this.ask("pr:" + url, finished(state(url)) ? EVERY.past : EVERY.pr, async () => {
-      const r = await exec("gh", ["pr", "view", url, "--json", PR_FIELDS], { timeout: 20000 });
-      await me; return r.code === 0 ? prFacts(JSON.parse(r.stdout), this.known.me?.value) : undefined;
+      const said = await gh(exec, ["pr", "view", url, "--json", PR_FIELDS]);
+      await me; return prFacts(JSON.parse(said), this.known.me?.value);
     }));
     const talks = live.map((url) => this.ask("open:" + url, EVERY.open, async () => { const r = await exec("gh", ["api", "graphql", "-f", OPEN, "-f", `url=${url}`], { timeout: 20000 }); return r.code === 0 ? unresolved(r.stdout) : undefined; }));
     Promise.all(talks).then(() => this.tell());
@@ -190,16 +201,20 @@ export default class CoffeeBar extends View {
       const sh = (cmd, args, timeout) => exec(cmd, args, { cwd, on, timeout });
       await this.ask("repo:" + key, EVERY.repo, async () => { const r = await sh("git", ["rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"], 5000); return r.stdout.trim() ? repoName(r.stdout) : ""; });
       if (!this.known["repo:" + key]?.value) return;
-      await this.ask("origin:" + key, EVERY.repo, async () => repoOf((await sh("git", ["remote", "get-url", "origin"], 5000)).stdout));
+      await this.ask("origin:" + key, EVERY.repo, async () => repoOf(remoteOf((await sh("git", ["remote", "-v"], 5000)).stdout)));
+      await this.ask("main:" + key, EVERY.repo, async () => { const r = await sh("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], 5000); return r.code === 0 ? r.stdout.trim().replace(/^origin\//, "") : ""; });
       await this.ask("git:" + key, EVERY.git, async () => { const r = await sh("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch"], 10000); return r.code === 0 ? gitFacts(r.stdout) : undefined; });
     })]);
     this.offer();
   }
 
+  /** Where an agent's repo is online, "" when it's only on this computer (a pull request needs that), and its main branch. */
+  source(a) { const { key } = this.where(a); return { repo: this.known["origin:" + key]?.value ?? "", main: this.known["main:" + key]?.value ?? "" }; }
+
   /** Shares, for each agent with work a pull request could be opened for, the request to send it. coffee-bar-work shows it. */
   offer() {
     const all = Object.fromEntries(agents().flatMap((a) => {
-      const facts = this.facts(a), { git, task } = facts, repo = this.known["origin:" + this.where(a).key]?.value ?? ""; if (!wantsPr(git, this.pulled(a), repo)) return [];
+      const facts = this.facts(a), { git, task } = facts, { repo, main } = this.source(a); if (!repo || !wantsPr(git, this.pulled(a), repo, main)) return [];
       const text = request("pr", { tracker: this.tracker, task }, this.own.ask) + besides(facts, repo);
       return [[a.address, { text, repo: repo.split("/").pop() || this.label(a).repo, branch: git.branch, dirty: git.dirty, ahead: git.ahead }]];
     }));
@@ -210,7 +225,7 @@ export default class CoffeeBar extends View {
   tell() {
     const was = shared("coffee-bar.threads") ?? {}, told = Object.fromEntries(Object.values(was).flatMap((x) => x.list ?? []).map((x) => [x.url, x.open]));
     const count = (p) => { const k = this.known["open:" + p.link]; return finished(p) || k?.value === undefined ? 0 : this.counted[p.link] === k.at ? told[p.link] ?? k.value : k.value; };
-    const all = Object.fromEntries(agents().map((a) => [a.address, sortPrs(this.pulled(a), this.act(a)?.pr)]).filter(([, x]) => x.pr).map(([id, { pr, prs, past }]) => [id, { main: pr.link, list: [...prs, ...past.reverse()].map((p) => ({ url: p.link, repo: p.repo, number: p.number, title: p.title, done: finished(p) ? p.state.toLowerCase() : "", open: count(p) })) }]));
+    const all = Object.fromEntries(agents().map((a) => [a.address, { ...sortPrs(this.pulled(a), this.act(a)?.pr), shut: this.shut(a) }]).filter(([, x]) => x.pr || x.shut.length).map(([id, { pr, prs, past, shut }]) => [id, { main: pr?.link ?? shut.at(-1).link, list: [...prs, ...shut, ...past.reverse()].map((p) => ({ url: p.link, repo: p.repo, number: p.number, title: p.title ?? "", done: finished(p) ? p.state.toLowerCase() : "", open: count(p) })) }]));
     for (const { list } of Object.values(all)) for (const { url } of list) this.counted[url] = this.known["open:" + url]?.at;
     if (JSON.stringify(all) !== JSON.stringify(was)) setShared("coffee-bar.threads", all);
   }
@@ -287,13 +302,16 @@ export default class CoffeeBar extends View {
     const link = act?.task || act?.asana ? findTask(act.task ?? `https://app.asana.com/0/0/${act.asana}`) : [pr, ...prs, ...past].reduce((hit, p) => hit ?? findTask(p?.body, this.tracker), null);
     const task = link && { ...link, name: TRACKERS[link.kind].name, says: taskSays(link, get("task:" + link.url)) };
     const previews = prs.filter((p) => !finished(p)).map((p) => ({ repo: p.repo, branch: p.branch, url: previewUrl(this.own.previews, repoOf(p.url), p.branch) ?? get("deploy:" + p.link) })).filter((p) => p.url);
-    return { git, pr, prs, past, task, context: act?.ctx, previews, cost, costWarn };
+    return { git, pr, prs, past, shut: this.shut(a), task, context: act?.ctx, previews, cost, costWarn };
   }
 
   /** The links of the PRs a session worked on. A hook from before there could be several knows only the last. */
   links(a) { const act = this.act(a); return act?.prs ?? [act?.pr].filter(Boolean); }
   /** The same with what GitHub says about them, as far as it has answered. */
   pulled(a) { return this.links(a).map((link) => ({ ...this.known["pr:" + link]?.value, link })); }
+
+  /** The ones GitHub was asked about and told nothing of: `gh` is missing or not signed in, or that account has no access. */
+  shut(a) { return this.links(a).filter((link) => this.known["pr:" + link] && !this.known["pr:" + link].value).map((link) => unread(link, this.known["pr:" + link].why)); }
 
   /** "session name" and "repo", or the folder outside a repo. */
   label(a) {
@@ -313,9 +331,9 @@ export default class CoffeeBar extends View {
   /** Shares everything the Chalkboard shows about each agent. coffee-bar-work draws it, and coffee-bar-board.py tells the agents their PRs. */
   chalk() {
     const all = Object.fromEntries(this.list().filter((a) => this.who(a) && this.shown[a.address]).map((a) => {
-      const { git, prs = [], past = [], task } = this.facts(a), { session, repo } = this.label(a), { say, color, what } = this.says(a), act = this.act(a);
-      return [a.address, { name: this.name(a), look: this.who(a).look, folder: a.demo ? `~/${repo}` : this.folder(a), repo, branch: git?.branch ?? "", title: session, says: this.written(a), status: a.status, since: a.since, now: { say, color, what }, track: (track(a.status, act?.phase) ?? []).map(({ say, state }) => ({ say, state })), steps: act?.steps ?? null,
-        prs: [...prs, ...past].map((p) => { const [says, color] = prSays(p); return { called: called(p), title: p.title ?? "", url: p.url, says, color, open: p.open ?? 0 }; }), task: task ? { name: task.name, says: task.says[0], color: task.says[1], url: task.url } : null, dirty: git?.dirty ?? 0, ahead: git?.ahead ?? 0, crew: this.helpers(a).map((h) => h.what || "Subagent"), demo: !!a.demo }];
+      const { git, prs = [], past = [], shut = [], task } = this.facts(a), { session, repo } = this.label(a), { say, color, what } = this.says(a), act = this.act(a);
+      return [a.address, { name: this.name(a), look: this.who(a).look, folder: a.demo ? `~/${repo}` : this.folder(a), repo, branch: git?.branch ?? "", title: session, says: this.written(a), status: a.status, now: { say, color, what }, track: (track(a.status, act?.phase) ?? []).map(({ say, state }) => ({ say, state })), steps: act?.steps ?? null,
+        prs: [...prs, ...past].map((p) => { const [says, color] = prSays(p); return { called: called(p), title: p.title ?? "", url: p.url, says, color, open: p.open ?? 0 }; }).concat(shut.map((p) => ({ called: called(p), title: p.why, url: p.url, says: "no details", color: ACT.idle.color, open: 0 }))), task: task ? { name: task.name, says: task.says[0], color: task.says[1], url: task.url } : null, dirty: git?.dirty ?? 0, ahead: git?.ahead ?? 0, crew: this.helpers(a).map((h) => h.what || "Subagent"), demo: !!a.demo }];
     }));
     if (JSON.stringify(all) !== JSON.stringify(shared("coffee-bar.board"))) setShared("coffee-bar.board", all);
   }
@@ -375,6 +393,9 @@ export default class CoffeeBar extends View {
     // A file left by an earlier program in the same terminal must not colour a different agent.
     return act && (a.demo || !a.app || /claude/i.test(a.app)) ? act : null;
   }
+
+  /** Whether Claude Code works here without any stages, as nothing tells them. With `hook` false that's because the hook isn't there. */
+  stage() { const all = this.demo ? [] : agents().filter((a) => LOCAL.test(a.address) && /claude/i.test(a.app ?? "")); return all.length > 0 && !all.some((a) => this.acts[a.address]); }
 
   /** An agent's subagents at work, oldest first. They may go on after its own turn ends. */
   helpers(a) {
@@ -443,7 +464,7 @@ export default class CoffeeBar extends View {
     this.deliver(list, now, cx);
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.line(a), this.written(a).length, this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what, h.at]), this.act(a)?.steps, this.act(a)?.phase, this.effortOf(a), chips(this.facts(a)), this.facts(a).git?.branch, this.where(a).cwd, this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && [this.question(a), this.asked(a)?.id, handy(this.asked(a))]]), this.known.prs?.value, spots, Object.values(stands), Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.line(a), this.written(a).length, this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what, h.at]), this.act(a)?.steps, this.act(a)?.phase, this.effortOf(a), chips(this.facts(a)), this.facts(a).git?.branch, this.where(a).cwd, this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && [this.question(a), this.asked(a)?.id, handy(this.asked(a))]]), this.known.prs?.value, this.stage() && this.known.hook?.value, spots, Object.values(stands), Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -647,9 +668,9 @@ export default class CoffeeBar extends View {
   /** What this session could still get: a pull request, a task. `sure` leaves out what we can't know, for the buttons. */
   missing(a, sure) {
     if (a.demo) return a.act?.missing ?? [];
-    const { git, pr, task } = this.facts(a), act = this.act(a), out = [];
+    const { git, pr, task } = this.facts(a), { repo, main } = this.source(a), act = this.act(a), out = [];
     if (sure && !act) return out;
-    if (!this.links(a).length && unshared(git)) out.push({ what: "pr", label: "Open PR" });
+    if (!this.links(a).length && repo && unshared(git, main)) out.push({ what: "pr", label: "Open PR" });
     if (!task && this.tracker && (git || pr)) out.push({ what: "task", label: TRACKERS[this.tracker].one });
     return out;
   }
@@ -672,9 +693,9 @@ export default class CoffeeBar extends View {
 
   /** What the three dots offer. Each command arrives in obey(). */
   actions(a) {
-    const { prs, previews = [], git } = this.facts(a), id = a.address, many = prs.length > 1, page = previews.length || a.demo ? null : previewUrl(this.own.previews, this.known["origin:" + this.where(a).key]?.value, git?.branch);
+    const { prs, shut = [], previews = [], git } = this.facts(a), id = a.address, many = prs.length > 1, page = previews.length || a.demo ? null : previewUrl(this.own.previews, this.known["origin:" + this.where(a).key]?.value, git?.branch);
     const b = this.browser(a), shown = this.reachable(b);
-    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(this.mates(a).length ? [{ label: "Collaborate with…", icon: "together", command: `coffee-bar.collab:${id}` }] : []), ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...prs.map((p) => ({ label: `Open ${called(p)}`, icon: "pr", command: `coffee-bar.open:${p.url}` })),
+    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(this.mates(a).length ? [{ label: "Collaborate with…", icon: "together", command: `coffee-bar.collab:${id}` }] : []), ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...[...prs, ...shut].map((p) => ({ label: `Open ${called(p)}`, icon: "pr", command: `coffee-bar.open:${p.url}` })),
       ...previews.map((p) => ({ label: `Preview ${many ? p.repo : p.branch}`, icon: "preview", command: `coffee-bar.open:${p.url}` })),
       // Without a PR it's the branch the folder is on, which may be another session's: so it is named.
       ...(page ? [{ label: `Preview ${git.branch}`, icon: "preview", command: `coffee-bar.open:${page}` }] : []), ...this.missing(a).map(({ what, label }) => ({ label: `Ask for ${what === "pr" ? "a PR" : TRACKERS[this.tracker].a}`, icon: what === "pr" ? "pr" : "task", command: `coffee-bar.ask-${what}:${id}` })), { label: "Go home", icon: "leave", command: `coffee-bar.leave:${id}` }];
@@ -727,7 +748,7 @@ export default class CoffeeBar extends View {
     const e = this.effortOf(a); if (!e || this.sure?.id === a.address) return null;
     const l = levelOf(e.level), name = this.name(a), says = wordFor(e);
     return h_flex().id(`ef-${a.address}`).flex_none().h(24).px(5).gap(4).items_center().rounded(6).cursor_pointer().hover((x) => x.bg(t.raised)).active((x) => x.opacity(0.6))
-      .tooltip(!says ? `${name}'s effort. Known after its next step; click to choose` : e.pending ? `${says}, from ${name}'s next step` : `${says} effort. Click to change it for ${name}`)
+      .tooltip(!says ? `${name}'s effort. ${this.act(a) ? "Known after its next step; click to choose" : "Click to choose"}` : e.pending ? `${says}, from ${name}'s next step` : `${says} effort. Click to change it for ${name}`)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); if (!a.demo) openOverlay({ mod: "coffee-bar-effort", kind: "popup", width: 470, props: { terminal: a.address, name, look: this.who(a).look } }); })
       .child(badge(`ec-${a.address}`, e).opacity(e.pending ? 0.5 : 1)).when(word && !!says, (el) => el.child(h_flex().gap(4).text_size(12).whitespace_nowrap().opacity(e.pending ? 0.6 : 1)
         .children([l && div().text_color(l.color).child(l.name), e.ultra && div().text_color(ULTRA.color).child(l ? `+ ${ULTRA.name}` : ULTRA.name)].filter(Boolean))));
@@ -848,14 +869,15 @@ export default class CoffeeBar extends View {
     return v_flex().id("root").size_full().bg(t.chrome).overflow_hidden()
       .on_size_change((size, cx) => { this.size = size; cx.notify(); })
       .child(h_flex().h(46).pl(16).pr(8).gap(14).items_center().flex_none()
-        .child(div().text_size(16).font_semibold().text_color(t.foreground).flex_none().child("Coffee Bar"))
-        .child(h_flex().flex_1().min_w(0).gap(12).overflow_hidden().children(counts.map(([k, word, n]) => h_flex().id("n-" + k).gap(5).items_center().flex_none().when(k === "blocked" || k === "done", (el) => el.cursor_pointer().tooltip("Go to the one waiting longest").on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => this.next()))
+        .child(div().text_size(16).font_semibold().text_color(t.foreground).flex_none().child("Coffee Bar")) // a count that doesn't fit wraps out of sight, the least urgent first
+        .child(h_flex().flex_1().min_w(0).h(18).gap(12).flex_wrap().overflow_hidden().children(counts.map(([k, word, n]) => h_flex().id("n-" + k).gap(5).items_center().flex_none().when(k === "blocked" || k === "done", (el) => el.cursor_pointer().tooltip("Go to the one waiting longest").on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => this.next()))
           .child(div().w(7).h(7).rounded_full().bg(tint[k])).child(div().text_size(12).text_color(k === "blocked" ? tint[k] : t.muted).child(`${n} ${k === "blocked" && n === 1 ? "needs you" : word}`)))))
         .when(costs.length > 0, (el) => el.child(div().id("total").flex_none().text_size(12).text_color(t.muted).tooltip(`Used so far by the sessions open here, ${AT_API}`).child(money(total))))
         .when(this.demo, (el) => el.child(this.button("demo", "End demo", true, t, (_e, cx) => this.shift(cx))))
         .child(this.button("size", wide ? "Shrink" : "Expand", false, t, () => run("layout.resize", { id: "cafe", px: wide ? NORMAL : BIG }))))
       .child(h_flex().w_full().justify_center().flex_none().pt(4).child(this.scene(list, s)))
       .child(v_flex().id("tickets").flex_1().min_h(0).w_full().px(12).pt(10).pb(12).gap(6).overflow_y_scrollbar()
+        .when(!list.length, (el) => el.child(div().px(4).text_size(13).text_color(t.muted).child("Nobody on shift yet. Press + New to start an agent.")))
         .children(on.map((a) => this.ticket(a, t, now)))
         .when(off.length > 0, (el) => el.child(head("Off duty")).children(off.map((a) => this.offDuty(a, t, now))))
         .when(leavers.length > 0, (el) => el.child(h_flex().id("tidy").w_full().px(10).py(6).gap(8).items_center().rounded(6).cursor_pointer().hover((x) => x.bg(t.hover))
@@ -863,7 +885,7 @@ export default class CoffeeBar extends View {
           .child(svg("mods/coffee-bar-menu/leave.svg").size(14).flex_none().text_color(t.dim)).child(div().text_size(12).text_color(t.muted).child(`${leavers.length} could go home`))))
         .when(rest.length > 0, (el) => el.child(head("Other spaces")).children(rest.map((s) => this.place(s, t))))
         .children(away.map((m) => div().px(10).pt(6).text_size(12).text_color(t.dim).child(`${m.name} is offline`)))
-        .when(!list.length, (el) => el.child(div().px(4).text_size(13).text_color(t.muted).child("Nobody on shift. Start one below."))))
+        .when(this.stage() && this.known.hook?.value === false, (el) => el.child(div().px(4).pt(8).text_size(12).text_color(t.dim).child("Everyone works at Brew until Claude Code tells the café more. For that, run tools/install.py --hooks in the coffee-bar folder, then start a new session."))))
       .child(this.footer(t));
   }
 }

@@ -15,8 +15,8 @@ export function offer({ there, session, known }) {
 const fields = (more = "") => `issueCount nodes{... on PullRequest{${more}number url title isDraft updatedAt headRefName mergeable reviewDecision viewerDidAuthor viewerLatestReview{state} author{login} repository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}`;
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 /** Arguments for `gh`. `hide` leaves out repos, or whole owners. */
-export function request(hide = []) {
-  const less = hide.map((h) => (REPO.test(h) ? ` -repo:${h}` : /^[\w.-]+$/.test(h) ? ` -org:${h}` : "")).join(""), base = `is:pr is:open archived:false sort:updated-desc${less}`;
+export function request(hide) {
+  const less = [hide ?? []].flat().map((h) => (REPO.test(h) ? ` -repo:${h}` : /^[\w.-]+$/.test(h) ? ` -org:${h}` : "")).join(""), base = `is:pr is:open archived:false sort:updated-desc${less}`;
   return ["api", "graphql", "-f", `query=query($review:String!,$mine:String!){review:search(query:$review,type:ISSUE,first:50){${fields()}} mine:search(query:$mine,type:ISSUE,first:50){${fields("reviewThreads(first:50){nodes{isResolved}} ")}}}`,
     "-f", `review=${base} review-requested:@me`, "-f", `mine=${base} author:@me`];
 }

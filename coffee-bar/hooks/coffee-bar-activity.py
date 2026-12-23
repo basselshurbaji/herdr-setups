@@ -434,7 +434,7 @@ def change(s, ev, now):
 
 def main():
     term = os.environ.get("HC_TERMINAL_ID", "")
-    if not re.fullmatch(r"[0-9A-Za-z]+", term):
+    if not re.fullmatch(r"[0-9A-Za-z]+", term) or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):  # a `claude -p` that an agent runs in its own terminal would take its place
         return
     ev = json.load(sys.stdin)
     if not ev.get("effort") and os.environ.get("CLAUDE_EFFORT"):

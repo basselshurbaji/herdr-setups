@@ -1,6 +1,6 @@
 # Coffee Bar
 
-A layout for the [Herdr](https://herdr.dev) app where every coding agent is a barista. One look at the café tells you who is
+A layout for [Herdr](https://herdr.dev), the desktop app for running coding agents, where every agent is a barista. One look at the café tells you who is
 working, how far along they are, and who needs you.
 
 ![Coffee Bar](preview.png)
@@ -9,16 +9,27 @@ Early release: made on macOS with Herdr 0.1.21 and Claude Code, not yet tried on
 
 ## Install
 
+You need a Mac with Apple silicon, [Herdr](https://herdr.dev/download/) (open it once first), [Claude Code](https://claude.com/product/claude-code), and `git` and `python3`, which come with `xcode-select --install`.
+For pull requests also [gh](https://cli.github.com), signed in with `gh auth login`.
+
 ```sh
 git clone https://github.com/basselshurbaji/herdr-setups && cd herdr-setups/coffee-bar
-tools/install.py --hooks --board --keys
+tools/install.py
 herdr-app do layout.switch '{"name":"coffee-bar"}'
 ```
 
+This installs the layout, the Claude Code hook, the Chalkboard and the shortcuts. To choose the parts yourself, name them:
+
+- `--layout` is only the layout. Claude Code's settings and your shortcuts stay as they are. Use it for updates too.
 - `--hooks` lets Claude Code sessions started afterwards show their stages. Without it, and for other agents, you get the basic states: working, idle, needs you, ready.
 - `--board` lets them use the [Chalkboard](#the-chalkboard). It adds a few lines to the context of sessions in Herdr, only while Coffee Bar is the layout.
-- `--keys` adds the [shortcuts](#shortcuts). `--cost` adds what each session costs; turn it on in Settings > Look.
-- `--remove` takes everything out again. Your own settings, hooks and keys are backed up and kept.
+- `--keys` adds the [shortcuts](#shortcuts). `--cost` adds what each session costs, which the plain command leaves out; turn it on in Settings > Look.
+
+**It works** when a Claude Code session you start with **+ New** has a barista, and its ticket says "Reading" while it reads a file. If not, see [below](#if-something-is-off).
+
+**To update,** run `git pull && tools/install.py`. It updates the parts you have. **To go back,** press ctrl-shift-l in Herdr for the next layout, or choose one in Settings > Look.
+
+**To remove it,** go back first, then run `tools/install.py --remove`. Your own settings, hooks and shortcuts stay, and it lists what it leaves behind.
 
 Added it from Herdr's gallery? Run the commands above too, for the theme and the hook. To look around with made-up agents, run `herdr-app do coffee-bar.demo`, and again to end it.
 
@@ -43,7 +54,7 @@ its pull requests and task, and in small print its to-dos, uncommitted files, co
 
 - When an agent asks you something or needs your approval, **its ticket shows the question and a button for each choice**. A click sends it only if that question is still on its screen.
 - **Reply** opens the rest, without leaving your terminal: questions with tick boxes, several questions in a row, plans to read before you approve them, and answers in your own words.
-- **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub; choose in Settings > Look) ask the agent to make what's missing. They show when it stops working, and are always behind the three dots. You see the request before it's sent.
+- **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub; off until you choose one in Settings > Look) ask the agent to make what's missing. They show when it stops working, and are always behind the three dots. You see the request before it's sent.
 - **Several pull requests** in one session, such as one per repo, each show with the repo's name, checks and comments. Finished ones are counted as "+2 merged".
 - The three dots have the rest, such as **Go home**, which ends the session.
 
@@ -66,7 +77,7 @@ to see everyone, and for each one what they wrote so far, their pull requests, t
 - **Search** finds files and text in the agent's repo.
 - **Pull requests**, in the footer, lists the ones waiting for your review and your own. Pick up the session that worked on one, or start a new one.
 - **+ New** starts an agent or a terminal on any of your devices, or carries on with an earlier Claude session.
-- **Alerts** reach you in other apps too, with a count on the Dock icon.
+- **Alerts** reach you in other apps too, with a count on the Dock icon. They come from a small app, also called Coffee Bar, that the café makes on your Mac; macOS may ask you to allow its notifications.
 
 ## Shortcuts
 
@@ -81,15 +92,15 @@ to see everyone, and for each one what they wrote so far, their pull requests, t
 
 ## Settings
 
-Looks are in Settings > Look: names in Latin or Arabic script, animations, alerts, tasks and cost. The rest is optional, in
-`~/.config/coffee-bar/settings.json`; start from [settings.example.json](settings.example.json).
+Looks are in Herdr's Settings > Look (the cog below the café): names in Latin or Arabic script, animations, alerts, tasks and cost. The rest is optional, with defaults in brackets, in
+`~/.config/coffee-bar/settings.json`; copy the parts you want from [settings.example.json](settings.example.json).
 
 | Key | What it's for |
 |---|---|
-| `quickReplies` | Up to four ready messages for Reply |
-| `ask.pr`, `ask.task` | Your own wording for those requests, such as `/newpr` |
+| `quickReplies` | Up to four ready messages for Reply (Continue, Yes) |
+| `ask.pr`, `ask.task` | Your own wording for those requests, or a slash command of yours |
 | `tidyAfterHours` | How long idle before it offers to send an agent home (24) |
-| `costWarn` | Dollars at which a session's cost turns amber |
+| `costWarn` | Dollars at which a session's cost turns amber (off) |
 | `previews` | Per repo, the address of a branch's preview, with `{branch}` or `{slug}` |
 | `pullRequests` | `hide` repos, say in which `folders` they are, and your own `start` message for a new session |
 
@@ -97,11 +108,20 @@ To see whether an Asana task is done or overdue, put a [personal access token](h
 
 ## Privacy
 
-- The hook writes a small file per terminal, readable only by you: the kind of activity, file name or site, Claude's description of a command, timings, and links. Never prompts, messages, code or commands.
-- What agents write on the Chalkboard stays in a file like that until their session ends. Every agent here can read it.
-- The café reads the end of an agent's screen, for its question and effort, and Claude Code's saved sessions. It types into an agent only when you press something.
-- It goes online only through `gh`, for pull requests, and to Asana if you gave a token.
+- The hook writes a small file per terminal in `~/.local/state/coffee-bar`, readable only by you: the kind of activity, file name or site, Claude's description of a command or subagent, timings, effort, session id, links, also a task's from your prompt, and where a subagent's log is. Never the rest of a prompt, messages, code or commands.
+- What agents write on the Chalkboard stays in a file like that until their session ends; if it was cut off, until an agent uses the board a day or more later. Every agent here can read it, and what one reads becomes part of its conversation.
+- The café reads the end of an agent's screen, for its question and effort, Claude Code's saved sessions, git, and the list of running programs, to find an agent's browser. It types into an agent only when you press something.
+- While the café is on, what it shows is also in Herdr's `~/.config/herdr-app/shared.json`: Chalkboard lines, an agent's question, titles of sessions and pull requests, and folders. **Other accounts on your Mac may be able to read that file.** It's emptied of those when you switch to another layout. Recent files and folders, your baristas' names and your filters stay, also after `--remove`.
+- It goes online only through `gh`, for pull requests and GitHub issues, and to Asana if you gave a token. On your other devices it works through Herdr.
+- Herdr itself sends anonymous usage counts once a day. You can turn that off in Settings > Privacy.
 - Cost is Claude Code's own figure at API prices. On a subscription that isn't what you pay.
+
+## If something is off
+
+- **`herdr-app` isn't found:** write `~/.local/bin/herdr-app`, or choose Coffee Bar in Settings > Look.
+- **Only "Working", never a stage:** that session started before the hook. Start a new one; `/hooks` in Claude Code lists the hook.
+- **"No details" on a pull request, or none at all:** hover over it, or open **Pull requests** below the café, for the reason. Mostly it's `gh auth login`.
+- **Anything else:** `herdr-app status` lists errors. Ctrl-alt-shift-escape always brings back Herdr's own layout; it sets this one and your shortcuts aside, as files ending in `.reset-` and the time.
 
 ## Working on it
 

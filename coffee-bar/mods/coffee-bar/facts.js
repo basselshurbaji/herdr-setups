@@ -31,7 +31,9 @@ export function sortPrs(all, last) {
   const pr = of.find((p) => p.link === last) ?? of.at(-1) ?? null, prs = open.length ? open : pr ? [pr] : [];
   return { pr, prs, past: known.filter((p) => !prs.includes(p)) };
 }
-/** "koussa #12": always with its repo, which needn't be the one of the agent's folder. */
+/** A PR of which only the link is known, as GitHub didn't answer. `why` says what to do about that. */
+export const unread = (link, why = "") => ({ link, url: link, repo: link.split("/")[4] ?? "", number: link.split("/").pop(), why });
+/** "web #12": always with its repo, which needn't be the one of the agent's folder. */
 export const called = (p) => `${p.repo} #${p.number}`;
 export function prSays(p) {
   if (p.state === "MERGED") return ["merged", MERGED];
@@ -59,13 +61,14 @@ export const money = (usd) => (usd > 0 && usd < 0.01 ? "<$0.01" : usd >= 100 ? `
 export const AT_API = "at API prices. On a subscription this isn't what you pay.";
 
 /** The chips under a ticket: [{ id, label, text, color, url?, tip? }], most useful first. */
-export function chips({ git, prs = [], past = [], task, context, previews = [], cost, costWarn }) {
+export function chips({ git, prs = [], past = [], shut = [], task, context, previews = [], cost, costWarn }) {
   const out = [], many = prs.length > 1;
   prs.forEach((p, i) => {
     const [text, color] = prSays(p); out.push({ id: `pr${i || ""}`, label: called(p), text, color, url: p.url, tip: p.title });
     if (p.open) out.push({ id: `comments${i || ""}`, label: "", text: `${p.open} comment${p.open > 1 ? "s" : ""}`, color: WAIT, tip: `Unresolved review comments on ${called(p)}`, view: p.link ?? true });
   });
   if (past.length) out.push({ id: "past", label: "", text: `+${past.length} ${past.every((p) => p.state === "MERGED") ? "merged" : "finished"}`, color: CALM, tip: `Earlier in this session: ${past.map(called).join(", ")}` });
+  if (shut.length) out.push({ id: "shut", label: called(shut.at(-1)), text: shut.length > 1 ? `and ${shut.length - 1} more, no details` : "no details", color: CALM, url: shut.at(-1).url, tip: shut.at(-1).why });
   if (task) { const [text, color] = task.says; out.push({ id: "task", label: task.name, text, color, url: task.url }); }
   previews.forEach((p, i) => out.push({ id: `preview${i || ""}`, label: many ? p.repo : "", text: "Preview", color: INFO, url: p.url }));
   if (git?.dirty) out.push({ id: "dirty", label: "", text: `${git.dirty} uncommitted`, color: CALM });
@@ -103,6 +106,16 @@ export function deployed(text) {
 /** How many review threads of a PR are unresolved. */
 export const OPEN = "query=query($url:URI!){resource(url:$url){... on PullRequest{reviewThreads(first:100){nodes{isResolved}}}}}";
 export const unresolved = (text) => JSON.parse(text).data?.resource?.reviewThreads?.nodes.filter((x) => !x.isResolved).length;
+
+/** What `git remote -v` says about where a repo comes from: origin, or else the first one. "" for a repo that is only on this computer. */
+export const remoteOf = (out) => { const all = [...String(out).matchAll(/^(\S+)\t(.+) \(fetch\)/gm)]; return (all.find((m) => m[1] === "origin") ?? all[0])?.[2] ?? ""; };
+
+/** The person's settings, as far as they can be used: one word where a list belongs is a list of one. */
+export function usable(own) {
+  if (!own || typeof own !== "object" || Array.isArray(own)) return {};
+  const words = (x) => [x ?? []].flat().filter((s) => typeof s === "string" && s.trim()), { quickReplies, pullRequests, ...rest } = own;
+  return { ...rest, ...(quickReplies == null ? {} : { quickReplies: words(quickReplies) }), pullRequests: { ...pullRequests, hide: words(pullRequests?.hide) } };
+}
 
 /** Why a session could be closed, or null: all its PRs are finished and it has rested half an hour, or it has been idle for `hours`. */
 export function homeward(a, prs, now, hours = 24) {

@@ -60,9 +60,9 @@ The café column, top to bottom:
   The same switch is always above the terminal (`work-bar`), so nothing moves when you change. Its first tab is named after the agent. Its last button hides and shows the café. Pane headers show only when a tab is split.
   An invisible copy of `coffee-bar-work` in the 8px strip under the sheet hides `main` while `panel` shows, since the tab row only toggles `panel`.
 - **Several PRs:** a session can work on many, often in different repos. The hook keeps the last twelve as `prs`, in the order they came, and the one worked on last as `pr`. The ticket shows every
-  open one, always with its repo ("koussa #12"), as that needn't be the one of the agent's folder, and the rest as "+2 merged"; with none open, the last one. Finished ones are asked about once an hour. Another PR is offered when the folder has work and
+  open one, always with its repo ("api #12"), as that needn't be the one of the agent's folder, and the rest as "+2 merged"; with none open, the last one. Finished ones are asked about once an hour. Another PR is offered when the folder has work and
   the open ones are all in other repos. A session goes home only when all of its PRs are finished.
-- **Pull Request** (a view of `coffee-bar-work`): an overview (description, state, checks, general comments), and the PR's unresolved review threads. Pick some, send them to the agent in its own session, if wanted with a subagent each, reply, resolve with an undo. The agent never posts; you do. A row on top has every PR of the session, open ones first, and **+ Open in koussa/fix-login** (repo and branch) when there's work for another. The choice stays while you look, starts at the PR the agent is on, and goes to a new one you asked for once it's there. Without a PR but with work for one, it shows the request to open it and sends that to the agent. The PR and that request each name their repo.
+- **Pull Request** (a view of `coffee-bar-work`): an overview (description, state, checks, general comments), and the PR's unresolved review threads. Pick some, send them to the agent in its own session, if wanted with a subagent each, reply, resolve with an undo. The agent never posts; you do. A row on top has every PR of the session, open ones first, and **+ Open in api/fix-login** (repo and branch) when there's work for another. The choice stays while you look, starts at the PR the agent is on, and goes to a new one you asked for once it's there. Without a PR but with work for one, it shows the request to open it and sends that to the agent. The PR and that request each name their repo.
 - **Subagents** wear their barista's apron colour (`trainee-<look>.svg`) and stand at the station of what they do themselves: Grind, Brew or Taste, by the same rules, for at least 6 s. The hook
   keeps that as `helpers[id].at`. Until their first step, and at the same station, they stand beside their barista. Testing what the barista built counts as testing, and reading for a review as reviewing.
   What they build counts for the request, but doesn't move the barista. They go on working there when the barista is done.
@@ -80,7 +80,7 @@ The café column, top to bottom:
 - **Search** (`coffee-bar-find`): one dialog with Files, Text and Recent, results above a preview, on the JetBrains keys. `coffee-bar-work` opens it and shows the chosen line.
 - **Dialogs:** New agent (device, agent or a plain terminal, folder, earlier Claude sessions; no folder is preselected), Reply (the end of the agent's screen, its choices as buttons, or
   a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), and Going home (close agents idle for a day or whose PR is merged).
-- **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes, ctrl-shift-b the Chalkboard.
+- **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes, ctrl-shift-m the pull request, ctrl-shift-b the Chalkboard. On macOS cmd-shift-o, cmd-shift-f and cmd-e search files, text and recent files.
 - **Outside Herdr:** the Dock icon counts agents that need you, and alerts also become system notifications. One setting turns both off.
 
 ## Built from
@@ -93,20 +93,20 @@ The café column, top to bottom:
   `coffee-bar-reply` `{terminal, title, quick, text}`, `coffee-bar-tidy` `{items, command}`, `coffee-bar-effort` `{terminal, name}`.
 - **Inside `coffee-bar`:** `logic.js` (poses and places), `walk.js` (floor plan and ways through it), `hobbies.js`, `effort.js` and `effort-art.js` (copied into `coffee-bar-effort`), `names.js`, `facts.js` (git, GitHub, Asana), `trackers.js` (task links and requests), `tools.js`
   (tools and browsers), `screen.js` (reads a question off a screen), `demo.js`, `main.js` (draws).
-- **Hook** `hooks/coffee-bar-activity.py`, registered in Claude Code's settings by `tools/install.py --hooks`. It writes one small JSON per terminal to
-  `~/.local/state/coffee-bar/`: kind of activity, file name, kinds of tools, timings, PR and task links. Never prompts or code.
-- **Board** `hooks/coffee-bar-board.py`, only with `tools/install.py --board`.
+- **Hook** `hooks/coffee-bar-activity.py`, registered in Claude Code's settings by `tools/install.py`, or `--hooks` on its own. A `claude -p` that an agent runs in its terminal is left out. It writes one small JSON per terminal to
+  `~/.local/state/coffee-bar/`: kind of activity, file name or site, Claude's description of a command or subagent, kinds of tools, timings, effort, session id, PR and task links, and where each subagent's log is. Never prompts, messages, code or commands.
+- **Board** `hooks/coffee-bar-board.py`, also by `tools/install.py`, or `--board` on its own.
 - **Status line** `hooks/coffee-bar-cost.py`, only with `tools/install.py --cost`: writes the session's running cost to `<terminal>.cost.json` and runs
   the status line the person had before, if any. Shown when the layout option `cost` is on; the header adds them up.
 - **Herdr functions:** `agents`, `spaces`, `panes`, `machines`, `terminals`, `exec`, `hc`, `shared`/`setShared`, `layoutOptions`, `openOverlay`, `nextCommand`,
   `setBadge`, `notify`, `readTextFile`. Commands: `agent.focus`, `space.new`, `space.select`, `tab.new`, `terminal.kill`, `layout.resize`, `app.palette`, `app.settings`.
 - **Programs:** `gh` (PRs, reviews, issues), `git`, `ps` (which browser belongs to which agent), `python3` (Claude's saved sessions), `sh`, and on macOS
-  `osascript` and `open`; `notify-send` on Linux. **Network:** GitHub through `gh`; `app.asana.com` only if the person saved a token.
+  `osascript` and `open`; `notify-send` on Linux. **Kept by the café:** what it shows, in Herdr's `shared.json` under `coffee-bar.*` (Chalkboard lines, questions, titles, folders), emptied when the café closes. Herdr writes that file, readable by other accounts on the computer. **Network:** GitHub through `gh`; `app.asana.com` only if the person saved a token.
 - **Art:** every picture is an SVG drawn by `tools/art.mjs`. Tool logos are from Simple Icons (CC0).
 
 ## Watch out
 
-- Mods can't import from each other, so `screen.js` is copied into two of them; a test keeps the copies equal.
+- Mods can't import from each other, so `screen.js` is copied into two of them and `github.js`, which asks `gh` and says in plain words why it didn't answer, into three; a test keeps the copies equal.
 - Bind keys to `coffee-bar.next`, with a dot. With a colon Herdr rejects the whole `keys.json`.
 - Saving any file in a mod's folder reloads that mod. Browser icons are therefore saved in `coffee-bar/browsers/` in the Herdr home, not in the mod.
 - After a reload the old copy of a mod still receives one command. It has to pass that on to the new one.
@@ -121,7 +121,7 @@ The café column, top to bottom:
 - Limits: 7 tool icons on a ticket, 3 subagents drawn, 4 quick replies. A ticket has no choice buttons, only Reply, for a plan, tick boxes, several questions in a row, 6 or more choices, a question of 9 or more lines or over 420 characters, a choice over 240, or while something is being written in the terminal.
 - Agents on other machines show the basic states only. Bringing a browser forward works on macOS only.
 - The cost is what the usage would be at API prices, not a bill. Say so in the tooltip.
-- It assumes `gh` is signed in; without it the PR parts stay empty.
+- Pull requests need `gh`, signed in. Without it, a ticket shows the PR with "no details", and the reason and what to do are in its tooltip, in Pull Request and in Pull requests. While Claude Code's hook isn't installed, a line under the tickets says so.
 
 ## Done when
 
@@ -131,4 +131,4 @@ The café column, top to bottom:
 - An agent that asks for permission turns red, holds up a ticket where it got stuck, and can be answered from its ticket or from Reply.
 - A session that opened a pull request shows it with its checks, and clicking it opens it. One with open pull requests in three repos shows all three, by repo.
 - With Tasks set to Jira, an agent without a linked task has **+ Jira ticket**; pressing it shows the request and sends nothing until Send.
-- `tools/install.py --remove` leaves no file, hook or shortcut of its own behind.
+- `tools/install.py --remove` leaves no hook or shortcut of its own behind, and no file but the person's `~/.config/coffee-bar`, the backups, and what the café kept in Herdr's `shared.json`.

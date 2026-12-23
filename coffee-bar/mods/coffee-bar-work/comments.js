@@ -4,10 +4,11 @@ import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
 import { exec, hc, shared, setShared, settings, window } from "herdr";
 import { THREADS, RESOLVE, REOPEN, REPLY, COMMENT, threads, spot, handed, brief, code, work, place } from "./threads.js";
 import { diffRows } from "./work.js";
+import { gh as asked, NO_ACCESS } from "./github.js";
 
 const EVERY = 20000;
 const ago = (ms) => { const m = Math.floor(ms / 6e4); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
-const gh = async (query, vars) => { const r = await exec("gh", ["api", "graphql", "-f", query, ...Object.entries(vars).flatMap(([k, x]) => ["-f", `${k}=${x}`])], { timeout: 20000 }); if (r.code !== 0) throw new Error(/auth|login/i.test(r.stderr) ? "GitHub needs a sign-in: run gh auth login." : "GitHub didn't accept that."); return r.stdout; };
+const gh = (query, vars) => asked(exec, ["api", "graphql", "-f", query, ...Object.entries(vars).flatMap(([k, x]) => ["-f", `${k}=${x}`])], { other: "GitHub didn't accept that." });
 
 /** { main, list: [{ url, repo, number, title, done, open }] }: the PRs of the agent you're on, open ones first (`done` is how a finished one ended), and the link of the one it's on now. The café finds them out and shares them. */
 const linked = (v) => shared("coffee-bar.threads")?.[v.pane()?.terminal] ?? null;
@@ -51,7 +52,7 @@ async function load(v) {
   const url = v.url;
   try {
     const pr = threads(await gh(THREADS, { url })); if (v.url !== url) return;
-    if (!pr) throw new Error("Couldn't read that pull request.");
+    if (!pr) throw new Error(NO_ACCESS);
     v.pr = pr; v.error = ""; const ids = new Set(pr.list.map((x) => x.id));
     for (const id of v.ticked) if (!ids.has(id)) v.ticked.delete(id);
     if (!ids.has(v.pickd)) choose(v, pr.list[0]?.id ?? null);
@@ -94,7 +95,7 @@ function reopen(v, cx) { const ids = v.undo; act(v, cx, async () => { try { for 
 /** Types a message to the agent of a pane. Herdr refuses it while a question is on its screen. */
 async function send(pane, text) {
   if (!pane?.program?.agent) throw new Error("There's no agent in this tab.");
-  const r = await hc(["send", pane.terminal, "--", text]);
+  const r = await hc(["send", pane.terminal, "--", text]).catch(() => ({ code: 1, stdout: "", stderr: "" }));
   if (r.code !== 0) throw new Error(/"kind":\s*"blocked"/.test(r.stdout + r.stderr) ? "It's asking something now. Answer that first." : "Couldn't send that.");
 }
 

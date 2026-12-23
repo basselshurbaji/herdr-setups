@@ -56,7 +56,7 @@ function person(v, a, t, now, leave) {
   const asked = v.asked[a.id] > (a.line?.t ?? 0) ? v.asked[a.id] : 0, can = v.up && !a.demo && a.id.indexOf("/") < 0;
   const board = v_flex().w_full().px(18).py(15).gap(11).rounded(10).border(3).border_color("#8a5a36").bg("#26352f")
     .children(a.says.length ? [...a.says].reverse().map((x, i) => h_flex().w_full().gap(14).items_start().child(div().flex_1().min_w(0).text_size(i ? 13 : 16).text_color(i ? "#b9c4bb" : "#f3f0e6").child(x.say)).child(div().flex_none().pt(i ? 1 : 4).text_size(11.5).text_color("#8fa096").child(since(now - x.t))))
-      : [div().text_size(14).text_color("#b9c4bb").child(v.up || a.demo ? `${a.name} hasn't written anything yet.` : "Agents can't write here yet. Run tools/install.py --board first.")]);
+      : [div().text_size(14).text_color("#b9c4bb").child(v.up || a.demo ? `${a.name} hasn't written anything yet.` : "Agents can't write here yet. To let them, run tools/install.py --board in the coffee-bar folder.")]);
   const work = [a.steps?.[1] && `${a.steps[0]} of ${a.steps[1]} on its to-do list`, a.dirty && `${a.dirty} uncommitted`, a.ahead && `${a.ahead} to push`].filter(Boolean);
   return v_flex().id("board-" + a.id).flex_1().min_w(0).h_full().overflow_y_scrollbar().child(v_flex().w_full().flex_none().max_w(820).p(18).gap(18)
     .child(h_flex().w_full().gap(14).items_center().child(face(a, 3.2))

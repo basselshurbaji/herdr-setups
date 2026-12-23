@@ -4,6 +4,7 @@
     "Yes"
   ],
   "ask": {
+    "pr": "Open a draft pull request for the work in this session and give me its link.{task}",
     "task": "Create {a} in the project Website for the work in this session and give me its link.{pr}"
   },
   "tidyAfterHours": 24,
@@ -17,6 +18,7 @@
     ],
     "folders": {
       "your-org/your-app": "~/code/your-app"
-    }
+    },
+    "start": "Read the pull request {url} with `gh`, tell me where it stands, then wait."
   }
 }

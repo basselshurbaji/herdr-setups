@@ -28,7 +28,7 @@ test("on Windows folders have one kind of slash", async () => {
   for (const p of ["/a", "C:/a", "d:/"]) assert.ok(PC.full(p), p); for (const p of ["a", "C:", null, undefined, "https://x"]) assert.ok(!PC.full(p), String(p)); });
 test("on Windows sh is the one that comes with Git", async () => {
   for (const at of ["C:/Program Files/Git/mingw64/libexec/git-core", "C:\\Program Files\\Git\\clangarm64\\libexec\\git-core", "C:/Program Files/Git/usr/libexec/git-core"]) { const ran = on("windows", GIT(at)); await PC.exec("sh", ["-c", "echo hi", "sh", "x"]); await PC.exec("sh", ["-c", "echo"]);
-    assert.equal(ran.filter((r) => r[0] === "git").length, 1); assert.equal(ran[1][0], "C:/Program Files/Git/bin/sh.exe"); assert.deepEqual(ran[1][1].slice(2), ["sh", "x"]); assert.ok(ran[1][1][1].endsWith("; echo hi")); }
+    assert.equal(ran.filter((r) => r[0] === "git").length, 1); assert.equal(ran[1][0], "C:/Program Files/Git/bin/sh.exe"); assert.deepEqual(ran[1][1].slice(2), ["sh"]); assert.ok(ran[1][1][1].includes("; set -- 'x'; ")); assert.ok(ran[1][1][1].endsWith("; echo hi")); }
   on("windows", { git: gone }); await assert.rejects(PC.exec("sh", ["-c", "x"])); H.exec = async () => ok("C:/Git/mingw64/libexec/git-core"); await PC.exec("sh", ["-c", "x"]); // Git was installed meanwhile
   const ran = on("windows"); await PC.exec("sh", ["-c", "x"], { on: "server" }); assert.deepEqual(ran, [["sh", ["-c", "x"], { on: "server" }]]); });
 test("what's put before a script is right in sh, also for a name with a quote in it", async () => {

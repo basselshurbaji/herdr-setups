@@ -36,8 +36,9 @@ async function exec_(cmd, args = [], options) {
   if (options?.on || !windows()) return exec(cmd, args, options); // another device: Unix
   if (cmd === "python3") { const [name, ...first] = await python(); return exec(name, [...first, ...args], options); }
   if (cmd !== "sh") return exec(cmd, args, options);
-  const [flag, script, ...rest] = args; // folders as the rest of Windows writes them, not as /c/code
-  return exec(await sh(), [flag, `pwd() { command pwd -W; }; PWD=$(pwd); HOME=${quoted(home_())}; ${script}`, ...rest], options);
+  // Folders as the rest of Windows writes them, not as /c/code. The arguments go inside the script: on their own this sh fills in their * and drops their quotes.
+  const [flag, script, name = "sh", ...rest] = args;
+  return exec(await sh(), [flag, `pwd() { command pwd -W; }; PWD=$(pwd); HOME=${quoted(home_())}; set -- ${rest.map((x) => quoted(String(x))).join(" ")}; ${script}`, name], options);
 }
 
 export { exec_ as exec, home_ as home, appHome_ as appHome, panes_ as panes, spaces_ as spaces, focused_ as focused, pickFolder_ as pickFolder };

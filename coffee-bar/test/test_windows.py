@@ -4,7 +4,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 if os.name != "nt":
     sys.exit(print("Only for Windows."))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace"); sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-GIT = pathlib.Path(shutil.which("git")).parent.parent
+GIT = pathlib.Path(re.sub(r"/(\w+/)?libexec/git-core$", "", subprocess.run(["git", "--exec-path"], capture_output=True, text=True).stdout.strip().replace("\\", "/")))
 SHELLS = {"bash": [str(GIT / "bin/bash.exe"), "-c"], "powershell": ["powershell", "-NoProfile", "-Command"], "pwsh": ["pwsh", "-NoProfile", "-Command"]}
 
 

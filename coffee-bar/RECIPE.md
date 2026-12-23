@@ -2,8 +2,8 @@
 
 An illustrated isometric café sits to the right of your terminals, and every coding agent is a barista in it. They move along one counter as
 the work does: Order, Grind, Brew, Taste, Serve. The sign above each station lights up while someone is there, and an agent that needs you
-holds up a ticket. Below the room, each agent's ticket shows the same five steps, with its pull request, task, tools and browser. It replaces
-the sidebar. The agent's files, changes and pull request open in the terminal's place.
+holds up a ticket. Below the room, each agent's ticket shows the same five steps, with its pull requests, task, tools and browser. It replaces
+the sidebar. The agent's files, changes and pull requests open in the terminal's place.
 
 ![Coffee Bar](preview.png)
 
@@ -59,7 +59,10 @@ The café column, top to bottom:
 - **Files and Changes** take the terminal's place at full size: list on the left, file or diff on the right, a Claude / Files / Changes / Pull Request switch on top. Markdown opens formatted, with a button for its source.
   The same switch is always above the terminal (`work-bar`), so nothing moves when you change. Its first tab is named after the agent. Its last button hides and shows the café. Pane headers show only when a tab is split.
   An invisible copy of `coffee-bar-work` in the 8px strip under the sheet hides `main` while `panel` shows, since the tab row only toggles `panel`.
-- **Pull Request** (a view of `coffee-bar-work`): an overview (description, state, checks, general comments), and the PR's unresolved review threads. Pick some, send them to the agent in its own session, if wanted with a subagent each, reply, resolve with an undo. The agent never posts; you do. Without a PR but with work for one, it shows the request to open it and sends that to the agent.
+- **Several PRs:** a session can work on many, often in different repos. The hook keeps the last twelve as `prs`, in the order they came, and the one worked on last as `pr`. The ticket shows every
+  open one, as "koussa #12" when there's more than one, and the rest as "+2 merged"; with none open, the last one. Finished ones are asked about once an hour. Another PR is offered when the folder has work and
+  the open ones are all in other repos. A session goes home only when all of its PRs are finished.
+- **Pull Request** (a view of `coffee-bar-work`): an overview (description, state, checks, general comments), and the PR's unresolved review threads. Pick some, send them to the agent in its own session, if wanted with a subagent each, reply, resolve with an undo. The agent never posts; you do. With several PRs, a row on top chooses one; it stays while you look, and starts at the one the agent is on. Without a PR but with work for one, it shows the request to open it and sends that to the agent.
 - **Subagents** wear their barista's apron colour (`trainee-<look>.svg`) and stand at the station of what they do themselves: Grind, Brew or Taste, by the same rules, for at least 6 s. The hook
   keeps that as `helpers[id].at`. Until their first step, and at the same station, they stand beside their barista. Testing what the barista built counts as testing, and reading for a review as reviewing.
   What they build counts for the request, but doesn't move the barista. They go on working there when the barista is done.
@@ -114,6 +117,6 @@ The café column, top to bottom:
 - `herdr-app do coffee-bar.demo` shows seven made-up agents, some working at lit stations, some on the sofa, and three subagents each at a station of their own.
 - With the hook on, a Claude Code session that reads, edits and tests a file is seen Reading, Editing and Testing.
 - An agent that asks for permission turns red, holds up a ticket where it got stuck, and can be answered from Reply.
-- A session that opened a pull request shows it with its checks, and clicking it opens it.
+- A session that opened a pull request shows it with its checks, and clicking it opens it. One with open pull requests in three repos shows all three, by repo.
 - With Tasks set to Jira, an agent without a linked task has **+ Jira ticket**; pressing it shows the request and sends nothing until Send.
 - `tools/install.py --remove` leaves no file, hook or shortcut of its own behind.

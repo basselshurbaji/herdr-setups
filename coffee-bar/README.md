@@ -37,16 +37,17 @@ Added it from Herdr's gallery? Run the commands above too, for the theme and the
 
 ## The tickets
 
-Each agent has one below the café: what it's doing right now, its five steps, the tools and browser it's using, its pull request and
+Each agent has one below the café: what it's doing right now, its five steps, the tools and browser it's using, its pull requests and
 checks, task, uncommitted files, context and cost. Nearly everything on it can be clicked.
 
 - **Reply** answers an agent without leaving your terminal, with its choices as buttons.
 - **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub; choose in Settings > Look) ask the agent to make what's missing. You see the request before it's sent.
+- **Several pull requests** in one session, such as one per repo, each show with the repo's name, checks and comments. Finished ones are counted as "+2 merged".
 - The three dots have the rest, such as **Go home**, which ends the session.
 
 ## Beside your terminal
 
-- **Files, Changes and Pull Request** open in the terminal's place. Tick review comments on a pull request to send them to the agent.
+- **Files, Changes and Pull Request** open in the terminal's place. Tick review comments on a pull request to send them to the agent. With several pull requests, choose one at the top.
 - **Search** finds files and text in the agent's repo.
 - **Pull requests**, in the footer, lists the ones waiting for your review and your own. Pick up the session that worked on one, or start a new one.
 - **+ New** starts an agent or a terminal on any of your devices, or carries on with an earlier Claude session.

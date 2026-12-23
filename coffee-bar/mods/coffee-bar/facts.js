@@ -20,9 +20,19 @@ export function prFacts(p, me) {
   const of = (c) => String(c.conclusion || c.state || c.status || "PENDING").toUpperCase(), all = (p.statusCheckRollup ?? []).map(of);
   const failing = all.filter((c) => ["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "CANCELLED"].includes(c)).length;
   const running = all.filter((c) => ["PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"].includes(c)).length;
-  return { number: p.number, url: p.url, branch: p.headRefName ?? "", title: p.title, state: p.state === "OPEN" && p.isDraft ? "DRAFT" : p.state, failing, running, checks: all.length,
+  return { number: p.number, url: p.url, repo: String(p.url ?? "").split("/")[4] ?? "", branch: p.headRefName ?? "", title: p.title, state: p.state === "OPEN" && p.isDraft ? "DRAFT" : p.state, failing, running, checks: all.length,
     review: p.reviewDecision === "APPROVED" && !approved ? "REVIEW_REQUIRED" : p.reviewDecision || "", conflict: p.mergeable === "CONFLICTING", body: String(p.body ?? "") };
 }
+/** Merged or closed. False too while GitHub hasn't answered yet. */
+export const finished = (p) => ["MERGED", "CLOSED"].includes(p?.state);
+/** Which of a session's PRs to show: the open ones, or the last one if all are finished. `pr` is the one it's on, `past` the rest. `last` is the link of the one worked on last. */
+export function sortPrs(all, last) {
+  const known = all.filter((p) => p.state), open = known.filter((p) => !finished(p)), of = open.length ? open : known;
+  const pr = of.find((p) => p.link === last) ?? of.at(-1) ?? null, prs = open.length ? open : pr ? [pr] : [];
+  return { pr, prs, past: known.filter((p) => !prs.includes(p)) };
+}
+/** "koussa #12" where there are several, for they may be in different repos. */
+export const called = (p) => `${p.repo} #${p.number}`;
 export function prSays(p) {
   if (p.state === "MERGED") return ["merged", MERGED];
   if (p.state === "CLOSED") return ["closed", CALM];
@@ -49,12 +59,15 @@ export const money = (usd) => (usd > 0 && usd < 0.01 ? "<$0.01" : usd >= 100 ? `
 export const AT_API = "at API prices. On a subscription this isn't what you pay.";
 
 /** The chips under a ticket: [{ id, label, text, color, url?, tip? }], most useful first. */
-export function chips({ git, pr, task, context, preview, cost, costWarn }) {
-  const out = [];
-  if (pr) { const [text, color] = prSays(pr); out.push({ id: "pr", label: `PR #${pr.number}`, text, color, url: pr.url }); }
-  if (pr?.open) out.push({ id: "comments", label: "", text: `${pr.open} comment${pr.open > 1 ? "s" : ""}`, color: WAIT, tip: "Unresolved review comments", view: true });
+export function chips({ git, prs = [], past = [], task, context, previews = [], cost, costWarn }) {
+  const out = [], many = prs.length > 1;
+  prs.forEach((p, i) => {
+    const [text, color] = prSays(p); out.push({ id: `pr${i || ""}`, label: many ? called(p) : `PR #${p.number}`, text, color, url: p.url, tip: many ? p.title : undefined });
+    if (p.open) out.push({ id: `comments${i || ""}`, label: "", text: `${p.open} comment${p.open > 1 ? "s" : ""}`, color: WAIT, tip: `Unresolved review comments${many ? ` on ${called(p)}` : ""}`, view: p.link ?? true });
+  });
+  if (past.length) out.push({ id: "past", label: "", text: `+${past.length} ${past.every((p) => p.state === "MERGED") ? "merged" : "finished"}`, color: CALM, tip: `Earlier in this session: ${past.map(called).join(", ")}` });
   if (task) { const [text, color] = task.says; out.push({ id: "task", label: task.name, text, color, url: task.url }); }
-  if (preview) out.push({ id: "preview", label: "", text: "Preview", color: INFO, url: preview });
+  previews.forEach((p, i) => out.push({ id: `preview${i || ""}`, label: many ? p.repo : "", text: "Preview", color: INFO, url: p.url }));
   if (git?.dirty) out.push({ id: "dirty", label: "", text: `${git.dirty} uncommitted`, color: CALM });
   if (git?.ahead) out.push({ id: "ahead", label: "", text: `${git.ahead} to push`, color: INFO });
   if (git?.behind) out.push({ id: "behind", label: "", text: `${git.behind} behind`, color: CALM });
@@ -85,11 +98,11 @@ export function deployed(text) {
 export const OPEN = "query=query($url:URI!){resource(url:$url){... on PullRequest{reviewThreads(first:100){nodes{isResolved}}}}}";
 export const unresolved = (text) => JSON.parse(text).data?.resource?.reviewThreads?.nodes.filter((x) => !x.isResolved).length;
 
-/** Why a session could be closed, or null: its PR is finished and it has rested half an hour, or it has been idle for `hours`. */
-export function homeward(a, pr, now, hours = 24) {
+/** Why a session could be closed, or null: all its PRs are finished and it has rested half an hour, or it has been idle for `hours`. */
+export function homeward(a, prs, now, hours = 24) {
   if (a.status !== "idle" || a.pinned || a.focused || !a.since) return null;
   const rest = now - a.since;
-  if (["MERGED", "CLOSED"].includes(pr?.state) && rest > 18e5) return `PR ${pr.state.toLowerCase()}`;
+  if (prs.length && prs.every(finished) && rest > 18e5) return `${prs.length > 1 ? "PRs" : "PR"} ${prs.every((p) => p.state === prs[0].state) ? prs[0].state.toLowerCase() : "finished"}`;
   return rest >= hours * 36e5 ? `idle ${rest >= 1728e5 ? `${Math.floor(rest / 864e5)}d` : `${Math.floor(rest / 36e5)}h`}` : null;
 }
 

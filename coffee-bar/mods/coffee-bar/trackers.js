@@ -1,5 +1,5 @@
 // Where tasks live: Asana, Jira, Linear or GitHub issues. Finds their links and words the requests to an agent. Pure.
-import { asanaSays } from "./facts.js";
+import { asanaSays, finished, repoOf } from "./facts.js";
 
 export const TRACKERS = {
   asana: { name: "Asana", one: "Asana task", a: "an Asana task", link: /https:\/\/app\.asana\.com\/(?:1\/\d+\/(?:[a-z]+\/\d+\/)*task\/(\d+)|0\/\d+\/(\d+))/g },
@@ -26,12 +26,20 @@ export const ASK = {
   pr: "Open a pull request for the work in this session and give me its link. Commit and push that work first, on a branch of its own if it needs one.{task}",
   task: "Create {a} for the work in this session, with a clear title and a short summary, and give me its link. If you're not sure where it belongs, ask me first.{pr}",
 };
+const links = (prs) => prs.map((p) => p.url).join(", ").replace(/, (?=[^,]*$)/, " and ");
 /** The message for the agent. `own` is the person's wording from their settings. */
-export function request(what, { tracker, task, pr }, own) {
+export function request(what, { tracker, task, prs = [] }, own) {
   const t = TRACKERS[tracker] ?? TRACKERS.github;
-  return String(own?.[what] || ASK[what]).replaceAll("{task}", task ? ` It's for ${task.url}.` : "").replaceAll("{pr}", pr ? ` It goes with ${pr.url}.` : "").replaceAll("{a}", t.a).replaceAll("{tracker}", t.name);
+  return String(own?.[what] || ASK[what]).replaceAll("{task}", task ? ` It's for ${task.url}.` : "").replaceAll("{pr}", prs.length ? ` It goes with ${links(prs)}.` : "").replaceAll("{a}", t.a).replaceAll("{tracker}", t.name);
 }
 /** Is there work a pull request could be opened for? */
 export const unshared = (git) => !!git && (git.dirty > 0 || git.ahead > 0 || !/^(main|master|\(detached\)|)$/.test(git.branch));
-/** Whether to offer opening one: there's work and no PR, or its PR is finished and there's work since. `url` is the PR's link, known before the rest of it. */
-export const wantsPr = (git, pr, url) => (pr ? ["MERGED", "CLOSED"].includes(pr.state) && !!git && (git.dirty > 0 || git.ahead > 0) : !url && unshared(git));
+const name = (repo) => repo.split("/").pop(); // a fork has the same name under another owner
+/** Whether to offer opening one: there's work and no PR, or work that none of its open PRs can be for, as each is in another repo. `all` are its PRs, those GitHub hasn't told about yet with only a link. `repo` is the folder's. */
+export const wantsPr = (git, all, repo) => (!all.length ? unshared(git) : !!git && (git.dirty > 0 || git.ahead > 0) && all.every((p) => finished(p) || (!!p.state && !!repo && name(repoOf(p.link)) !== name(repo))));
+/** What to add to the request when the session has PRs already. */
+export function besides({ pr, prs }, repo) {
+  if (!pr) return "";
+  if (finished(pr)) return ` The earlier one, ${pr.url}, is ${pr.state.toLowerCase()}, so this is a new one.`;
+  return ` This one is for the work in ${name(repo)}, besides ${links(prs)}.`;
+}

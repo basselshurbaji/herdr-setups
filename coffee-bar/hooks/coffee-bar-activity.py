@@ -3,7 +3,7 @@
 
 A Claude Code hook. Writes one small file per terminal, <state>/<HC_TERMINAL_ID>.json, readable only by you:
 the kind of activity, the name of the file or site in hand, Claude's own one-line description of a command,
-counts, timings, the effort level, which kinds of tools were used, the link of the session's pull request, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, how far it is, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
+counts, timings, the effort level, which kinds of tools were used, the links of the session's pull requests, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, how far it is, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
 Outside Herdr it does nothing. No network. Failures are silent, so it can't get in Claude's way.
 """
 import fcntl, glob, json, os, re, sys, time
@@ -31,6 +31,7 @@ REVIEW_SKILL = re.compile(r"^/?(?:[\w-]+:)?(?:code-review|review|security-review
 TASK = re.compile(r"https://(?:app\.asana\.com/(?:1/\d+/(?:[a-z]+/\d+/)*task/\d+|0/\d+/\d+)|[\w.-]+(?:/[\w-]+)*/browse/[A-Z][A-Z0-9_]+-\d+|linear\.app/[\w-]+/issue/[A-Z][A-Z0-9]*-\d+|github\.com/[\w.-]+/[\w.-]+/issues/\d+)")
 NEW_TASK_TOOL = re.compile(r"^mcp__.*(?:asana|jira|atlassian|linear|github).*(?:create|save).*(?:task|issue|ticket)", re.I)
 NEW_TASK = re.compile(AT + r"(?:gh\s+issue\s+create|acli\s+jira\b.*\bcreate|jira\s+issue\s+create)\b", re.M)
+PRS = 12  # a long session can touch many: the ones worked on last
 UNIT = {"ns": 1, "µs": 1e3, "μs": 1e3, "us": 1e3, "ms": 1e6, "s": 1e9}
 
 
@@ -143,27 +144,29 @@ def context(path):
     return None
 
 
-def linked_pr(path):
-    """The pull request this session worked on last. Claude Code notes each one in the session's log.
+def linked_prs(path):
+    """The pull requests this session worked on, in the order it came to them, and the one it worked on last. Claude Code notes each one in the session's log.
     Not the folder's branch: another session may have left that checked out."""
-    mark = b'"type":"pr-link"'
+    mark, last = b'"type":"pr-link"', {}
     try:
         with open(path, "rb") as f:
             log = f.read()
     except (OSError, TypeError):
-        return None
-    end = len(log)
-    while (at := log.rfind(mark, 0, end)) >= 0:
+        return [], None
+    at = log.find(mark)
+    while at >= 0:
         start, stop = log.rfind(b"\n", 0, at) + 1, log.find(b"\n", at)
+        stop = stop if stop >= 0 else len(log)
         try:
-            d = json.loads(log[start:stop if stop >= 0 else len(log)])
+            d = json.loads(log[start:stop])
             url = str(d.get("prUrl") or "")
             if d.get("type") == "pr-link" and re.fullmatch(r"https://[\w.-]+/[\w.-]+/[\w.-]+/pull/\d+", url):
-                return url
+                last[url] = at  # a link seen before keeps its place
         except (ValueError, AttributeError):
             pass
-        end = start
-    return None
+        at = log.find(mark, stop)
+    recent = sorted(last, key=last.get)[-PRS:]
+    return [u for u in last if u in recent], recent[-1] if recent else None
 
 
 # How far along the request is. Unlike the activity, which changes with every tool, this only moves for a reason.
@@ -279,7 +282,7 @@ def update(s, ev, now):
         s["effort"], s["effortT"] = level, now
     if not ev.get("agent_id") and (ev.get("transcript_path") and now - s.get("ctxT", 0) > 20_000 or ev.get("hook_event_name") == "Stop"):
         s["ctx"], s["ctxT"] = context(ev.get("transcript_path")) or s.get("ctx"), now
-        s["pr"] = linked_pr(ev.get("transcript_path"))
+        s["prs"], s["pr"] = linked_prs(ev.get("transcript_path"))
     return s
 
 

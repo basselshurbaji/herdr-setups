@@ -9,8 +9,11 @@ const EVERY = 20000;
 const ago = (ms) => { const m = Math.floor(ms / 6e4); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
 const gh = async (query, vars) => { const r = await exec("gh", ["api", "graphql", "-f", query, ...Object.entries(vars).flatMap(([k, x]) => ["-f", `${k}=${x}`])], { timeout: 20000 }); if (r.code !== 0) throw new Error(/auth|login/i.test(r.stderr) ? "GitHub needs a sign-in: run gh auth login." : "GitHub didn't accept that."); return r.stdout; };
 
-/** { url, number, open } of the PR of the agent you're on. The café finds it out and shares it. */
-export const linked = (v) => shared("coffee-bar.threads")?.[v.pane()?.terminal] ?? null;
+/** { main, list: [{ url, repo, number, open }] }: the PRs of the agent you're on, and the link of the one it's on now. The café finds them out and shares them. */
+const linked = (v) => shared("coffee-bar.threads")?.[v.pane()?.terminal] ?? null;
+
+/** How many review comments are unresolved on all of them. */
+export const unresolved = (v) => (linked(v)?.list ?? []).reduce((n, x) => n + x.open, 0);
 
 /** { text, branch, dirty, ahead }: the request for a pull request, when there's work for one. From the café too. */
 const offered = (v) => shared("coffee-bar.offers")?.[v.pane()?.terminal] ?? null;
@@ -23,8 +26,17 @@ export function init(v, cx) {
   v.extra = InputState.new({ placeholder: "Add a note for the agent (optional)" }); v.extra.on("submit", (_e, cx) => hand(v, cx));
 }
 
+/** The PR to show. It stays the same while you look, also when the agent goes on to another one; after you were away it's the one the agent is on, unless you had begun something. */
+function which(v, who) {
+  const has = linked(v), now = Date.now(), ask = shared("coffee-bar.pr-pick"), begun = v.ticked.size > 0 || !!v.reply.value().trim() || !!v.word.value().trim();
+  if (who !== v.who || (now - (v.seen ?? 0) > 2000 && !begun)) v.hold = null;
+  v.seen = now;
+  if (ask?.terminal === who && ask.at !== v.askAt && now - ask.at < 5000) { v.askAt = ask.at; if (typeof ask.url === "string") v.hold = ask.url; } // from a ticket's "3 comments"
+  return (v.hold = has?.list?.length ? v.hold ?? has.main : null);
+}
+
 export function tick(v, cx) {
-  const url = linked(v)?.url ?? null, who = v.pane()?.terminal ?? null, offer = JSON.stringify(offered(v));
+  const who = v.pane()?.terminal ?? null, url = which(v, who), offer = JSON.stringify([offered(v), linked(v)]);
   if (who !== v.who) { v.who = who; v.note = ""; v.bad = false; v.more.set_value(""); cx.notify(); }
   if (offer !== v.offer) { v.offer = offer; cx.notify(); }
   if (url !== v.url) { v.url = url; v.pr = null; v.ticked.clear(); v.undo = []; v.pickd = null; v.reply.set_value(""); v.word.set_value(""); v.part = "about"; v.note = ""; v.error = ""; v.at = 0; cx.notify(); }
@@ -41,7 +53,7 @@ async function load(v) {
     v.pr = pr; v.error = ""; const ids = new Set(pr.list.map((x) => x.id));
     for (const id of v.ticked) if (!ids.has(id)) v.ticked.delete(id);
     if (!ids.has(v.pickd)) choose(v, pr.list[0]?.id ?? null);
-    const all = shared("coffee-bar.threads") ?? {}, next = Object.fromEntries(Object.entries(all).map(([k, x]) => [k, x.url === url ? { ...x, open: pr.list.length } : x]));
+    const all = shared("coffee-bar.threads") ?? {}, next = Object.fromEntries(Object.entries(all).map(([k, x]) => [k, { ...x, list: (x.list ?? []).map((y) => (y.url === url ? { ...y, open: pr.list.length } : y)) }]));
     if (JSON.stringify(next) !== JSON.stringify(all)) setShared("coffee-bar.threads", next);
   } catch (e) { if (v.url === url) v.error = e?.message || "Couldn't ask GitHub."; }
   if (v.url === url) v.at = Date.now();
@@ -117,7 +129,19 @@ function bubble(c, t, rich) {
       .children(rich ? [] : c.text.split("\n").map((l) => div().w_full().min_h(19).text_size(13).text_color(t.foreground).child(l || "\u00a0"))));
 }
 
+/** With several PRs, a row to choose one, each with the number of its unresolved comments. */
+function choice(v, t) {
+  const list = linked(v)?.list ?? []; if (list.length < 2) return null;
+  return h_flex().w_full().flex_none().flex_wrap().px(10).py(7).gap(6).items_center().border_b(1).border_color(t.border).children(list.map((x) => { const on = x.url === v.url;
+    return h_flex().id("pr-" + x.url).h(24).px(9).gap(6).items_center().flex_none().rounded(6).border(1).border_color(on ? t.accent : t.border).text_size(12).text_color(on ? t.foreground : t.muted).cursor_pointer().tooltip(x.open ? `${x.open} unresolved` : "No unresolved review comments").hover((s) => s.bg(t.hover)).on_click((_e, cx) => { v.hold = x.url; tick(v, cx); })
+      .child(div().child(`${x.repo} #${x.number}`)).when(x.open > 0, (el) => el.child(div().text_color(t.accent).child(String(x.open)))); }));
+}
 export function body(v, t, W) {
+  const row = choice(v, t), rest = page(v, t, W);
+  return row ? v_flex().w_full().flex_1().min_h(0).child(row).child(rest) : rest;
+}
+
+function page(v, t, W) {
   const list = v.pr?.list ?? [], sent = shared("coffee-bar.sent"), x = list.find((y) => y.id === v.pickd), some = picked(v), n = some.length, name = v.called();
   const empty = !v.url ? (!v.pane()?.program?.agent ? "There's no agent in this tab." : "No pull request yet, and no work to open one for. Once there is one, its review comments show here.") : v.error || (!v.pr ? "Asking GitHub…" : !list.length ? "No unresolved review comments." : "");
   const field = (state) => Input.new(state).h(30).px(10).rounded(7).border(1).border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground);

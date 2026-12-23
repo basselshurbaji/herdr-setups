@@ -143,11 +143,15 @@ class T(unittest.TestCase):
             p = pathlib.Path(d, "x.jsonl"); u = lambda n, side: json.dumps(dict(isSidechain=side, message=dict(usage=dict(input_tokens=n, cache_read_input_tokens=5))))
             p.write_text("\n".join([u(10, False), u(99, True), "{broken"])); self.assertEqual(hook.context(str(p)), 15)
             self.assertIsNone(hook.context("/none"))
-    def test_the_sessions_own_pr(self):
+    def test_the_sessions_own_prs(self):
         with tempfile.TemporaryDirectory() as d:
-            p = pathlib.Path(d, "x.jsonl"); link = lambda n: '{"type":"pr-link","prNumber":%d,"prUrl":"https://github.com/o/r/pull/%d"}' % (n, n)
-            p.write_text("\n".join([link(1), link(2), json.dumps(dict(type="user", text=link(9))), '{"type":"pr-link","prUrl":"--web"}', '{"type":"pr-link",bro'])); self.assertEqual(hook.linked_pr(str(p)), "https://github.com/o/r/pull/2")
-            p.write_text("{}\n"); self.assertIsNone(hook.linked_pr(str(p))); self.assertIsNone(hook.linked_pr(None))
+            p = pathlib.Path(d, "x.jsonl"); url = "https://github.com/o/r/pull/%d"; link = lambda n: '{"type":"pr-link","prNumber":%d,"prUrl":"%s"}' % (n, url % n)
+            of = lambda *l: (p.write_text("\n".join(l)), hook.linked_prs(str(p)))[1]
+            self.assertEqual(of(link(1), link(2), json.dumps(dict(type="user", text=link(9))), '{"type":"pr-link","prUrl":"--web"}', '{"type":"pr-link",bro'), ([url % 1, url % 2], url % 2))
+            self.assertEqual(of(link(1), link(2), link(1)), ([url % 1, url % 2], url % 1))  # back on the first: the order stays
+            many = of(*(link(n) for n in range(1, 21)), link(1)); self.assertEqual((len(many[0]), many[0][0], many[0][1], many[1]), (hook.PRS, url % 1, url % 10, url % 1))
+            self.assertEqual(of("{}"), ([], None)); self.assertEqual(hook.linked_prs(None), ([], None))
+            of(link(1), link(2)); s = play(dict(hook_event_name="Stop", transcript_path=str(p))); self.assertEqual((s["prs"], s["pr"]), ([url % 1, url % 2], url % 2))
     def test_process(self):
         with tempfile.TemporaryDirectory() as d:
             def go(ev, term="t9"):

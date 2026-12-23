@@ -5,12 +5,12 @@ import { ROOM, CELL, POSES, ACT, OFF, SPOTS, STATIONS, wanted, settle, post, sea
 import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS } from "./walk.js";
 import { HOBBIES, hobbyOf } from "./hobbies.js";
 import { hire, assist, release, repoName, folderName } from "./names.js";
-import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, AT_API } from "./facts.js";
+import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, finished, sortPrs, called, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting, effortOn } from "./screen.js";
 import { told, glimpse, levelOf, shownEffort, choose, openPicks, lift, wordFor, ULTRA, HEAD } from "./effort.js";
 import { hat, badge } from "./effort-art.js";
-import { TRACKERS, findTask, taskSays, request, unshared, wantsPr } from "./trackers.js";
+import { TRACKERS, findTask, taskSays, request, unshared, wantsPr, besides } from "./trackers.js";
 import { demoAgents } from "./demo.js";
 
 const ART = "mods/coffee-bar/art/";
@@ -23,7 +23,7 @@ const URGENT = { blocked: 0, done: 1, working: 2, idle: 3 };
 const BYE = { beam: 80, launch: 260, rise: 520, off: 1000, end: 1400 }; // going home, in ms: the light comes down, they shoot up through it (`launch` after the light starts), it goes out, all done
 const INK = "#1d1512";
 const HEEL = 350; // ms after which a helper goes after its barista, and the next one after that
-const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3, cut: 1500, effort: 900 }; // how often to ask again
+const EVERY = { repo: 300e3, git: 15e3, pr: 90e3, past: 3600e3, open: 30e3, task: 180e3, settings: 10e3, deploy: 300e3, prs: 300e3, question: 3e3, ps: 5e3, cut: 1500, effort: 900 }; // how often to ask again
 
 export default class CoffeeBar extends View {
   init(_props, cx) {
@@ -48,6 +48,7 @@ export default class CoffeeBar extends View {
     this.seen = {};      // terminal -> when it last had an agent (ms)
     this.known = {};     // "git:machine:folder" and the like -> { value, at }
     this.asking = new Set();
+    this.counted = {};   // PR link -> when GitHub gave the number of comments we told last
     this.born = Date.now();
     if (checking()) return;
     // After an update the old copy still gets one command. It passes that on to the new copy and stops.
@@ -162,16 +163,17 @@ export default class CoffeeBar extends View {
       const r = await exec("gh", ["api", "graphql", "-f", "query=query($q:String!){search(query:$q,type:ISSUE,first:1){issueCount}}", "-f", `q=is:pr is:open archived:false review-requested:@me${less}`], { timeout: 20000 });
       return r.code === 0 ? JSON.parse(r.stdout).data.search.issueCount : undefined;
     });
-    const linked = [...new Set(agents().map((a) => this.act(a)?.pr).filter(Boolean))], deploys = linked.map((url) => this.ask("deploy:" + url, EVERY.deploy, async () => {
+    // A finished PR is asked about rarely, and only for its state.
+    const linked = [...new Set(agents().flatMap((a) => this.links(a)))], state = (url) => this.known["pr:" + url]?.value, live = linked.filter((url) => state(url) && !finished(state(url))), deploys = live.map((url) => this.ask("deploy:" + url, EVERY.deploy, async () => {
       const r = await exec("gh", ["api", "graphql", "-f", DEPLOYS, "-f", `url=${url}`], { timeout: 20000 });
       return r.code === 0 ? deployed(r.stdout) : undefined;
     }));
     const me = linked.length ? this.ask("me", 864e5, async () => { const r = await exec("gh", ["api", "user", "-q", ".login"], { timeout: 20000 }); return r.code === 0 ? r.stdout.trim() : undefined; }) : null;
-    const prs = agents().map((a) => this.act(a)?.pr).filter(Boolean).map((url) => this.ask("pr:" + url, EVERY.pr, async () => {
+    const prs = linked.map((url) => this.ask("pr:" + url, finished(state(url)) ? EVERY.past : EVERY.pr, async () => {
       const r = await exec("gh", ["pr", "view", url, "--json", PR_FIELDS], { timeout: 20000 });
       await me; return r.code === 0 ? prFacts(JSON.parse(r.stdout), this.known.me?.value) : undefined;
     }));
-    const talks = linked.map((url) => this.ask("open:" + url, EVERY.open, async () => { const r = await exec("gh", ["api", "graphql", "-f", OPEN, "-f", `url=${url}`], { timeout: 20000 }); return r.code === 0 ? unresolved(r.stdout) : undefined; }));
+    const talks = live.map((url) => this.ask("open:" + url, EVERY.open, async () => { const r = await exec("gh", ["api", "graphql", "-f", OPEN, "-f", `url=${url}`], { timeout: 20000 }); return r.code === 0 ? unresolved(r.stdout) : undefined; }));
     Promise.all(talks).then(() => this.tell());
     const links = new Map(agents().map((a) => this.facts(a).task).filter((x) => ["asana", "github"].includes(x?.kind)).map((x) => [x.url, x]));
     const tasks = [...links.values()].map((x) => this.ask("task:" + x.url, EVERY.task, () => (x.kind === "asana" ? this.asana(x.id) : this.issue(x.url))));
@@ -190,18 +192,20 @@ export default class CoffeeBar extends View {
   /** Shares, for each agent with work a pull request could be opened for, the request to send it. coffee-bar-work shows it. */
   offer() {
     const all = Object.fromEntries(agents().flatMap((a) => {
-      const { git, pr, task } = this.facts(a); if (!wantsPr(git, pr, this.act(a)?.pr)) return [];
-      const text = request("pr", { tracker: this.tracker, task }, this.own.ask) + (pr ? ` The earlier one, ${pr.url}, is ${pr.state.toLowerCase()}, so this is a new one.` : "");
+      const facts = this.facts(a), { git, task } = facts, repo = this.known["origin:" + this.where(a).key]?.value ?? ""; if (!wantsPr(git, this.pulled(a), repo)) return [];
+      const text = request("pr", { tracker: this.tracker, task }, this.own.ask) + besides(facts, repo);
       return [[a.address, { text, branch: git.branch, dirty: git.dirty, ahead: git.ahead }]];
     }));
     if (JSON.stringify(all) !== JSON.stringify(shared("coffee-bar.offers") ?? {})) setShared("coffee-bar.offers", all);
   }
 
-  /** Shares each agent's PR and its unresolved comments with coffee-bar-work. That one changes the number itself on resolving, so only a newer answer from GitHub is told. */
+  /** Shares each agent's PRs and their unresolved comments with coffee-bar-work. That one changes a number itself on resolving, so only a newer answer from GitHub replaces it. */
   tell() {
-    const all = Object.fromEntries(agents().map((a) => [a.address, this.act(a)?.pr]).filter(([, url]) => url && this.known["open:" + url]?.value !== undefined).map(([id, url]) => [id, { url, open: this.known["open:" + url].value }])), news = JSON.stringify(Object.entries(all).map(([id, x]) => [id, x.url, this.known["open:" + x.url].at]));
-    if (news === this.told) return;
-    this.told = news; if (JSON.stringify(all) !== JSON.stringify(shared("coffee-bar.threads"))) setShared("coffee-bar.threads", all);
+    const was = shared("coffee-bar.threads") ?? {}, told = Object.fromEntries(Object.values(was).flatMap((x) => x.list ?? []).map((x) => [x.url, x.open]));
+    const count = (p) => { const k = this.known["open:" + p.link]; return finished(p) || k?.value === undefined ? 0 : this.counted[p.link] === k.at ? told[p.link] ?? k.value : k.value; };
+    const all = Object.fromEntries(agents().map((a) => [a.address, sortPrs(this.pulled(a), this.act(a)?.pr)]).filter(([, x]) => x.pr).map(([id, { pr, prs }]) => [id, { main: pr.link, list: prs.map((p) => ({ url: p.link, repo: p.repo, number: p.number, open: count(p) })) }]));
+    for (const { list } of Object.values(all)) for (const { url } of list) this.counted[url] = this.known["open:" + url]?.at;
+    if (JSON.stringify(all) !== JSON.stringify(was)) setShared("coffee-bar.threads", all);
   }
 
   /** Which agents on this computer have a browser open. */
@@ -270,13 +274,19 @@ export default class CoffeeBar extends View {
 
   facts(a) {
     const cost = this.spent(a), costWarn = Number(this.own.costWarn) || 0;
-    if (a.demo) return { ...a.facts, cost, costWarn };
-    const { key } = this.where(a), get = (k) => this.known[k]?.value ?? null, git = get("git:" + key);
-    const act = this.act(a), found = act?.pr ? get("pr:" + act.pr) : null, pr = found && { ...found, open: found.state === "MERGED" || found.state === "CLOSED" ? 0 : shared("coffee-bar.threads")?.[a.address]?.open ?? 0 }, link = act?.task || act?.asana ? findTask(act.task ?? `https://app.asana.com/0/0/${act.asana}`) : findTask(pr?.body, this.tracker);
+    if (a.demo) return { ...a.facts, ...sortPrs(a.facts.prs ?? []), cost, costWarn };
+    const { key } = this.where(a), get = (k) => this.known[k]?.value ?? null, git = get("git:" + key), act = this.act(a), told = shared("coffee-bar.threads")?.[a.address]?.list ?? [];
+    const { pr, prs, past } = sortPrs(this.pulled(a).map((p) => ({ ...p, open: finished(p) ? 0 : told.find((x) => x.url === p.link)?.open ?? 0 })), act?.pr);
+    const link = act?.task || act?.asana ? findTask(act.task ?? `https://app.asana.com/0/0/${act.asana}`) : [pr, ...prs, ...past].reduce((hit, p) => hit ?? findTask(p?.body, this.tracker), null);
     const task = link && { ...link, name: TRACKERS[link.kind].name, says: taskSays(link, get("task:" + link.url)) };
-    const preview = pr?.state === "MERGED" || pr?.state === "CLOSED" ? null : pr ? previewUrl(this.own.previews, repoOf(pr.url), pr.branch) ?? get("deploy:" + act.pr) : null;
-    return { git, pr, task, context: act?.ctx, preview, cost, costWarn };
+    const previews = prs.filter((p) => !finished(p)).map((p) => ({ repo: p.repo, branch: p.branch, url: previewUrl(this.own.previews, repoOf(p.url), p.branch) ?? get("deploy:" + p.link) })).filter((p) => p.url);
+    return { git, pr, prs, past, task, context: act?.ctx, previews, cost, costWarn };
   }
+
+  /** The links of the PRs a session worked on. A hook from before there could be several knows only the last. */
+  links(a) { const act = this.act(a); return act?.prs ?? [act?.pr].filter(Boolean); }
+  /** The same with what GitHub says about them, as far as it has answered. */
+  pulled(a) { return this.links(a).map((link) => ({ ...this.known["pr:" + link]?.value, link })); }
 
   /** "session name" and "repo", or the folder outside a repo. */
   label(a) {
@@ -305,7 +315,7 @@ export default class CoffeeBar extends View {
   /** Off-duty agents that could be closed. */
   home() {
     return this.list().flatMap((a) => {
-      const { pr, git } = this.facts(a), why = homeward(a, pr, Date.now(), this.own.tidyAfterHours);
+      const { git } = this.facts(a), why = homeward(a, this.pulled(a), Date.now(), this.own.tidyAfterHours);
       return why ? [{ id: a.address, name: this.name(a), label: Object.values(this.label(a)).filter(Boolean).join(" - "), why, note: git?.dirty ? `${git.dirty} uncommitted` : git?.ahead ? `${git.ahead} to push` : "" }] : [];
     });
   }
@@ -560,18 +570,18 @@ export default class CoffeeBar extends View {
     if (a.demo) return a.act?.missing ?? [];
     const { git, pr, task } = this.facts(a), act = this.act(a), out = [];
     if (sure && !act) return out;
-    if (!pr && !act?.pr && unshared(git)) out.push({ what: "pr", label: "Open PR" });
+    if (!this.links(a).length && unshared(git)) out.push({ what: "pr", label: "Open PR" });
     if (!task && this.tracker && (git || pr)) out.push({ what: "task", label: TRACKERS[this.tracker].one });
     return out;
   }
   /** Opens the reply box with the request written, to send or change. */
-  request(a, what) { if (a.demo) return; const { pr, task } = this.facts(a); this.reply(a, request(what, { tracker: this.tracker, pr, task }, this.own.ask)); }
+  request(a, what) { if (a.demo) return; const { prs, task } = this.facts(a); this.reply(a, request(what, { tracker: this.tracker, prs, task }, this.own.ask)); }
 
   chips(a, t) {
     const all = chips(this.facts(a)), more = this.shown[a.address].pose === "rest" ? [] : this.missing(a, true);
     return all.length || more.length ? h_flex().w_full().flex_wrap().gap(5).children(all.map((c) => h_flex().id(`k-${c.id}-${a.address}`).px(7).py(2).gap(5).items_center().rounded(5).bg(t.raised).text_size(11)
       .when(!!c.label, (el) => el.child(div().text_color(t.foreground).child(c.label))).child(div().text_color(c.color).child(c.text)).when(!!c.tip, (el) => el.tooltip(c.tip))
-      .when(!!c.view && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); run("agent.focus", { terminal: a.address }); run("coffee-bar-work.to-threads"); }))
+      .when(!!c.view && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); setShared("coffee-bar.pr-pick", { terminal: a.address, url: c.view, at: Date.now() }); run("agent.focus", { terminal: a.address }); run("coffee-bar-work.to-threads"); }))
       .when(!!c.url && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_click((_e, cx) => { cx.stop_propagation(); this.open(c.url); }))))
       .children(more.map(({ what, label }) => h_flex().id(`m-${what}-${a.address}`).px(7).py(1).gap(4).items_center().rounded(5).border(1).border_color(t.input).text_size(11).text_color(t.muted).cursor_pointer().tooltip(`Ask ${this.name(a)} for it`)
         .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.request(a, what); }).child(div().child("+")).child(div().child(label)))) : null;
@@ -581,16 +591,20 @@ export default class CoffeeBar extends View {
 
   /** What the three dots offer. Each command arrives in obey(). */
   actions(a) {
-    const { pr, preview, git } = this.facts(a), id = a.address, branch = preview ? pr.branch : git?.branch, page = preview ?? (a.demo ? null : previewUrl(this.own.previews, this.known["origin:" + this.where(a).key]?.value, branch));
+    const { prs, previews = [], git } = this.facts(a), id = a.address, many = prs.length > 1, page = previews.length || a.demo ? null : previewUrl(this.own.previews, this.known["origin:" + this.where(a).key]?.value, git?.branch);
     const b = this.browser(a), shown = this.reachable(b);
-    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...(pr ? [{ label: `Open PR #${pr.number}`, icon: "pr", command: `coffee-bar.open:${pr.url}` }] : []),
+    return [{ label: "Reply", icon: "reply", command: `coffee-bar.reply:${id}` }, ...(shown ? [{ label: `Show ${b.name}`, icon: "browser", command: `coffee-bar.front:${id}` }] : []), ...prs.map((p) => ({ label: `Open ${many ? called(p) : `PR #${p.number}`}`, icon: "pr", command: `coffee-bar.open:${p.url}` })),
+      ...previews.map((p) => ({ label: `Preview ${many ? p.repo : p.branch}`, icon: "preview", command: `coffee-bar.open:${p.url}` })),
       // Without a PR it's the branch the folder is on, which may be another session's: so it is named.
-      ...(page ? [{ label: branch ? `Preview ${branch}` : "Open preview", icon: "preview", command: `coffee-bar.open:${page}` }] : []), ...this.missing(a).map(({ what, label }) => ({ label: `Ask for ${what === "pr" ? "a PR" : TRACKERS[this.tracker].a}`, icon: what === "pr" ? "pr" : "task", command: `coffee-bar.ask-${what}:${id}` })), { label: "Go home", icon: "leave", command: `coffee-bar.leave:${id}` }];
+      ...(page ? [{ label: `Preview ${git.branch}`, icon: "preview", command: `coffee-bar.open:${page}` }] : []), ...this.missing(a).map(({ what, label }) => ({ label: `Ask for ${what === "pr" ? "a PR" : TRACKERS[this.tracker].a}`, icon: what === "pr" ? "pr" : "task", command: `coffee-bar.ask-${what}:${id}` })), { label: "Go home", icon: "leave", command: `coffee-bar.leave:${id}` }];
   }
 
   menu(a) { openOverlay({ mod: "coffee-bar-menu", kind: "popup", width: 210, props: { items: this.actions(a) } }); }
   reply(a, text) { if (!a.demo) openOverlay({ mod: "coffee-bar-reply", kind: "dialog", width: 640, height: 560, props: { terminal: a.address, title: `${this.name(a)}: ${this.label(a).session}`, quick: this.own.quickReplies, text } }); }
-  pulls() { openOverlay({ mod: "coffee-bar-prs", kind: "dialog", width: 760, height: 640, props: { agents: Object.fromEntries(agents().map((a) => [this.act(a)?.pr, a.address]).filter(([url]) => url)) } }); }
+  pulls() {
+    const on = (of) => agents().flatMap((a) => of(a).filter(Boolean).map((url) => [url, a.address])); // whoever worked on it last goes before whoever once did
+    openOverlay({ mod: "coffee-bar-prs", kind: "dialog", width: 760, height: 640, props: { agents: Object.fromEntries([...on((a) => this.links(a)), ...on((a) => [this.act(a)?.pr])]) } });
+  }
   /** The made-up shift, on or off. Hidden: herdr-app do coffee-bar.demo, for pictures and for trying things out. */
   shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.places = {}; this.spots = {}; this.stands = {}; this.walks = {}; cx.notify(); }
   /** To whoever has waited longest; again for the one after. */

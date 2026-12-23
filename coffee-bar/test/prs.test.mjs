@@ -1,6 +1,6 @@
 import test from "node:test"; import assert from "node:assert/strict";
 import { request, answer, says, slug, folders, fill, tabName, START, offer, sift, tally, short } from "../mods/coffee-bar-prs/prs.js";
-import { previewUrl, repoOf, deployed, homeward } from "../mods/coffee-bar/facts.js";
+import { previewUrl, repoOf, deployed, homeward, sortPrs, chips, prFacts } from "../mods/coffee-bar/facts.js";
 test("hidden repos and owners stay out, odd values are dropped", () => { const q = request(["a/b", "c", "x y"]).join(" "); assert.match(q, /-repo:a\/b -org:c review-requested/); assert.doesNotMatch(q, /x y/); });
 test("reads GitHub's answer", () => { const n = { number: 1, url: "https://github.com/a/b/pull/1", title: "T", isDraft: false, updatedAt: "2026-01-01T00:00:00Z", mergeable: "MERGEABLE", reviewDecision: null, author: null, repository: { nameWithOwner: "a/b" }, commits: { nodes: [] } };
   const a = answer(JSON.stringify({ data: { review: { issueCount: 60, nodes: [n, {}] }, mine: { issueCount: 0, nodes: [] } } })); assert.deepEqual(a.counts, [60, 0]); assert.equal(a.review.length, 1); assert.equal(says(a.review[0])[0], "needs review"); });
@@ -12,8 +12,8 @@ test("resume, move, go to or start", () => { const s = { title: "Fix login" }, l
 test("previews", () => { const m = { "A/b": "https://x.dev/?ref={branch}&s={slug}" }; assert.equal(previewUrl(m, "a/b", "Fix/one"), "https://x.dev/?ref=Fix%2Fone&s=fix-one"); for (const b of ["main", "", "(detached)"]) assert.equal(previewUrl(m, "a/b", b), null); assert.equal(previewUrl({ "a/b": "file:///x" }, "a/b", "z"), null); assert.equal(previewUrl(m, "", "z"), null);
   const d = (...s) => JSON.stringify({ data: { resource: { commits: { nodes: [{ commit: { deployments: { nodes: s.map((latestStatus) => ({ latestStatus })) } } }] } } } });
   assert.equal(deployed(d({ state: "SUCCESS", environmentUrl: "https://a" }, { state: "FAILURE", environmentUrl: "https://b" }, null)), "https://a"); assert.equal(deployed(d()), null); });
-test("who could go home", () => { const now = 1e10, a = { status: "idle", since: now - 25 * 36e5 }; assert.equal(homeward(a, null, now), "idle 25h"); assert.equal(homeward({ ...a, since: now - 36e5 }, { state: "MERGED" }, now), "PR merged");
-  for (const x of [{ ...a, pinned: true }, { ...a, focused: true }, { ...a, status: "done" }, { ...a, since: now - 6e4 }, { ...a, since: null }]) assert.equal(homeward(x, { state: "MERGED" }, now), null); });
+test("who could go home", () => { const now = 1e10, a = { status: "idle", since: now - 25 * 36e5 }; assert.equal(homeward(a, [], now), "idle 25h"); assert.equal(homeward({ ...a, since: now - 36e5 }, [{ state: "MERGED" }], now), "PR merged");
+  for (const x of [{ ...a, pinned: true }, { ...a, focused: true }, { ...a, status: "done" }, { ...a, since: now - 6e4 }, { ...a, since: null }]) assert.equal(homeward(x, [{ state: "MERGED" }], now), null); });
 
 const list = [{ title: "Fix login", repo: "a/web", number: 12, author: "sam", conflict: true }, { title: "Add login page", repo: "a/web", number: 13, author: "kim" }, { title: "Tidy", repo: "a/api", number: 9, author: "sam", draft: true, checks: "FAILURE" }], ids = (f) => sift(list, f).map((p) => p.number);
 test("filters combine", () => { assert.deepEqual(ids(), [12, 13, 9]); assert.deepEqual(ids({ repo: "a/web", author: "sam" }), [12]); assert.deepEqual(ids({ text: "LOGIN  web" }), [12, 13]); assert.deepEqual(ids({ text: "#13" }), [13]); assert.deepEqual(ids({ text: "conflicts" }), [12]); assert.deepEqual(ids({ text: "draft" }), [9]); assert.deepEqual(ids({ text: "login", author: "kim" }), [13]); });
@@ -22,3 +22,13 @@ test("owners only when needed", () => { assert.equal(short("a/web", ["a/web", "a
 test("approved only by you, or on your own", () => { const n = { number: 1, url: "u", title: "T", mergeable: "MERGEABLE", reviewDecision: "APPROVED", repository: { nameWithOwner: "a/b" }, commits: { nodes: [] } }, l = (...x) => ({ issueCount: 1, nodes: x.map((y) => ({ ...n, ...y })) });
   const a = answer(JSON.stringify({ data: { review: l({}, { viewerLatestReview: { state: "COMMENTED" } }, { viewerLatestReview: { state: "APPROVED" } }), mine: l({ viewerDidAuthor: true }) } }));
   assert.deepEqual(a.review.map((p) => says(p)[0]), ["needs review", "needs review", "approved"]); assert.equal(says(a.mine[0])[0], "approved"); });
+test("home only once every PR is finished", () => { const now = 1e10, a = { status: "idle", since: now - 36e5 }, M = { state: "MERGED" }, C = { state: "CLOSED" };
+  for (const [prs, want] of [[[M, M], "PRs merged"], [[M, C], "PRs finished"], [[M, { state: "OPEN" }], null], [[M, { link: "not answered yet" }], null]]) assert.equal(homeward(a, prs, now), want); });
+const several = (...states) => states.map((state, i) => ({ link: "L" + i, state, number: i, repo: "r" + i }));
+test("which PRs a ticket shows", () => { const of = (all, last) => { const { pr, prs, past } = sortPrs(all, last); return [pr?.link, prs.map((p) => p.link).join(), past.map((p) => p.link).join()]; };
+  assert.deepEqual(of(several("OPEN", "MERGED", "DRAFT"), "L0"), ["L0", "L0,L2", "L1"]); // in their own order, whichever it's on
+  assert.deepEqual(of(several("OPEN", "MERGED", "DRAFT"), "L1"), ["L2", "L0,L2", "L1"]); // on a finished one: an open one goes first
+  assert.deepEqual(of(several("MERGED", "CLOSED"), "L0"), ["L0", "L0", "L1"]); assert.deepEqual(of(several("OPEN", undefined), "L1"), ["L0", "L0", ""]); assert.deepEqual(of([], undefined), [undefined, "", ""]); });
+test("several PRs are told apart by repo", () => { const p = (repo, number, more) => ({ ...prFacts({ number, url: `https://github.com/acme/${repo}/pull/${number}`, state: "OPEN" }), link: repo, ...more }), a = p("Koussa", 1, { open: 2 }), b = p("anghamna", 2, { open: 1 }), text = (f) => chips(f).map((c) => `${c.label} ${c.text}`.trim());
+  assert.deepEqual(text({ prs: [a] }), ["PR #1 open", "2 comments"]); assert.deepEqual(text({ prs: [a, b], past: [p("x", 3, { state: "MERGED" })] }), ["Koussa #1 open", "2 comments", "anghamna #2 open", "1 comment", "+1 merged"]);
+  const all = chips({ prs: [a, b], previews: [{ repo: "Koussa", url: "u" }] }); assert.equal(new Set(all.map((c) => c.id)).size, all.length); assert.deepEqual(all.filter((c) => c.view).map((c) => c.view), ["Koussa", "anghamna"]); assert.equal(all.at(-1).label, "Koussa"); });

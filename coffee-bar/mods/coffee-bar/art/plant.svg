@@ -9,15 +9,15 @@
 <radialGradient id="feed"><stop offset="0" stop-color="#596f94" stop-opacity=".45"/><stop offset="1" stop-color="#596f94" stop-opacity="0"/></radialGradient>
 <linearGradient id="round"><stop offset="0" stop-color="#8b8b94" stop-opacity=".1"/><stop offset=".28" stop-color="#8b8b94" stop-opacity=".3"/><stop offset=".55" stop-color="#0b0b14" stop-opacity="0"/><stop offset="1" stop-color="#0b0b14" stop-opacity=".34"/></linearGradient>
 <linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b8b94" stop-opacity=".16"/><stop offset=".5" stop-color="#8b8b94" stop-opacity="0"/><stop offset="1" stop-color="#0b0b14" stop-opacity=".2"/></linearGradient>
-</defs><ellipse cx="124" cy="110.3" rx="6" ry="2.8" fill="#291b1d" opacity=".18"/>
-<ellipse cx="119" cy="94.8" rx="2.1" ry="5" fill="#435b4d" transform="rotate(-50 119 94.8)"/>
-<ellipse cx="129" cy="94.8" rx="2.1" ry="5" fill="#435b4d" transform="rotate(50 129 94.8)"/>
-<ellipse cx="121" cy="89.8" rx="2.1" ry="5" fill="#435b4d" transform="rotate(-22 121 89.8)"/>
-<ellipse cx="127.4" cy="89.8" rx="2.1" ry="5" fill="#435b4d" transform="rotate(24 127.4 89.8)"/>
-<ellipse cx="124" cy="87.8" rx="2.1" ry="5" fill="#4e6656" transform="rotate(0 124 87.8)"/>
-<ellipse cx="118" cy="98.8" rx="2.1" ry="5" fill="#4e6656" transform="rotate(-75 118 98.8)"/>
-<ellipse cx="130" cy="98.8" rx="2.1" ry="5" fill="#4e6656" transform="rotate(75 130 98.8)"/>
-<path d="M119.4 101.8L120.6 109.8Q124 111.8 127.4 109.8L128.6 101.8Z" fill="#703431" />
-<path d="M119.4 101.8L120.6 109.8Q124 111.8 127.4 109.8L128.6 101.8Z" fill="url(#round)" />
-<ellipse cx="124" cy="101.8" rx="4.8" ry="2.2" fill="#7f4844" />
-<ellipse cx="124" cy="101.8" rx="3.8" ry="1.6" fill="#302123" /></svg>
+</defs><ellipse cx="85" cy="129.8" rx="6" ry="2.8" fill="#291b1d" opacity=".18"/>
+<ellipse cx="80" cy="114.3" rx="2.1" ry="5" fill="#435b4d" transform="rotate(-50 80 114.3)"/>
+<ellipse cx="90" cy="114.3" rx="2.1" ry="5" fill="#435b4d" transform="rotate(50 90 114.3)"/>
+<ellipse cx="82" cy="109.3" rx="2.1" ry="5" fill="#435b4d" transform="rotate(-22 82 109.3)"/>
+<ellipse cx="88.4" cy="109.3" rx="2.1" ry="5" fill="#435b4d" transform="rotate(24 88.4 109.3)"/>
+<ellipse cx="85" cy="107.3" rx="2.1" ry="5" fill="#4e6656" transform="rotate(0 85 107.3)"/>
+<ellipse cx="79" cy="118.3" rx="2.1" ry="5" fill="#4e6656" transform="rotate(-75 79 118.3)"/>
+<ellipse cx="91" cy="118.3" rx="2.1" ry="5" fill="#4e6656" transform="rotate(75 91 118.3)"/>
+<path d="M80.4 121.3L81.6 129.3Q85 131.3 88.4 129.3L89.6 121.3Z" fill="#703431" />
+<path d="M80.4 121.3L81.6 129.3Q85 131.3 88.4 129.3L89.6 121.3Z" fill="url(#round)" />
+<ellipse cx="85" cy="121.3" rx="4.8" ry="2.2" fill="#7f4844" />
+<ellipse cx="85" cy="121.3" rx="3.8" ry="1.6" fill="#302123" /></svg>

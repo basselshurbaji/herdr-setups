@@ -3,7 +3,7 @@
 
 A Claude Code hook. Writes one small file per terminal, <state>/<HC_TERMINAL_ID>.json, readable only by you:
 the kind of activity, the name of the file or site in hand, Claude's own one-line description of a command,
-counts, timings, the effort level, which kinds of tools were used, the links of the session's pull requests, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, how far it is, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
+counts, timings, the effort level, the session's id, which kinds of tools were used, the links of the session's pull requests, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, how far it is, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, code, other full paths or commands.
 Outside Herdr it does nothing. No network. Failures are silent, so it can't get in Claude's way.
 """
 import fcntl, glob, json, os, re, sys, time
@@ -278,6 +278,8 @@ def update(s, ev, now):
     change(s, ev, now)
     progress(s, ev, now)
     level = (ev.get("effort") or {}).get("level") if isinstance(ev.get("effort"), dict) else None
+    if not ev.get("agent_id") and ev.get("session_id"):
+        s["session"] = str(ev["session_id"])[:64]
     if not ev.get("agent_id") and level in ("low", "medium", "high", "xhigh", "max"):
         s["effort"], s["effortT"] = level, now
     if not ev.get("agent_id") and (ev.get("transcript_path") and now - s.get("ctxT", 0) > 20_000 or ev.get("hook_event_name") == "Stop"):
@@ -414,7 +416,7 @@ def main():
     os.makedirs(STATE, mode=0o700, exist_ok=True)
     path = os.path.join(STATE, term + ".json")
     if ev.get("hook_event_name") == "SessionEnd":
-        for p in (path, os.path.join(STATE, term + ".cost.json")):
+        for p in (path, os.path.join(STATE, term + ".cost.json"), os.path.join(STATE, term + ".board.json")):
             if os.path.exists(p):
                 os.remove(p)
         return

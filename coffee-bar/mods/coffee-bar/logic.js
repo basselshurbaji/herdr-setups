@@ -1,7 +1,7 @@
 // What a barista does and where they stand. Pure: shared by the mod, the art script and the tests.
 export const ROOM = { n: 10, hw: 12, hh: 6, ox: 124, oy: 54, w: 248, h: 184 };
 export const CELL = { w: 24, h: 32 };
-export const POSES = ["idle", "walk", "order", "weigh", "grind", "brew", "measure", "cup", "dial", "pull", "fail", "knock", "blocked", "done", "rest", "away"]; // "away" is walking with the back to you
+export const POSES = ["idle", "walk", "order", "weigh", "grind", "brew", "measure", "cup", "dial", "pull", "fail", "knock", "blocked", "done", "rest", "away", "chalk"]; // "away" is walking with the back to you, "chalk" writing on the board
 export const LOOKS = [
   { skin: "#f0c09a", hair: "#4a2c1d", shirt: "#fff4dc", apron: "#2f5d50", bun: true },
   { skin: "#c98a5e", hair: "#20161a", shirt: "#e2c391", apron: "#8c3b2a", bun: false },
@@ -18,7 +18,7 @@ export const ACT = {
   brew: { say: "Editing", color: "#e3c27a" }, measure: { say: "Testing", color: "#86bfa3" }, cup: { say: "Reviewing", color: "#d29ab8" },
   dial: { say: "Tuning", color: "#82bcc4" }, pull: { say: "Benchmarking", color: "#82bcc4" }, knock: { say: "Compacting", color: "#b5aba2" },
   fail: { say: "Hit an error", color: "#ff7a5c" }, blocked: { say: "Needs you", color: "#ff6250" }, done: { say: "Ready", color: "#a3c98a" },
-  away: { say: "Walking", color: "#77707c" }, idle: { say: "Idle", color: "#77707c" }, rest: { say: "Asleep", color: "#77707c" },
+  away: { say: "Walking", color: "#77707c" }, chalk: { say: "Writing", color: "#a9d6c6" }, idle: { say: "Idle", color: "#77707c" }, rest: { say: "Asleep", color: "#77707c" },
 };
 export const OFF = ["idle", "rest"];
 /** The counter, left to right: how far along a request is. The hook's phase counts from 1. */
@@ -29,8 +29,8 @@ export const STATIONS = [
 // Floor spots per station, in tiles, the first one right at the counter, the second a step before it. Overflow repeats them a little to the side.
 export const SPOTS = {
   order: [[2.5, 8.3], [2.3, 9.6], [3.6, 9.2]],
-  gather: [[2.5, 5], [2.5, 6.7], [3.6, 6]],
-  build: [[2.9, 2.5], [2.5, 3.8], [3.9, 3.5]],
+  gather: [[2.5, 5], [2.5, 6.7], [3.4, 7]],
+  build: [[2.9, 2.5], [4.1, 2.4], [2.5, 3.8]],
   check: [[5.9, 2.5], [5.2, 3.5], [6.9, 3.6]],
   serve: [[8.7, 2.5], [7.8, 3.3], [9.6, 3.6]],
   lounge: [[6.6, 7.2], [7.2, 6.6], [6.6, 8.3], [8.3, 6.6], [9, 9], [9.3, 7.5], [7.5, 9.3], [7.9, 7.9]], // four on the sofa, the rest on stools

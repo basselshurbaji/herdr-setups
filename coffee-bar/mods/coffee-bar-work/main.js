@@ -1,17 +1,18 @@
-// The agent's files and changes in full, in place of its terminal. Props: { view: "files" | "changes" | "comments" | "helper" } for a view,
+// The agent's files and changes in full, in place of its terminal. Props: { view: "files" | "changes" | "comments" | "helper" | "board" } for a view,
 // { part: "bar" } for the same Claude / Files / Changes switch above the terminals, { part: "sync" } for an invisible copy that is always there: it swaps the terminal and the view, and takes the commands
-// coffee-bar-work.files, .changes, .comments and .terminal, to-comments, to-threads (its review comments) and to-helper (stay there when the tab changes too), and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
+// coffee-bar-work.files, .changes, .comments, .board (everyone's, not only this agent's) and .terminal, to-comments, to-threads (its review comments) and to-helper (stay there when the tab changes too), and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, Editor, EditorState, TextView } from "gpui-base";
 import { spaces, panes, agents, focused, exec, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand, openOverlay, closeOverlay, shared, setShared, layoutOptions } from "herdr";
 import { EMPTY, LINES, numstat, changed, grouped, diffRows, freshRows, tree, above, called, prose, linked } from "./work.js";
 import * as comments from "./comments.js";
 import * as helper from "./helper.js";
+import * as board from "./board.js";
 
 const MARK = { A: "#93b56e", D: "#e2694f", U: "#ff7a5c", M: "#e8b45a" }, SAY = { A: "Added", D: "Deleted", U: "Conflict", M: "Changed" };
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", cjs: "js", toml: "yaml", yml: "yaml", jsonc: "json", svelte: "html", vue: "html", py: "python", rs: "rust", sh: "bash", zsh: "bash", md: "markdown", markdown: "markdown" };
 const GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"]; // reads that write nothing
-const ROW = 28, SPECIAL = { comments, helper };
+const ROW = 28, SPECIAL = { comments, helper, board };
 // Lines added and removed since the last commit. New files count too.
 const SUM = `cd "$(git rev-parse --show-toplevel)" || exit 1; { git --no-optional-locks -c core.fsmonitor=false diff --no-ext-diff --numstat HEAD -- 2>/dev/null; git ls-files -o --exclude-standard -z | xargs -0 grep -cI "" /dev/null 2>/dev/null | awk -F: '{ print $NF "\t0" }'; } | awk '{ a += $1; d += $2 } END { print a + 0, d + 0 }'`;
 const find = (node, id) => (!node ? null : node.id === id ? node : (node.children ?? []).reduce((hit, c) => hit ?? find(c, id), null));
@@ -209,9 +210,10 @@ export default class CoffeeBarWork extends View {
   tabs(t) {
     const now = this.view ?? "terminal", w = this.where(), sum = shared("coffee-bar.diff"), diff = sum?.key === `${w.on ?? ""}:${w.cwd}` ? sum : null, who = helper.peek(this);
     const open = comments.unresolved(this);
-    return [["terminal", this.called()], ["files", "Files"], ["changes", "Changes"], ["comments", open ? `Pull Request ${open}` : "Pull Request"], ...(who || now === "helper" ? [["helper", who?.name ?? "Subagent"]] : [])].map(([id, label]) => { const on = id === now;
-      return h_flex().id("v-" + id).h(26).px(11).items_center().flex_none().rounded(6).text_size(12.5).bg(on ? t.selected : t.background).text_color(on ? t.foreground : t.muted).cursor_pointer().hover((x) => x.bg(t.hover)).on_click(() => go(id)).child(label)
-        .when(id === "changes" && diff?.add > 0, (el) => el.child(div().pl(7).text_color(MARK.A).child(`+${diff.add}`))).when(id === "changes" && diff?.del > 0, (el) => el.child(div().pl(5).text_color(MARK.D).child(`−${diff.del}`))); });
+    return [["terminal", this.called()], ["files", "Files"], ["changes", "Changes"], ["comments", open ? `Pull Request ${open}` : "Pull Request"], ...(who || now === "helper" ? [["helper", who?.name ?? "Subagent"]] : []), ["board", "Chalkboard"]].flatMap(([id, label]) => { const on = id === now;
+      const tab = h_flex().id("v-" + id).h(26).px(11).items_center().flex_none().rounded(6).text_size(12.5).bg(on ? t.selected : t.background).text_color(on ? t.foreground : t.muted).cursor_pointer().hover((x) => x.bg(t.hover)).on_click(() => go(id)).child(label)
+        .when(id === "changes" && diff?.add > 0, (el) => el.child(div().pl(7).text_color(MARK.A).child(`+${diff.add}`))).when(id === "changes" && diff?.del > 0, (el) => el.child(div().pl(5).text_color(MARK.D).child(`−${diff.del}`)));
+      return id === "board" ? [div().w(1).h(16).mx(5).flex_none().bg(t.border), tab.tooltip("What everyone is working on")] : [tab]; }); // set apart: the others are about this agent
   }
 
   strip(t, note, more, last = more !== true) {
@@ -297,9 +299,9 @@ export default class CoffeeBarWork extends View {
     const t = theme(), can = !!this.message.value().trim() && !this.committing, none = this.view === "changes" ? !this.files.length : !this.paths.length;
     const W = Math.round(Math.max(180, Math.min(320, ((this.width ?? 900) / settings().zoom) * 0.3)));
     return v_flex().id("work").track_focus(this.handle).size_full().min_h(0).overflow_hidden().bg(t.background).text_color(t.foreground).on_size_change((s, cx) => { if (s.width !== this.width) { this.width = s.width; cx.notify(); } })
-      .on_key_down((e, cx) => { if (e.key === "escape") go("terminal"); else if (SPECIAL[this.view]) { if (this.view === "comments" && (e.key === "down" || e.key === "up")) comments.step(this, e.key === "down" ? 1 : -1, cx); } else if (e.key === "down" || e.key === "up") this.step(e.key === "down" ? 1 : -1, cx); })
-      .child(this.view === "comments" ? this.strip(t, this.fresh ? [] : [this.pr && `${this.pr.repo.split("/").pop()} #${this.pr.number}`, this.pr?.branch], comments.tools(this, t)) : this.view === "helper" ? this.strip(t, helper.note(this), helper.tools(this, t, () => go("terminal"))) : this.header(t))
-      .child(SPECIAL[this.view] ? SPECIAL[this.view].body(this, t, W) : this.error || (none && this.view === "changes") ? div().flex_1().p(18).text_size(13).text_color(t.dim).child(this.error || (!this.loaded ? "Looking…" : this.base && this.scope === "now" ? "Everything is committed. Whole branch shows what was." : "Nothing has changed."))
+      .on_key_down((e, cx) => { if (e.key === "escape") go("terminal"); else if (SPECIAL[this.view]) { if (e.key === "down" || e.key === "up") SPECIAL[this.view].step?.(this, e.key === "down" ? 1 : -1, cx); } else if (e.key === "down" || e.key === "up") this.step(e.key === "down" ? 1 : -1, cx); })
+      .child(this.view === "comments" ? this.strip(t, this.fresh ? [] : [this.pr && `${this.pr.repo.split("/").pop()} #${this.pr.number}`, this.pr?.branch], comments.tools(this, t)) : this.view === "helper" ? this.strip(t, helper.note(this), helper.tools(this, t, () => go("terminal"))) : this.view === "board" ? this.strip(t, board.note(), board.tools()) : this.header(t))
+      .child(SPECIAL[this.view] ? SPECIAL[this.view].body(this, t, W, () => go("terminal")) : this.error || (none && this.view === "changes") ? div().flex_1().p(18).text_size(13).text_color(t.dim).child(this.error || (!this.loaded ? "Looking…" : this.base && this.scope === "now" ? "Everything is committed. Whole branch shows what was." : "Nothing has changed."))
         : h_flex().w_full().flex_1().min_h(0).items_start().child(this.side(t, W)).child(this.sheet(t)))
       .when(this.view === "changes" && this.scope === "now" && this.files.length > 0, (el) => el.child(h_flex().w_full().flex_none().p(8).gap(8).items_center().border_t(1).border_color(t.border)
         .child(div().flex_1().min_w(0).child(Input.new(this.message).h(30).px(10).rounded(7).border(1).border_color(t.input).bg(t.background).text_size(12.5).text_color(t.foreground)))

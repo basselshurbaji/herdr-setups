@@ -11,11 +11,12 @@ Early release: made on macOS with Herdr 0.1.21 and Claude Code, not yet tried on
 
 ```sh
 git clone https://github.com/basselshurbaji/herdr-setups && cd herdr-setups/coffee-bar
-tools/install.py --hooks --keys
+tools/install.py --hooks --board --keys
 herdr-app do layout.switch '{"name":"coffee-bar"}'
 ```
 
 - `--hooks` lets Claude Code sessions started afterwards show their stages. Without it, and for other agents, you get the basic states: working, idle, needs you, ready.
+- `--board` lets them use the [Chalkboard](#the-chalkboard). It adds a few lines to the context of sessions in Herdr, only while Coffee Bar is the layout.
 - `--keys` adds the [shortcuts](#shortcuts). `--cost` adds what each session costs; turn it on in Settings > Look.
 - `--remove` takes everything out again. Your own settings, hooks and keys are backed up and kept.
 
@@ -45,6 +46,18 @@ checks, task, uncommitted files, context and cost. Nearly everything on it can b
 - **Several pull requests** in one session, such as one per repo, each show with the repo's name, checks and comments. Finished ones are counted as "+2 merged".
 - The three dots have the rest, such as **Go home**, which ends the session.
 
+## The Chalkboard
+
+Agents write a line about what they're working on, and read each other's. It's the board in the middle of the room: click it, or the **Chalkboard** tab,
+to see everyone, and for each one what they wrote so far, their pull requests, task and work in hand.
+
+- Whoever writes a line walks over to the board to do it.
+- Nobody is interrupted by a new line. Agents see the others' when they write their own, with the new ones marked. If someone is already on the same work, or it belongs with another agent, it stops and asks you: leave it to them, hand over a part, or work together.
+- Agents write when they start, change plans, get stuck or finish, and are reminded when their line is 45 minutes old. **Ask for an update** wakes one to write now.
+- Tell an agent "check with Muhalhil about the contract" and it finds on the board who that is, and messages that session through Claude Code.
+- Names, repos, branches and pull requests fill in by themselves. Only Claude Code agents write lines.
+- If Claude Code asks before each line, allow `Bash(python3 ~/.claude/hooks/coffee-bar-board.py:*)` in its permissions, with the path as it shows it.
+
 ## Beside your terminal
 
 - **Files, Changes and Pull Request** open in the terminal's place. Tick review comments on a pull request to send them to the agent. Choose at the top which of the session's pull requests to see, finished ones too, or open a new one.
@@ -59,6 +72,7 @@ checks, task, uncommitted files, context and cost. Nearly everything on it can b
 |---|---|
 | ctrl-shift-n / r | Go to the agent that has waited longest / reply to it |
 | ctrl-shift-e / g / m | Files / changes / pull request |
+| ctrl-shift-b | The Chalkboard |
 | ctrl-shift-p | Your pull requests |
 | ctrl-shift-c | Hide or show the café |
 | cmd-shift-o / cmd-shift-f / cmd-e | Find files / text / recent files (macOS) |
@@ -82,6 +96,7 @@ To see whether an Asana task is done or overdue, put a [personal access token](h
 ## Privacy
 
 - The hook writes a small file per terminal, readable only by you: the kind of activity, file name or site, Claude's description of a command, timings, and links. Never prompts, code or commands.
+- What agents write on the Chalkboard stays in a file like that until their session ends. Every agent here can read it.
 - The café reads the end of an agent's screen, for its question and effort, and Claude Code's saved sessions. It types into an agent only when you press something.
 - It goes online only through `gh`, for pull requests, and to Asana if you gave a token.
 - Cost is Claude Code's own figure at API prices. On a subscription that isn't what you pay.
@@ -94,6 +109,7 @@ To see whether an Asana task is done or overdue, put a [personal access token](h
 node tools/art.mjs                       # redraw the art
 node --test test/*.mjs                   # the café
 python3 test/test_hook.py                # the hook and the installer
+python3 test/test_board.py               # the Chalkboard
 python3 test/test_sessions.py            # finding and closing sessions
 herdr-app check "$PWD/mods/coffee-bar"   # load the mod in Herdr
 ```

@@ -3,6 +3,7 @@
 
   tools/install.py            copy the layout, theme and mod
   tools/install.py --hooks    also register the Claude Code hook (the brewing stages need it)
+  tools/install.py --board    also let Claude Code sessions use the Chalkboard, and tell them it's there (a few lines of context each)
   tools/install.py --cost     also note what each Claude Code session costs (uses its status line; one you have keeps working)
   tools/install.py --keys     also add its shortcuts to keys.json (yours are kept)
   tools/install.py --remove   take out everything it added
@@ -14,10 +15,12 @@ SRC = Path(__file__).resolve().parent.parent
 APP = Path(os.environ.get("HERDR_APP_HOME") or Path.home() / ".config/herdr-app")
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 SETTINGS, HOOK = CLAUDE / "settings.json", CLAUDE / "hooks/coffee-bar-activity.py"
+BOARD = CLAUDE / "hooks/coffee-bar-board.py"
 COST, YOURS = CLAUDE / "hooks/coffee-bar-cost.py", CLAUDE / "hooks/coffee-bar-statusline.json"  # YOURS: the status line you had
 FILES = ["themes/coffee-bar.json", "layouts/coffee-bar.svg", "layouts/coffee-bar.json"]
 MODS = ["mods/coffee-bar-find", "mods/coffee-bar-work", "mods/coffee-bar-prs", "mods/coffee-bar-reply", "mods/coffee-bar-tidy", "mods/coffee-bar-toast", "mods/coffee-bar-new", "mods/coffee-bar-menu", "mods/coffee-bar-effort", "mods/coffee-bar"]
 GONE = ["mods/coffee-bar-tasks"]  # parts of earlier versions
+BOARD_EVENTS = ["SessionStart", "UserPromptSubmit"]
 EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
           "PreCompact", "SubagentStart", "SubagentStop", "Stop", "SessionEnd"]
 
@@ -67,7 +70,8 @@ def cost(add):
         COST.unlink(missing_ok=True)
 
 
-def hooks(add):
+def hooks(add, script=HOOK, events=EVENTS, args="", **how):
+    """Registers one of our scripts for these events, or takes it out. `how` is the rest of its entry."""
     if not add and not SETTINGS.exists():
         return
     text = SETTINGS.read_text() if SETTINGS.exists() else "{}"
@@ -75,13 +79,13 @@ def hooks(add):
     table = data.setdefault("hooks", {})
     for ev in list(table):  # drop our own entries, leave everyone else's
         for group in table[ev]:
-            group["hooks"] = [h for h in group.get("hooks", []) if HOOK.name not in h.get("command", "")]
+            group["hooks"] = [h for h in group.get("hooks", []) if script.name not in h.get("command", "")]
         table[ev] = [g for g in table[ev] if g["hooks"]]
         if not table[ev]:
             del table[ev]
     if add:
-        for ev in EVENTS:
-            table.setdefault(ev, []).append({"hooks": [{"type": "command", "command": f'python3 "{HOOK}"', "async": True, "timeout": 5}]})
+        for ev in events:
+            table.setdefault(ev, []).append({"hooks": [{"type": "command", "command": f'python3 "{script}"{args}', **how, "timeout": 5}]})
     if not table:
         del data["hooks"]
     save(data, text)
@@ -117,15 +121,17 @@ def keys(add):
 
 def main():
     args = set(sys.argv[1:])
-    if args - {"--hooks", "--cost", "--keys", "--remove"}:
+    if args - {"--hooks", "--board", "--cost", "--keys", "--remove"}:
         sys.exit(__doc__)
     if not APP.is_dir():
         sys.exit(f"No Herdr app folder at {APP}. Install Herdr first: https://herdr.dev")
     if "--remove" in args:
         hooks(False)
+        hooks(False, BOARD)
         cost(False)
         keys(False)
         HOOK.unlink(missing_ok=True)
+        BOARD.unlink(missing_ok=True)
         for f in reversed(FILES):
             (APP / f).unlink(missing_ok=True)
         for m in MODS + GONE + ["coffee-bar"]:  # the last holds the browser icons and the notification app it made
@@ -150,13 +156,17 @@ def main():
     if "--keys" in args:
         keys(True)
         print("Shortcuts added.")
+    if "--board" in args:
+        put(SRC / "hooks" / BOARD.name, BOARD)
+        hooks(True, BOARD, BOARD_EVENTS, " hook")  # not async: what it tells has to be there before Claude starts
+        print("The Chalkboard is up. Sessions hear about it when they start, or at their next message.")
     if "--cost" in args:
         put(SRC / "hooks" / COST.name, COST)
         cost(True)
         print("Costs are noted from each session's next reply. Turn on Settings > Look > Cost to see them.")
     if "--hooks" in args:
         put(SRC / "hooks" / HOOK.name, HOOK)
-        hooks(True)
+        hooks(True, **{"async": True})
         print("Claude Code hook registered. Sessions started from now on show their brewing stages.")
 
 

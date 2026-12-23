@@ -9,7 +9,8 @@
     "cmd-shift-o": "coffee-bar-work.find-files",
     "cmd-shift-f": "coffee-bar-work.find-text",
     "cmd-e": "coffee-bar-work.find-recent",
-    "ctrl-shift-m": "coffee-bar-work.comments"
+    "ctrl-shift-m": "coffee-bar-work.comments",
+    "ctrl-shift-b": "coffee-bar-work.board"
   },
   "mod:coffee-bar-work": {
     "cmd-f": "coffee-bar-work.find-here"

@@ -558,6 +558,16 @@
                               "view": "helper"
                             }
                           }
+                        },
+                        {
+                          "id": "board",
+                          "type": "block",
+                          "content": {
+                            "mod": "coffee-bar-work",
+                            "props": {
+                              "view": "board"
+                            }
+                          }
                         }
                       ]
                     }

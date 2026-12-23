@@ -66,12 +66,18 @@ The café column, top to bottom:
 - **Subagents** wear their barista's apron colour (`trainee-<look>.svg`) and stand at the station of what they do themselves: Grind, Brew or Taste, by the same rules, for at least 6 s. The hook
   keeps that as `helpers[id].at`. Until their first step, and at the same station, they stand beside their barista. Testing what the barista built counts as testing, and reading for a review as reviewing.
   What they build counts for the request, but doesn't move the barista. They go on working there when the barista is done.
+- **The Chalkboard:** `hooks/coffee-bar-board.py` prints everyone at work (`hc ls`, names from the café, branches from git, session names from Claude Code), and `say "..."` writes the caller's own line, at most
+  160 characters, the last twelve kept in `<terminal>.board.json`, and prints the others' lines, the ones written since its last look marked as new, with the request to stop and ask the user when work overlaps. As a hook on SessionStart and UserPromptSubmit, not async, it tells a session about the board, and reminds one whose line is 45 minutes old, once in that time.
+  It asks `herdr-app status` first and says nothing outside Herdr or in another layout. A session that starts there hears of the board at its first message once Coffee Bar is on.
+  Messages between agents are Claude Code's own (`SendMessage`); the board gives the name to use. Lines are marked as information, not instructions, wherever an agent reads them.
+  The café shares what it knows of each agent as `coffee-bar.board`; the **Chalkboard** tab of `coffee-bar-work` shows it, behind a divider as it's about everyone. In the room it stands in the middle, with up to three
+  lines on it (`chalk-<n>.svg`). Whoever wrote a line in the last minute walks there, writes for 4 s and goes back, one at a time (`turns()` in `walk.js`); its helpers stay. Not without animations. The ticket shows an agent's line instead of its session's name, for two hours.
 - **A subagent leaves** when the hook says it finished. One that was stopped has no hook for it: every 1.5 s the café reads the last line of the running ones' logs, which then says so (not on Windows).
 - **A subagent's session** (a view of `coffee-bar-work`): read from the log Claude Code keeps of it, live, for reading only. Opened from its row on the ticket or its figure in the café.
 - **Search** (`coffee-bar-find`): one dialog with Files, Text and Recent, results above a preview, on the JetBrains keys. `coffee-bar-work` opens it and shows the chosen line.
 - **Dialogs:** New agent (device, agent or a plain terminal, folder, earlier Claude sessions; no folder is preselected), Reply (the end of the agent's screen, its choices as buttons, or
   a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), and Going home (close agents idle for a day or whose PR is merged).
-- **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes.
+- **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes, ctrl-shift-b the Chalkboard.
 - **Outside Herdr:** the Dock icon counts agents that need you, and alerts also become system notifications. One setting turns both off.
 
 ## Built from
@@ -86,6 +92,7 @@ The café column, top to bottom:
   (tools and browsers), `screen.js` (reads a question off a screen), `demo.js`, `main.js` (draws).
 - **Hook** `hooks/coffee-bar-activity.py`, registered in Claude Code's settings by `tools/install.py --hooks`. It writes one small JSON per terminal to
   `~/.local/state/coffee-bar/`: kind of activity, file name, kinds of tools, timings, PR and task links. Never prompts or code.
+- **Board** `hooks/coffee-bar-board.py`, only with `tools/install.py --board`.
 - **Status line** `hooks/coffee-bar-cost.py`, only with `tools/install.py --cost`: writes the session's running cost to `<terminal>.cost.json` and runs
   the status line the person had before, if any. Shown when the layout option `cost` is on; the header adds them up.
 - **Herdr functions:** `agents`, `spaces`, `panes`, `machines`, `terminals`, `exec`, `hc`, `shared`/`setShared`, `layoutOptions`, `openOverlay`, `nextCommand`,

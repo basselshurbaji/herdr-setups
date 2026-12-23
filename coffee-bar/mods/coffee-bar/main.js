@@ -2,10 +2,10 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
 import { ROOM, CELL, POSES, ACT, OFF, SPOTS, STATIONS, wanted, settle, post, seat, stationOf, zoneOf, stance, track, project, spread, duration, ago, task } from "./logic.js";
-import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS } from "./walk.js";
+import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS, CHALK, turns, WRITE } from "./walk.js";
 import { HOBBIES, hobbyOf } from "./hobbies.js";
 import { hire, assist, release, repoName, folderName } from "./names.js";
-import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, finished, sortPrs, called, AT_API } from "./facts.js";
+import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, finished, sortPrs, called, prSays, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting, effortOn } from "./screen.js";
 import { told, glimpse, levelOf, shownEffort, choose, openPicks, lift, wordFor, ULTRA, HEAD } from "./effort.js";
@@ -31,8 +31,11 @@ export default class CoffeeBar extends View {
     this.demo = !!props()?.demo;
     this.typing = new Set(); // terminals a level is being typed into
     this.acts = {};      // terminal -> what the hook last wrote
+    this.lines = {};     // terminal -> what it wrote on the Chalkboard, oldest first: { say, t }
     this.costs = {};     // terminal -> dollars so far, from the status line
     this.shown = {};     // terminal -> { pose, since }
+    this.board = null;   // whose turn it is at the Chalkboard (walk.js)
+    this.homes = {};     // terminal -> its spot at the counter or the sofa, also while it is at the board
     this.places = {};    // terminal -> { pose: station, since }
     this.spots = {};     // terminal -> floor spot
     this.stands = {};    // subagent -> { x, y, zone, by, look }: its place and station, the spot of the barista it stands by, and that one's look
@@ -65,7 +68,7 @@ export default class CoffeeBar extends View {
       this.badge();
       cx.spawn(() => this.setEfforts());
       if (window()?.visible === false) return;
-      cx.spawn(async (cx) => { await this.read(); this.payroll(); if (this.step(cx)) cx.notify(); });
+      cx.spawn(async (cx) => { await this.read(); this.payroll(); this.chalk(); if (this.step(cx)) cx.notify(); });
       cx.spawn(async () => { await this.look(); }); // slow answers must not hold up the baristas
     });
   }
@@ -108,14 +111,15 @@ export default class CoffeeBar extends View {
 
   async read() {
     if (this.demo) return;
-    const next = {}, costs = {}, dir = `${home()}/.local/state/coffee-bar`;
+    const next = {}, costs = {}, lines = {}, dir = `${home()}/.local/state/coffee-bar`;
     await Promise.all(agents().map(async (a) => {
       // Agents on other machines (vps/t7) have no file here: they get the plain states.
       if (!LOCAL.test(a.address)) return;
       try { const text = await readTextFile(`${dir}/${a.address}.json`); if (text) next[a.address] = JSON.parse(text); } catch { /* half-written or gone */ }
+      try { const { says } = JSON.parse(await readTextFile(`${dir}/${a.address}.board.json`)); if (Array.isArray(says)) lines[a.address] = says.filter((x) => typeof x?.say === "string" && x.t > 0); } catch { /* wrote nothing yet */ }
       if (layoutOptions().cost === true) try { const { usd } = JSON.parse(await readTextFile(`${dir}/${a.address}.cost.json`)); if (usd >= 0) costs[a.address] = usd; } catch { /* none noted */ }
     }));
-    this.acts = next; this.costs = costs;
+    this.acts = next; this.costs = costs; this.lines = lines;
     const seen = Object.fromEntries(agents().map((a) => [a.address, this.heard(a)]).filter(([, e]) => e)), was = shared("coffee-bar.efforts") ?? {};
     const picks = shared("coffee-bar.effort-picks") ?? {}, open = openPicks(picks, was, seen, Date.now());
     if (Object.keys(open).length < Object.keys(picks).length) setShared("coffee-bar.effort-picks", open);
@@ -295,6 +299,24 @@ export default class CoffeeBar extends View {
     return { session: a.pane_name || task(a.title) || a.program?.name || "Agent", repo: this.known["repo:" + w.key]?.value || folderName(w.cwd, w.on ? null : home()) };
   }
 
+  /** The folder a session is in, from your home folder on. */
+  folder(a) { const { cwd, on } = this.where(a), h = home(); return !cwd ? "" : !on && (cwd === h || cwd.startsWith(h + "/")) ? "~" + cwd.slice(h.length) : cwd; }
+
+  /** What an agent wrote on the Chalkboard, the newest last. */
+  written(a) { return a.demo ? (a.say ? [{ say: a.say, t: a.wrote }] : []) : this.lines[a.address] ?? []; }
+  /** Its line, unless it's too old to go by. */
+  line(a) { const l = this.written(a).at(-1); return l && Date.now() - l.t < 2 * 3600e3 ? l.say : null; }
+
+  /** Shares everything the Chalkboard shows about each agent. coffee-bar-work draws it, and coffee-bar-board.py tells the agents their PRs. */
+  chalk() {
+    const all = Object.fromEntries(this.list().filter((a) => this.who(a) && this.shown[a.address]).map((a) => {
+      const { git, prs = [], past = [], task } = this.facts(a), { session, repo } = this.label(a), { say, color, what } = this.says(a), act = this.act(a);
+      return [a.address, { name: this.name(a), look: this.who(a).look, folder: a.demo ? `~/${repo}` : this.folder(a), repo, branch: git?.branch ?? "", title: session, says: this.written(a), status: a.status, since: a.since, now: { say, color, what }, track: (track(a.status, act?.phase) ?? []).map(({ say, state }) => ({ say, state })), steps: act?.steps ?? null,
+        prs: [...prs, ...past].map((p) => { const [says, color] = prSays(p); return { called: called(p), title: p.title ?? "", url: p.url, says, color, open: p.open ?? 0 }; }), task: task ? { name: task.name, says: task.says[0], color: task.says[1], url: task.url } : null, dirty: git?.dirty ?? 0, ahead: git?.ahead ?? 0, crew: this.helpers(a).map((h) => h.what || "Subagent"), demo: !!a.demo }];
+    }));
+    if (JSON.stringify(all) !== JSON.stringify(shared("coffee-bar.board"))) setShared("coffee-bar.board", all);
+  }
+
   /** Lets go of the names of closed agents and saves the list. */
   payroll() {
     if (this.demo) return;
@@ -354,8 +376,10 @@ export default class CoffeeBar extends View {
     if (this.demo) this.demoCrew = hire(this.demoCrew, ids); else this.crew = hire(this.crew, ids);
     for (const a of list) shown[a.address] = settle(this.shown[a.address], wanted(a.status, this.act(a), now, a.since), now);
     const places = Object.fromEntries(list.map((a) => [a.address, settle(this.places[a.address], stationOf(a.status, this.act(a)), now)]));
-    const spots = seat(list.map((a) => ({ id: a.address, zone: zoneOf(places[a.address].pose) })), this.spots, (first, taken) => overflow(first, [...taken, ...Object.values(this.stands).map((p) => [p.x, p.y])]));
+    const homes = seat(list.map((a) => ({ id: a.address, zone: zoneOf(places[a.address].pose) })), this.homes, (first, taken) => overflow(first, [...taken, ...Object.values(this.stands).map((p) => [p.x, p.y])]));
     const walks = {}, still = layoutOptions().animations === false;
+    // Whoever wrote a line goes to the Chalkboard, and back once it's written. Without animations nobody does.
+    const board = still ? null : turns(this.board, Object.fromEntries(list.map((a) => [a.address, this.written(a).at(-1)?.t ?? 0])), now), spots = board?.who ? { ...homes, [board.who]: { zone: "chalk", x: CHALK.by[0], y: CHALK.by[1] } } : homes;
     for (const [id, w] of Object.entries(this.walks)) if (!still && (this.stands[id] || (spots[id]?.x === this.spots[id]?.x && spots[id]?.y === this.spots[id]?.y)) && whereabouts(w, now)) walks[id] = w; // those who just go on
     const others = (id) => Object.entries(walks).filter(([o]) => o !== id).map(([, w]) => w);
     for (const a of list) {
@@ -364,10 +388,11 @@ export default class CoffeeBar extends View {
       // Whoever changes their mind halfway turns around where they are.
       if (old.x !== s.x || old.y !== s.y) walks[id] = depart(here ?? [old.x, old.y], [s.x, s.y], [...ids.filter((o) => o !== id).flatMap((o) => [spots[o], this.spots[o] ?? spots[o]]).map((p) => [p.x, p.y]), ...Object.values(this.stands).map((p) => [p.x, p.y])], others(id), now);
     }
-    // Helpers go on their own feet: to the station of what they do themselves, or after their barista, one behind the other.
-    const stands = {}, duty = {}, posts = ids.map((o) => [spots[o].x, spots[o].y]), taken = [...posts], teams = [], doors = [], put = (id, p) => { stands[id] = p; taken.push([p.x, p.y]); };
+    if (board?.who && !board.until) board.until = (walks[board.who]?.legs.at(-1)?.end ?? now) + WRITE;
+    // Helpers go on their own feet, and stay while their barista is at the board: to the station of what they do themselves, or after their barista, one behind the other.
+    const stands = {}, duty = {}, posts = [...ids.map((o) => [homes[o].x, homes[o].y]), CHALK.by], taken = [...posts], teams = [], doors = [], put = (id, p) => { stands[id] = p; taken.push([p.x, p.y]); };
     for (const a of list) {
-      const s = spots[a.address], here = zoneOf(places[a.address].pose), by = `${s.x},${s.y}`, look = this.who(a).look;
+      const s = homes[a.address], here = zoneOf(places[a.address].pose), by = `${s.x},${s.y}`, look = this.who(a).look;
       for (const h of this.beside(a)) {
         const { at } = duty[h.id] = post(this.duty[h.id], h.at, now), zone = at ? STATIONS[at - 1].key : here, old = this.stands[h.id];
         if (old && (at ? old.zone === zone : old.by === by)) { put(h.id, old); continue; } // already there
@@ -389,10 +414,10 @@ export default class CoffeeBar extends View {
     }
     for (const id of Object.keys(walks)) if (!spots[id] && !stands[id]) delete walks[id];
     this.dismiss(stands, list, now, cx);
-    this.shown = shown; this.places = places; this.spots = spots; this.stands = stands; this.duty = duty; this.walks = walks;
+    this.shown = shown; this.places = places; this.spots = spots; this.homes = homes; this.board = board; this.stands = stands; this.duty = duty; this.walks = walks;
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what, h.at]), this.act(a)?.steps, this.act(a)?.phase, this.effortOf(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.values(stands), Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.line(a), this.written(a).length, this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what, h.at]), this.act(a)?.steps, this.act(a)?.phase, this.effortOf(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.values(stands), Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -435,7 +460,7 @@ export default class CoffeeBar extends View {
     this.turn = next; cx.timer.after(Math.max(1, Math.ceil(next - now)), (cx) => { if (this.turn === next) this.turn = 0; cx.notify(); });
   }
 
-  pose(a) { const id = a.address, at = this.stand(id); return at.ms ? (at.away ? "away" : "walk") : stance(this.shown[id].pose, this.places[id].pose); }
+  pose(a) { const id = a.address, at = this.stand(id); return at.ms ? (at.away ? "away" : "walk") : this.spots[id]?.zone === "chalk" && !legOf(this.walks[id], Date.now()) ? "chalk" : stance(this.shown[id].pose, this.places[id].pose); }
 
   /** The hat that tells how hard they think, on fire while Ultra is on. Null on a break or when nothing is known. */
   hat(a, k) {
@@ -459,7 +484,7 @@ export default class CoffeeBar extends View {
   }
 
   /** What somebody idle is doing, or "" while they work, walk or sleep. */
-  hobby(a) { return this.shown[a.address].pose === "idle" && !this.stand(a.address).ms ? hobbyOf(this.who(a).hobby)?.say ?? "" : ""; }
+  hobby(a) { return this.shown[a.address].pose === "idle" && !this.stand(a.address).ms && this.pose(a) !== "chalk" ? hobbyOf(this.who(a).hobby)?.say ?? "" : ""; }
 
   /** Reads off each Claude Code prompt what the hook can't tell in time: a level just changed, and whether Ultra is on. */
   levels() {
@@ -479,7 +504,7 @@ export default class CoffeeBar extends View {
       .tooltip(`${this.name(a)}: ${[...Object.values(this.label(a)), this.hobby(a)].filter(Boolean).join(" - ")}`).on_click(() => this.go(a))
       .child(image(`${ART}shadow.svg`).absolute().left(w / 2 - 8 * k).top(h - 4.6 * k).w(16 * k).h(6 * k))
       .child(this.sprite(a, k))
-      .when(pose === "rest" && !spot.ms, (el) => el.child(div().id(`z-${id}`).absolute().left(w * 0.68).top(h * 0.06).text_size(5.5 * s).font_semibold().text_color("#aeb6d8").whitespace_nowrap().frames(still ? ["z z"] : ["z", "z z", "z z z", ""], 900)))
+      .when(pose === "rest" && this.pose(a) === "rest", (el) => el.child(div().id(`z-${id}`).absolute().left(w * 0.68).top(h * 0.06).text_size(5.5 * s).font_semibold().text_color("#aeb6d8").whitespace_nowrap().frames(still ? ["z z"] : ["z", "z z", "z z z", ""], 900)))
       .when(!!sign, (el) => el.child(image(`${ART}${sign}.svg`).absolute().left(w - 5 * k).top(6 * k).w(9 * k).h(11 * k)));
   }
 
@@ -537,13 +562,20 @@ export default class CoffeeBar extends View {
         .child(layoutOptions().names === "arabic" ? "مع السلامة" : "Ma'a salama")));
   }
 
+  /** The Chalkboard in the middle, with a line for each agent who wrote one, up to three. */
+  chalkboard(list, s) {
+    const n = Math.min(3, list.filter((a) => this.line(a)).length), [x, y] = project(CHALK.x, CHALK.y);
+    return div().absolute().left(0).top(0).child(image(`${ART}chalk-${n}.svg`).absolute().left(0).top(0).w(ROOM.w * s).h(ROOM.h * s))
+      .child(div().id("chalk").absolute().left((x - CHALK.w / 2) * s).top((y - CHALK.tall) * s).w(CHALK.w * s).h((CHALK.tall - 5) * s).cursor_pointer().tooltip("The Chalkboard: what everyone is working on").on_click(() => run("coffee-bar-work.board")));
+  }
+
   scene(list, s) {
     const full = (name) => image(`${ART}${name}.svg`).absolute().left(0).top(0).w(ROOM.w * s).h(ROOM.h * s);
     // Light follows work: a station is lit only while someone is at it.
     const lit = new Set(list.flatMap((a) => [zoneOf(this.places[a.address].pose), ...this.beside(a).map((h) => this.stands[h.id].zone)])), open = list.some((a) => a.status !== "idle" || this.beside(a).length);
     const hour = new Date().getHours(), night = hour < 6 || hour >= 18, spot = (a) => { const p = this.stand(a.address); return p.mid ?? [p.x, p.y]; };
     // Painter's order: whatever stands further away goes first, furniture included. Whoever is behind the sofa comes before it.
-    const things = [...Object.values(this.leaving).filter((l) => this.rising(l)).map((l) => ({ p: [l.spot.x, l.spot.y], el: () => this.goodbye(l, s) })), ...list.map((a) => ({ p: spot(a), el: () => this.barista(a, s) })), ...list.flatMap((a) => this.beside(a).map((h) => ({ p: spot({ address: h.id }), el: () => this.helper(a, h, s) }))), { p: [PLANT.x, PLANT.y], el: () => full("plant") }, ...STOOLS.map((o, i) => ({ p: [o.x, o.y], el: () => full("stool-" + i) }))].sort((a, b) => a.p[0] + a.p[1] - b.p[0] - b.p[1]);
+    const things = [...Object.values(this.leaving).filter((l) => this.rising(l)).map((l) => ({ p: [l.spot.x, l.spot.y], el: () => this.goodbye(l, s) })), ...list.map((a) => ({ p: spot(a), el: () => this.barista(a, s) })), ...list.flatMap((a) => this.beside(a).map((h) => ({ p: spot({ address: h.id }), el: () => this.helper(a, h, s) }))), { p: [PLANT.x, PLANT.y], el: () => full("plant") }, { p: [CHALK.x, CHALK.y], el: () => this.chalkboard(list, s) }, ...STOOLS.map((o, i) => ({ p: [o.x, o.y], el: () => full("stool-" + i) }))].sort((a, b) => a.p[0] + a.p[1] - b.p[0] - b.p[1]);
     return div().relative().w(ROOM.w * s).h(ROOM.h * s).flex_none().child(full("room")).child(full("signs")).child(full(night ? "night" : "day"))
       .when(!night, (el) => el.child(full("sun"))).when(open, (el) => el.child(full("bulbs")))
       .children(["build", "gather", "order", "check", "serve"].filter((z) => lit.has(z)).map((z) => full("lit-" + z)))
@@ -557,9 +589,9 @@ export default class CoffeeBar extends View {
       .child(image(`${ART}barista-${this.who(a).look}.svg`).absolute().left(-(POSES.indexOf("walk") * 2 * CELL.w + 4) * k).top(-1 * k).w(CELL.w * POSES.length * 2 * k).h(CELL.h * k));
   }
 
-  /** "session name - repo": a long session name is cut short, the repo never is. */
+  /** "what it's on - repo", in its own words from the Chalkboard, else its session's name. A long one is cut short, the repo never is. */
   job(a, t) {
-    const { session, repo } = this.label(a), on = a.demo ? null : this.where(a).on;
+    const { session: title, repo } = this.label(a), session = this.line(a) ?? title, on = a.demo ? null : this.where(a).on;
     return h_flex().w_full().min_w(0).text_size(12).text_color(t.muted).child(div().min_w(0).truncate().child(session))
       .when(!!repo, (el) => el.child(div().flex_none().whitespace_nowrap().child(`\u00a0- ${repo}`)))
       .when(!!on, (el) => el.child(div().flex_none().whitespace_nowrap().text_color(t.dim).child(`\u00a0on ${on}`)));
@@ -606,7 +638,7 @@ export default class CoffeeBar extends View {
     openOverlay({ mod: "coffee-bar-prs", kind: "dialog", width: 760, height: 640, props: { agents: Object.fromEntries([...on((a) => this.links(a)), ...on((a) => [this.act(a)?.pr])]) } });
   }
   /** The made-up shift, on or off. Hidden: herdr-app do coffee-bar.demo, for pictures and for trying things out. */
-  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.places = {}; this.spots = {}; this.stands = {}; this.walks = {}; cx.notify(); }
+  shift(cx) { this.demo = !this.demo; this.leaving = {}; this.sure = null; this.shown = {}; this.places = {}; this.spots = {}; this.homes = {}; this.board = null; this.stands = {}; this.walks = {}; cx.notify(); }
   /** To whoever has waited longest; again for the one after. */
   next() { const all = waiting(agents()), a = all.find((x) => !x.focused); if (a) this.go(a); }
 

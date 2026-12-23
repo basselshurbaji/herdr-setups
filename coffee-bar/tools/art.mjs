@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { POSES, ROOM, CELL, LOOKS, OFF, SPOTS, STATIONS, signAt } from "../mods/coffee-bar/logic.js";
 import { HOBBIES } from "../mods/coffee-bar/hobbies.js";
 import { COLUMNS } from "../mods/coffee-bar/effort.js";
-import { SOFA, PLANT, STOOLS } from "../mods/coffee-bar/walk.js";
+import { SOFA, PLANT, STOOLS, CHALK } from "../mods/coffee-bar/walk.js";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const n2 = (v) => +v.toFixed(2);
@@ -281,6 +281,20 @@ STOOLS.forEach(({ x, y }, i) => { const g = stools[i], [a, b] = P(x, y); g.oval(
   const pot = `M${n2(a - 4.6)} ${n2(b - 8)}L${n2(a - 3.4)} ${n2(b)}Q${n2(a)} ${n2(b + 2)} ${n2(a + 3.4)} ${n2(b)}L${n2(a + 4.6)} ${n2(b - 8)}Z`; room.path(pot, "#c9523a"); room.path(pot, "url(#round)"); room.oval(a, b - 8, 4.8, 2.2, "#e87a5f"); room.oval(a, b - 8, 3.8, 1.6, "#4a2c1d");
 }
 plant.save("plant", 0.5);
+/** The chalkboard with so many lines on it: a frame on legs, facing you. */
+const chalk = (n) => {
+  const g = new Art(ROOM.w, ROOM.h, 3), { w, tall } = CHALK, [a, b] = P(CHALK.x, CHALK.y), x = a - w / 2, y = b - tall, low = tall - 6; // `low`: how high the board itself is
+  g.oval(a, b + 0.4, w / 2 + 1.5, 3, "#3b1f12", 'opacity=".2"');
+  for (const d of [-1, 1]) { g.line(`M${n2(a + d * (w / 2 - 4))} ${n2(y + 3)}L${n2(a + d * (w / 2 - 3))} ${n2(b - 2.6)}`, WOOD[2], 1.5); g.line(`M${n2(a + d * (w / 2 - 1.2))} ${n2(y + 2)}V${n2(b)}`, WOOD[1], 1.9); }
+  g.rect(x, y, w, low, 1, WOOD[1]); g.rect(x, y, w, 1.1, 0.5, WOOD[0]); g.rect(x + 1.8, y + 1.8, w - 3.6, low - 3.6, 0.4, "#26352f"); g.rect(x + 1.8, y + 1.8, w - 3.6, 0.9, 0.2, "#000000", 'opacity=".35"');
+  g.poly([[x + 6, y + 2.7], [x + 16, y + 2.7], [x + 11, y + low - 1.8], [x + 3, y + low - 1.8]], "#ffffff", 'opacity=".06"'); // wiped, not quite clean
+  const stroke = (from, to, at, color, wide) => { const k = Math.round((to - from) / 1.6); g.line("M" + Array.from({ length: k + 1 }, (_, i) => `${n2(x + from + (to - from) * i / k)} ${n2(y + at + (i % 2 ? 0.35 : -0.35))}`).join("L"), color, wide); };
+  stroke(8, w - 8, 5, "#f4e3b0", 0.95); g.line(`M${n2(x + 7)} ${n2(y + 6.9)}H${n2(x + w - 7)}`, "#f4e3b0", 0.35);
+  ["#f3f0e6", "#a9d6c6", "#f0b9a4"].slice(0, n).forEach((color, i) => { const at = 9.8 + i * 3.7; g.oval(x + 5, y + at, 0.8, 0.8, color); stroke(7.4, [w - 4.6, w - 9, w - 6.4][i], at, color, 0.75); });
+  g.rect(x + 3, y + low - 1, w - 6, 1.6, 0.5, WOOD[0]); g.rect(x + w - 9, y + low - 1.7, 2.6, 0.9, 0.3, "#f3f0e6"); g.rect(x + w - 13.4, y + low - 2.1, 3, 1.3, 0.3, "#8c6a86"); // the ledge, with chalk and a sponge
+  return g;
+};
+for (let n = 0; n <= 3; n++) chalk(n).save("chalk-" + n, 0.22);
 const glow = new Art(ROOM.w, ROOM.h, 3); bulbs(glow, true); glow.save("bulbs");
 const day = new Art(ROOM.w, ROOM.h, 3); panes(day, "url(#sky)", "#7fb98a", "#a5d0a4"); day.save("day");
 room.save("room", DARKER);
@@ -326,6 +340,7 @@ function barista(g, look, pose, f) {
   switch (pose) {
     case "idle": arm(1, 8.2, 23.4); mug(13.6, f ? 20 : 21.4, 0.9); arm(0, 15.4, f ? 21.6 : 23); break;
     case "walk": case "away": arm(1, 7 + step, 22.6); arm(0, 17 + step, 22.6); break;
+    case "chalk": arm(1, 7.4, 22.8); arm(0, 20.2, f ? 13.4 : 15.6); g.line(`M20.6 ${f ? 12.9 : 15.1}l1.5 -1`, "#ffffff", 0.9); break;
     case "order": g.rect(8.6, 18.6, 5, 6, 0.6, "#ffffff"); g.line(`M9.7 20.3h2.8M9.7 21.8h${f ? 2.8 : 1.2}`, "#a59b92", 0.5); arm(1, 8.7, 23.2); g.line(`M13.4 ${f ? 21.6 : 20.2}l1.6 -2.6`, "#f2c14e", 0.8); arm(0, 15.2, f ? 20.8 : 19.4); break;
     case "weigh": g.rect(6.2, 24.6, 10.4, 2.2, 0.7, "#37363f"); g.rect(7.4, 25.2, 3.2, 1, 0.4, "#9df08a"); g.path("M7.8 22.4h6l-1 2.2h-4Z", WHITE); arm(1, 7.2, 22.6);
       g.oval(14.6, f ? 19.2 : 20.8, 1.9, 1, "#b4bcc4"); g.oval(14.6, f ? 18.9 : 20.5, 1.4, 0.6, COFFEE); if (f) { g.oval(11.8, 20.4, 0.5, 0.7, COFFEE); g.oval(12.6, 21.8, 0.5, 0.7, COFFEE); } arm(0, 17, f ? 18.8 : 20.4); break;
@@ -429,4 +444,4 @@ for (let i = 1; i <= 5; i++) sign("cup-" + i, (g) => {
   g.path("M1 3.4h6.2l-.7 5.4q-2.4 1 -4.8 0Z", "none", `stroke="${WHITE}" stroke-width=".7" stroke-linejoin="round"`);
   if (i === 5) g.line("M3 2.2q-.6 -.7 0 -1.5M5.2 2.2q-.6 -.7 0 -1.5", WHITE, 0.55);
 });
-[...signs.out, ...plant.out, ...lounge.out, ...stools.flatMap((g) => g.out)].forEach((x) => room.add(x)); bulbs(room, true); writeFileSync(at("../layouts/coffee-bar.svg"), room.svg());
+[...signs.out, ...plant.out, ...chalk(3).out, ...lounge.out, ...stools.flatMap((g) => g.out)].forEach((x) => room.add(x)); bulbs(room, true); writeFileSync(at("../layouts/coffee-bar.svg"), room.svg());

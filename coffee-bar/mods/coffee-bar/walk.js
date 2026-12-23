@@ -7,18 +7,21 @@ export const STRIDE = 400; // ms for two steps at that speed
 export const COUNTER = 1.6; // how far it stands out from both walls
 /** The corner sofa: its outer corner, where each wing ends, how deep a wing is. Both ends leave room to walk in. */
 export const SOFA = { at: 5.1, end: 8.75, deep: 1.35 };
-export const PLANT = { x: 4.65, y: 4.65, r: 0.35 };
+export const PLANT = { x: 4.65, y: 7.9, r: 0.35 };
+/** The chalkboard in the middle of the floor, facing you: `w` and `tall` as on the picture. `by` is where one stands to write on it. */
+export const CHALK = { x: 4.55, y: 4.55, w: 28, tall: 29, by: [3.85, 5.35] };
 /** Stools on the rug, one for each lounge spot past the sofa. The feet are on the spot, the stool behind them. */
 export const STOOLS = SPOTS.lounge.slice(4).map(([x, y]) => ({ x: x - 0.15, y: y - 0.15, r: 0.3 }));
 
 const { at: A, end: E, deep: D } = SOFA;
 const BOXES = [[0, 0, ROOM.n, COUNTER], [0, 0, COUNTER, ROOM.n], [A, A, E, A + D], [A, A, A + D, E]]; // x, y, X, Y
+const ROUND = [PLANT, ...[-0.42, 0, 0.42].map((d) => ({ x: CHALK.x + d, y: CHALK.y - d, r: 0.15 }))]; // the board, end to end
 const gap = (x, y, [a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - d));
 
 /** Whether a body fits there. `stool`: one that doesn't count, being the walker's own. */
 export function free(x, y, stools = STOOLS, body = BODY) {
   const r = body - 1e-9; if (Math.min(x, y, ROOM.n - x, ROOM.n - y) < r) return false;
-  return BOXES.every((b) => gap(x, y, b) >= r) && [PLANT, ...stools].every((o) => Math.hypot(o.x - x, o.y - y) >= o.r + r);
+  return BOXES.every((b) => gap(x, y, b) >= r) && [...ROUND, ...stools].every((o) => Math.hypot(o.x - x, o.y - y) >= o.r + r);
 }
 
 const STEP = 0.25, SIDE = Math.round(ROOM.n / STEP) + 1, CROWD = 0.62;
@@ -39,7 +42,7 @@ function between(from, to, others) {
   // Someone right beside the start or the end can't be kept away from.
   const crowd = others.filter((o) => near(o, from) > 0.3 && near(o, to) > 0.3);
   // The last bit, to the edge of a seat or up to the counter, may be closer than a body to it.
-  const ok = (p) => free(p[0], p[1]) || Math.min(near(p, from), near(p, to)) < 0.35 && BOXES.every((b) => gap(p[0], p[1], b) > 0) && [PLANT, ...STOOLS].every((o) => near([o.x, o.y], p) >= o.r + BODY - 0.02);
+  const ok = (p) => free(p[0], p[1]) || Math.min(near(p, from), near(p, to)) < 0.35 && BOXES.every((b) => gap(p[0], p[1], b) > 0) && [...ROUND, ...STOOLS].every((o) => near([o.x, o.y], p) >= o.r + BODY - 0.02);
   const met = (p) => crowd.some((o) => near(o, p) < CROWD);
   /** What a straight line costs: its length, six more times for the part through somebody. Infinity through furniture. */
   const line = (p, q) => { const far = near(p, q), n = Math.max(1, Math.ceil(far / 0.05)); let hit = 0;
@@ -81,7 +84,7 @@ function cut(p, q) {
   const deep = q[0] + q[1] - p[0] - p[1], at = (k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
   if (Math.abs(deep) < 0.05) return [q];
   const side = [p[0] - p[1], q[0] - q[1]], beside = (o) => Math.min(...side) < o.x - o.y + 2.4 && Math.max(...side) > o.x - o.y - 2.4; // only what they overlap on the picture
-  const ks = [PLANT, ...STOOLS].filter(beside).map((o) => (o.x + o.y - p[0] - p[1]) / deep).filter((k) => k > 0.01 && k < 0.99);
+  const ks = [PLANT, CHALK, ...STOOLS].filter(beside).map((o) => (o.x + o.y - p[0] - p[1]) / deep).filter((k) => k > 0.01 && k < 0.99);
   return [...new Set(ks)].sort((a, b) => a - b).map(at).concat([q]);
 }
 export const READY = 60; // ms before the first step: everything that goes along is drawn at the start once
@@ -116,7 +119,7 @@ export function depart(from, to, others, walks, now, wait = 0) {
 }
 /** A place for one more where a station is full: the nearest bit of floor that is nobody's. */
 export function overflow([x, y], taken) {
-  const all = [...Object.values(SPOTS).flat(), ...taken]; let best = null, low = Infinity;
+  const all = [...Object.values(SPOTS).flat(), CHALK.by, ...taken]; let best = null, low = Infinity;
   for (let a = 0.4; a < ROOM.n; a += 0.3) for (let b = 0.4; b < ROOM.n; b += 0.3) { const d = near([a, b], [x, y]); if (d < low && free(a, b) && !hidden([a, b]) && all.every((o) => near(o, [a, b]) >= 0.8)) { low = d; best = [a, b]; } }
   return best;
 }
@@ -140,5 +143,18 @@ export function standBy([x, y], taken, kept = []) {
   }
   return overflow([x, y], [...taken, ...kept]) ?? [x, y];
 }
-/** Right behind the sofa's back or the plant, where a helper would be out of sight. */
-function hidden([x, y]) { const before = PLANT.x + PLANT.y - x - y; return (behind([x, y]) && x > A - 1.2 && y > A - 1.2) || (Math.abs(x - y - PLANT.x + PLANT.y) < 0.9 && before > 0 && before < 3); }
+/** Right behind the sofa's back, the plant or the chalkboard, where a helper would be out of sight. */
+function hidden([x, y]) {
+  const covers = (o, wide) => { const before = o.x + o.y - x - y; return Math.abs(x - y - o.x + o.y) < wide && before > 0 && before < 3; };
+  return (behind([x, y]) && x > A - 1.2 && y > A - 1.2) || covers(PLANT, 0.9) || covers(CHALK, 1.2);
+}
+
+export const WRITE = 4200, LATE = 60e3; // ms at the board; ms after which a line is no news
+/** Who is at the Chalkboard, one at a time: { who, until, queue, seen }. `newest` has when each agent last wrote. `until` is null while `who` is on the way there: the caller sets it. */
+export function turns(cur, newest, now) {
+  const seen = {}, here = (id) => id in newest && now - newest[id] < LATE, queue = (cur?.queue ?? []).filter(here);
+  let { who = null, until = null } = cur ?? {}; if (!(who in newest) || (until && now >= until)) who = until = null;
+  for (const [id, t] of Object.entries(newest)) { seen[id] = t; if (t > (cur?.seen[id] ?? 0) && here(id) && id !== who && !queue.includes(id)) queue.push(id); }
+  if (!who && queue.length) who = queue.shift();
+  return { who, until, queue, seen };
+}

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SPOTS, ROOM, seat } from "../mods/coffee-bar/logic.js";
-import { standBy, depart, pause, overflow, READY, route, setOff, legOf, whereabouts, behind, free, STOOLS, PLANT, SOFA, COUNTER, SPEED, BODY } from "../mods/coffee-bar/walk.js";
-const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), all = Object.values(SPOTS).flat();
+import { standBy, depart, pause, overflow, READY, route, setOff, legOf, whereabouts, behind, free, STOOLS, PLANT, CHALK, SOFA, COUNTER, SPEED, BODY } from "../mods/coffee-bar/walk.js";
+const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), all = [...Object.values(SPOTS).flat(), CHALK.by];
 const inside = ([x, y]) => x < COUNTER || y < COUNTER || (x > SOFA.at && y > SOFA.at && x < SOFA.end && y < SOFA.end && (x < SOFA.at + SOFA.deep || y < SOFA.at + SOFA.deep));
 const points = (from, way) => { const out = []; let p = from; for (const q of way) { for (let k = 0; k <= 50; k++) out.push([p[0] + (q[0] - p[0]) * k / 50, p[1] + (q[1] - p[1]) * k / 50]); p = q; } return out; };
 test("nobody walks through furniture, from any spot to any other", () => {

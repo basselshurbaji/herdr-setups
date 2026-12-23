@@ -19,4 +19,4 @@ export const wearing = (id, effort, look, k, still) => div().relative().flex_non
   .child(div().absolute().left(0).top((22 - HEAD) * k).w(24 * k).h(32 * k).overflow_hidden().child(image(`${ART}barista-${look}.svg`).absolute().left(-ORDER * 24 * k).top(0).w(24 * SHEET * k).h(32 * k)))
   .child(div().absolute().left(0).top(0).child(hat(id, effort, 24 * k, still)));
 /** Where the "order" pose is in a barista's sheet, and how many frames that has. */
-export const ORDER = 4, SHEET = 32;
+export const ORDER = 4, SHEET = 34;

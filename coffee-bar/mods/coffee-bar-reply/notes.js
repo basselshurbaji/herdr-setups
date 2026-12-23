@@ -12,7 +12,7 @@ export function carry(cur, list, now) {
   return { seen, out };
 }
 /** What an agent is told when you choose who it should work with; `name` is null when it may choose. `about` is what you add. */
-export function together(name, about = "") {
-  const find = "the Chalkboard (python3 ~/.claude/hooks/coffee-bar-board.py)", then = "message them, and agree who does what before either of you changes anything";
+export function together(name, about = "", board = "python3 ~/.claude/hooks/coffee-bar-board.py") {
+  const find = `the Chalkboard (${board})`, then = "message them, and agree who does what before either of you changes anything";
   return (name ? `Collaborate with ${name}. Find them on ${find}, ${then}.` : `Collaborate with another agent. Look at ${find} and choose the one whose work fits best, or tell me if nobody's does. Say who and why, ${then}.`) + (about.trim() ? ` It's about: ${about.trim()}` : "");
 }

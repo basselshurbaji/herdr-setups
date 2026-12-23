@@ -1,7 +1,8 @@
 // Starts an agent: on which device, which one, in which folder, afresh or from an earlier session.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, panes, machines, knownAgents, exec, home, pickFolder, shared, setShared, checking, readTextFile, appHome, terminals } from "herdr";
+import { run, props, closeOverlay, theme, machines, knownAgents, shared, setShared, checking, readTextFile, terminals } from "herdr";
+import { spaces, panes, exec, home, pickFolder, appHome, full } from "./computer.js";
 import { expand, tilde, base, parent, around, lookIn, isPath, offer } from "./folders.js";
 
 const LAST = "coffee-bar.new"; // shared key: per device, the agent and folders used last
@@ -62,7 +63,7 @@ export default class CoffeeBarNew extends View {
   recent() {
     const mine = spaces().filter((s) => s.machine === this.machine), ids = new Set(mine.flatMap((s) => s.tabs.map((t) => t.id)));
     const open = [...panes().filter((p) => ids.has(p.tab)).map((p) => p.cwd), ...mine.map((s) => s.folder)];
-    return [...new Set([...(this.last().folders ?? []), ...open].filter((p) => p?.startsWith("/")))];
+    return [...new Set([...(this.last().folders ?? []), ...open].filter(full))];
   }
 
   rows() { return offer(this.query, this.recent(), this.dirs[this.on] ?? {}, this.home); }

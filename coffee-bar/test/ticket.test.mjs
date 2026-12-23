@@ -14,7 +14,7 @@ test("an answer goes only to the question it was given for", () => { const q = o
 const H = (globalThis.H = {});
 registerHooks({ resolve: (s, c, n) => (["herdr", "gpui-kit", "gpui-base"].includes(s) ? { url: "stub:" + s, shortCircuit: true } : n(s, c)),
   load: (u, c, n) => { if (!u.startsWith("stub:")) return n(u, u.endsWith(".js") ? { ...c, format: "module" } : c); const want = new Set();
-    for (const f of ["main", "effort", "effort-art", "facts", "trackers", "hobbies", "tools"]) for (const m of read(new URL(`../mods/coffee-bar/${f}.js`, import.meta.url), "utf8").matchAll(/import \{([^}]*)\} from "(herdr|gpui-kit|gpui-base)"/g)) if ("stub:" + m[2] === u) m[1].split(",").forEach((x) => want.add(x.trim().split(" as ")[0]));
+    for (const f of ["main", "effort", "effort-art", "facts", "trackers", "hobbies", "tools", "computer"]) for (const m of read(new URL(`../mods/coffee-bar/${f}.js`, import.meta.url), "utf8").matchAll(/import \{([^}]*)\} from "(herdr|gpui-kit|gpui-base)"/g)) if ("stub:" + m[2] === u) m[1].split(",").forEach((x) => want.add(x.trim().split(" as ")[0]));
     return { format: "module", shortCircuit: true, source: [...want].filter(Boolean).map((x) => (x === "View" ? "export class View {}" : `export const ${x} = (...a) => globalThis.H.${x}?.(...a);`)).join("\n") }; } });
 const { default: Bar } = await import("../mods/coffee-bar/main.js");
 async function click({ screens, status = "blocked", times = 1, demo = false }) {

@@ -1,4 +1,4 @@
-import importlib.util, json, os, pathlib, plistlib, shutil, subprocess, sys, tempfile, unittest
+import contextlib, importlib.util, io, json, os, pathlib, plistlib, re, shutil, subprocess, sys, tempfile, unittest, unittest.mock
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HOOK = ROOT / "hooks/coffee-bar-activity.py"
 sys.dont_write_bytecode = True
@@ -214,11 +214,39 @@ class T(unittest.TestCase):
     def test_install_with_one_command(self):
         home, app, cl, run = self.fresh(); cl.mkdir(); now = lambda: (cl / "settings.json").read_text(); board = cl / "hooks/coffee-bar-board.py"
         r = run(); self.assertEqual((r.returncode, r.stderr), (0, "")); self.assertIn("layout.switch", r.stdout)
-        first = now(); self.assertIn("coffee-bar-activity.py", first); self.assertIn("coffee-bar-board.py", first); self.assertNotIn("statusLine", first); self.assertIn("coffee-bar.next", (app / "keys.json").read_text())
+        first = now(); self.assertIn("coffee-bar-activity.py", first); self.assertIn("coffee-bar-board.py", first); self.assertIn("coffee-bar-cost.py", first); self.assertIn("coffee-bar.next", (app / "keys.json").read_text())
         (app / "keys.json").write_text("{}"); board.write_text("old")  # an update: no shortcut comes back that you took out, no script stays old, nothing else moves
         self.assertIn("Updated", run().stdout); self.assertEqual((now(), (app / "keys.json").read_text()), (first, "{}")); self.assertGreater(len(board.read_text()), 100); self.assertEqual(list(cl.glob("*.before-*")), [])
         run("--remove"); run("--hooks"); run(); self.assertNotIn("coffee-bar-board.py", now())  # what you left out stays out
         board.write_text("old"); run("--layout"); self.assertGreater(len(board.read_text()), 100)
+    def test_install_asks(self):
+        import pty
+        def talk(*says):
+            """Answers the installer in a terminal, one line at a time."""
+            home, app, cl, _ = self.fresh(); cl.mkdir(); (home / ".local/bin").mkdir(parents=True); do = home / ".local/bin/herdr-app"; do.write_text(f'#!/bin/sh\n[ "$1" = do ] && echo "$@" >> "{home}/did"\nexit 0\n'); do.chmod(0o755)
+            a, b = pty.openpty(); p = subprocess.Popen([sys.executable, ROOT / "tools/install.py"], env=self.env, stdin=b, stdout=b, stderr=b); os.close(b); out, left = "", list(says)
+            while True:
+                try: got = os.read(a, 9999).decode()
+                except OSError: got = ""
+                if not got: break
+                out += got
+                if left and re.search(r"(café|no): $", out): os.write(a, (left.pop(0) + "\n").encode()); out += "\n"
+            os.close(a); self.assertEqual((p.wait(), left), (0, []), out)
+            s = (cl / "settings.json").read_text() if (cl / "settings.json").exists() else ""; keys = (app / "keys.json").exists()
+            return [n for n, had in (("hooks", "activity.py" in s), ("board", "board.py" in s), ("keys", keys), ("cost", "cost.py" in s)) if had], (home / "did").exists(), out
+        every = ["hooks", "board", "keys", "cost"]
+        for said in ("", "all"): self.assertEqual(talk(said, "")[:2], (every, True))
+        self.assertEqual(talk("1, 3", "n")[:2], (["hooks", "keys"], False)); self.assertEqual(talk("2", "n")[0], ["board"]); self.assertEqual(talk("0", "")[:2], ([], True))
+        got, did, out = talk("5", "chalkboard", "0 1", "4", "n"); self.assertEqual(got, ["cost"]); self.assertEqual(out.count("Those are the numbers"), 3); self.assertIn("Settings > Look", out)
+    def test_the_command_for_windows(self):
+        spec = importlib.util.spec_from_file_location("install", ROOT / "tools/install.py"); I = importlib.util.module_from_spec(spec)
+        with contextlib.suppress(SystemExit), unittest.mock.patch.object(sys, "argv", ["x", "--help"]), contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())): spec.loader.exec_module(I)
+        I.WINDOWS, I.python = True, lambda: "python3"
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d, "a b.py"); f.write_text("import sys\nif __name__ == '__main__': print(sys.argv[1:], __file__, sys.stdin.read()); sys.exit(3)"); shells = [["sh", "-c"]] + ([["pwsh", "-NoProfile", "-Command"]] if shutil.which("pwsh") else [])
+            for sh in shells:
+                go = lambda p: subprocess.run([*sh, I.call(p, " hook")], input="é", text=True, capture_output=True)
+                r = go(f); self.assertEqual(r.stdout.strip(), f"['hook'] {f} é"); self.assertNotEqual(r.returncode, 0); r = go(f.with_name("gone.py")); self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
     def test_install_without_claude_code(self):
         home, app, cl, run = self.fresh(); r = run(); self.assertEqual(r.returncode, 0); self.assertIn("Claude Code isn't", r.stdout); self.assertFalse(cl.exists()); self.assertTrue((app / "layouts/coffee-bar.json").exists())
         self.assertEqual(run("--hooks").returncode, 0); self.assertTrue((cl / "settings.json").exists())  # asked for by name
@@ -239,7 +267,9 @@ class T(unittest.TestCase):
     def test_install_an_older_herdr(self):
         home, app, cl, run = self.fresh(); at = home / "Herdr.app/Contents"; (at / "MacOS").mkdir(parents=True); (at / "MacOS/Herdr").touch(mode=0o755); (home / ".local/bin").mkdir(parents=True); (home / ".local/bin/herdr-app").symlink_to(at / "MacOS/Herdr")
         for v, old in (("0.1.9", True), ("0.1.21", False), ("0.2.0", False)):
-            (at / "Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": v})); r = run(); self.assertEqual((r.returncode, f"You have Herdr {v}" in r.stdout), (0, old), v)
+            (at / "Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": v}))
+            if sys.platform != "darwin": (at / "MacOS/Herdr").write_text(f"#!/bin/sh\necho herdr-app {v}\n")  # elsewhere it's asked
+            r = run(); self.assertEqual((r.returncode, f"You have Herdr {v}" in r.stdout), (0, old), v)
         self.assertIn(f"{home}/.local/bin/herdr-app", r.stdout)  # this terminal doesn't find it by its name
     def test_remove_gives_everything_back(self):
         home, app, cl, run = self.fresh(); (home / "dots").mkdir(); cl.mkdir(); real, link = home / "dots/claude.json", cl / "settings.json"

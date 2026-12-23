@@ -2,7 +2,8 @@
 // Props: { mode, cwd, on, only }: the kind to begin with, the folder and its device, and one file to stay in.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, VirtualListScrollHandle } from "gpui-base";
-import { run, props, closeOverlay, theme, settings, exec, readTextFile, shared, setShared, checking } from "herdr";
+import { run, props, closeOverlay, theme, settings, readTextFile, shared, setShared, checking } from "herdr";
+import { exec } from "./computer.js";
 import { MODES, MAX, lineOf, files, grepArgs, plainArgs, marker, hits, recents, parts, around } from "./find.js";
 
 const ROW = 27, LINE = 20, SHOWN = 13, ROOM = 2000000;

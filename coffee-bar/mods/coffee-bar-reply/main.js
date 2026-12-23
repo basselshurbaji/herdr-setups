@@ -4,7 +4,8 @@
 // Without a terminal it takes the agent that has waited longest.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, hc, run, props, closeOverlay, theme, checking, home, readTextFile } from "herdr";
+import { agents, hc, run, props, closeOverlay, theme, checking, readTextFile } from "herdr";
+import { home, board } from "./computer.js";
 import { parse, step, waiting } from "./screen.js";
 import { together } from "./notes.js";
 
@@ -28,7 +29,7 @@ export default class CoffeeBarReply extends View {
   }
 
   get agent() { return agents().find((a) => a.address === this.id); }
-  message() { if (this.mate !== undefined) return together(this.mate?.call ?? null, this.input.value()); return [props()?.text, this.input.value().trim()].filter(Boolean).join(" "); }
+  message() { if (this.mate !== undefined) return together(this.mate?.call ?? null, this.input.value(), board()); return [props()?.text, this.input.value().trim()].filter(Boolean).join(" "); }
   close() { closeOverlay(props()?.overlay); }
   visit() { this.close(); run("agent.focus", { terminal: this.id }); }
 

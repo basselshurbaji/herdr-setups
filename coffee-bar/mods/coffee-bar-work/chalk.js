@@ -9,4 +9,4 @@ export const since = (ms) => { const m = Math.floor(Math.max(0, ms) / 6e4); retu
 export const says = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const SCRIPT = ".claude/hooks/coffee-bar-board.py"; // in your home folder
 /** What an agent is asked. It names the command, as the session may be from before the board. */
-export const ASK = `Write one line on the Chalkboard about what you're working on now, in a few plain words, then go on: python3 ~/${SCRIPT} say "..."`;
+export const ask = (board) => `Write one line on the Chalkboard about what you're working on now, in a few plain words, then go on: ${board} say "..."`;

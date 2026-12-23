@@ -1,0 +1,26 @@
+name: Coffee Bar
+on:
+  push: { branches: [main], paths: ["coffee-bar/**", ".github/workflows/coffee-bar.yml", ".gitattributes"] }
+  pull_request: { paths: ["coffee-bar/**", ".github/workflows/coffee-bar.yml", ".gitattributes"] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults: { run: { working-directory: coffee-bar, shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - name: The café
+        run: node --test test/*.mjs
+      - name: Installer, hooks and sessions, for real on Windows
+        if: runner.os == 'Windows' && !cancelled()
+        run: python test/test_windows.py -v
+      - name: Installer, hooks and sessions
+        if: runner.os != 'Windows' && !cancelled()
+        run: for t in hook board sessions; do python3 test/test_$t.py || bad=1; done; exit ${bad:-0}

@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Installs Coffee Bar into the Herdr app. Run it again to update.
 
-  tools/install.py            the recommended setup: --layout --hooks --board --keys. Later on it updates the parts you have
+  tools/install.py            asks what you want; Enter takes everything. Later on it updates the parts you have
+  tools/install.py --all      everything, without asking: --hooks --board --keys --cost
   tools/install.py --remove   take out everything it added
 
-Or choose the parts yourself. The layout always comes along:
-  --layout   only the layout, theme and mods; Claude Code's settings and your shortcuts stay as they are. Update with it too
-  --hooks    register the Claude Code hook (the brewing stages need it)
+Or choose the parts yourself, also to add one later. The café always comes along:
+  --layout   only the café; Claude Code's settings and your shortcuts stay as they are. Update with it too
+  --hooks    let Claude Code tell the café what each agent is doing (the stations need it)
   --board    let Claude Code sessions use the Chalkboard, and tell them it's there (a few lines of context each)
-  --cost     note what each Claude Code session costs (uses its status line; one you have keeps working)
   --keys     add its shortcuts to keys.json (yours are kept)
+  --cost     note what each Claude Code session costs (uses its status line; one you have keeps working)
+
+On Windows: python tools\\install.py
 """
-import json, os, plistlib, re, shutil, sys, time
+import json, os, plistlib, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent
@@ -24,7 +27,12 @@ FILES = ["themes/coffee-bar.json", "layouts/coffee-bar.svg", "layouts/coffee-bar
 MODS = ["mods/coffee-bar-find", "mods/coffee-bar-work", "mods/coffee-bar-prs", "mods/coffee-bar-reply", "mods/coffee-bar-tidy", "mods/coffee-bar-toast", "mods/coffee-bar-new", "mods/coffee-bar-menu", "mods/coffee-bar-effort", "mods/coffee-bar"]
 GONE = ["mods/coffee-bar-tasks"]  # parts of earlier versions
 NEEDS = "0.1.21"  # the Herdr it was made on
-FLAGS = {"--layout", "--hooks", "--board", "--cost", "--keys", "--remove"}
+WINDOWS, MAC = os.name == "nt", sys.platform == "darwin"
+ALL = ["--hooks", "--board", "--keys", "--cost"]
+FLAGS = {*ALL, "--all", "--layout", "--remove"}
+WHAT = ["Stations    Claude Code tells the café what each agent is doing", "Chalkboard  agents see what the others are working on (adds a few lines to their context)",
+        "Shortcuts   such as going to the agent that waits for you", "Cost        what each session costs (in Claude Code's status line; one you have keeps working)"]
+NEXT = f"{'cmd' if MAC else 'ctrl'}-shift-l"  # Herdr's own shortcut for another layout
 BOARD_EVENTS = ["SessionStart", "UserPromptSubmit", "SessionEnd"]
 EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
           "PreCompact", "SubagentStart", "SubagentStop", "Stop", "SessionEnd"]
@@ -79,6 +87,26 @@ def settings():
                  "To install without touching Claude Code: tools/install.py --layout --keys")
 
 
+def python():
+    """What Python is called on Windows. Its python3 may only open the Store, so each name is tried."""
+    for name in ("python", "py", "python3"):
+        try:
+            if subprocess.run([name, "-c", "print(7)"], capture_output=True, text=True, timeout=10).stdout.strip() == "7":
+                return name
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return f'"{Path(sys.executable).as_posix()}"'
+
+
+def call(script, args=""):
+    """The command that runs one of our scripts. Without its file it does nothing: Python would end with 2, which makes Claude Code refuse what you typed.
+    On Windows it has to work in Git Bash and in PowerShell, so there Python itself looks whether the file is there."""
+    if not WINDOWS:
+        return f'[ ! -f "{script}" ] || python3 "{script}"{args}'
+    return (f"{python()} -X utf8 -c \"import os,runpy,sys; sys.argv=sys.argv[1:]; os.path.exists(sys.argv[0]) and runpy.run_path(sys.argv[0],run_name='__main__')\""
+            f' "{Path(script).as_posix()}"{args}')
+
+
 def cost(data, add):
     """Puts ours in as the status line and keeps the one that was there, or puts that one back."""
     now = data.get("statusLine")
@@ -88,7 +116,7 @@ def cost(data, add):
             YOURS.write_text(json.dumps(now, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         else:
             YOURS.unlink(missing_ok=True)
-        data["statusLine"] = {**(now or {}), "type": "command", "command": f'python3 "{COST}"'}
+        data["statusLine"] = {**(now or {}), "type": "command", "command": call(COST)}
     elif not add and ours:
         if YOURS.exists():
             data["statusLine"] = read(YOURS)[1]
@@ -107,8 +135,8 @@ def hooks(data, script, events=(), args="", **how):
             table[ev] = [g for g in table[ev] if g["hooks"]]
             if not table[ev]:
                 del table[ev]
-    for ev in events:  # without its file it does nothing: python3 would end with 2, which makes Claude Code refuse what you typed
-        table.setdefault(ev, []).append({"hooks": [{"type": "command", "command": f'[ ! -f "{script}" ] || python3 "{script}"{args}', **how, "timeout": 5}]})
+    for ev in events:
+        table.setdefault(ev, []).append({"hooks": [{"type": "command", "command": call(script, args), **how, "timeout": 5}]})
     if table:
         data["hooks"] = table
     elif had:
@@ -117,7 +145,7 @@ def hooks(data, script, events=(), args="", **how):
 
 def keys(add):
     """Adds the shortcuts that aren't taken, or takes out those still as we added them. Says whether it could."""
-    path, ours = APP / "keys.json", SRC / "mods/coffee-bar/KEYS.json"
+    path, ours = APP / "keys.json", SRC / "mods/coffee-bar" / ("KEYS.json" if MAC else "KEYS.other.json")  # elsewhere ctrl-shift is Herdr's own
     if not add and not path.exists():
         return True
     try:
@@ -140,17 +168,47 @@ def keys(add):
 
 def command():
     """How to call herdr-app: by its name, or in full when this terminal doesn't find it. Herdr puts it there when it opens."""
-    full = Path.home() / ".local/bin/herdr-app"
+    full = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/herdr-app/herdr-app.exe" if WINDOWS else Path.home() / ".local/bin/herdr-app"
     return "herdr-app" if shutil.which("herdr-app") or not full.exists() else str(full)
 
 
 def version():
     """Herdr's version as its app says, without starting it; None if there's no telling."""
     try:
+        if not MAC:
+            return re.search(r"\d+(\.\d+)+", subprocess.run([command(), "--version"], capture_output=True, text=True, timeout=10).stdout)[0]
         with open(Path(shutil.which(command())).resolve().parent.parent / "Info.plist", "rb") as f:
             return str(plistlib.load(f)["CFBundleShortVersionString"])
     except Exception:
         return None
+
+
+def ask():
+    """Which parts someone wants. Enter is everything."""
+    print("Coffee Bar puts a café beside your terminals. What else should it install?\n")
+    for n, what in enumerate(WHAT, 1):
+        print(f"  {n}  {what}")
+    while True:
+        said = input("\nPress Enter for everything (recommended), or type the numbers you want, such as 1 3. 0 is only the café: ").strip().lower()
+        picked = set(re.findall(r"\d+", said))
+        if said in ("", "all", "y", "yes"):
+            return set(ALL)
+        if picked <= set("01234") and re.fullmatch(r"[\d\s,]+", said) and (picked == {"0"} or "0" not in picked):
+            return {ALL[int(n) - 1] for n in picked - {"0"}} or {"--layout"}
+        print("Those are the numbers 1 to 4, or 0.")
+
+
+def switch():
+    """Offers to show it right away."""
+    try:
+        if input("\nShow Coffee Bar in Herdr now? Enter is yes, n is no: ").strip().lower() in ("", "y", "yes"):
+            r = subprocess.run([command(), "do", "layout.switch", '{"name":"coffee-bar"}'], capture_output=True, text=True, timeout=10)
+            if r.returncode == 0:
+                return True
+            print("Herdr didn't answer. Is it open?")
+    except (OSError, subprocess.SubprocessError, EOFError):
+        pass
+    return False
 
 
 def remove():
@@ -173,7 +231,7 @@ def remove():
             f.unlink(missing_ok=True)
         if Path(state).is_dir() and not any(Path(state).iterdir()):
             Path(state).rmdir()
-    print("Removed Coffee Bar. If Herdr still shows it, press ctrl-shift-l there for another layout.")
+    print(f"Removed Coffee Bar. If Herdr still shows it, press {NEXT} there for another layout.")
     if (APP / "shared.json").exists() and '"coffee-bar.' in (APP / "shared.json").read_text(encoding="utf-8", errors="replace"):  # not ours to edit: a running Herdr writes it again from memory
         print(f"Herdr's own {APP / 'shared.json'} still has what the café last showed, such as Chalkboard lines and pull request titles.")
     kept = [str(p) for p in (Path.home() / ".config/coffee-bar", *SETTINGS.parent.glob("settings.json.before-coffee-bar-*"), *APP.glob("keys.json.before-coffee-bar-*")) if p.exists()]
@@ -193,16 +251,21 @@ def main():
         return remove()
     if not APP.is_dir():
         sys.exit(f"Herdr hasn't made its folder yet ({APP}). Install Herdr from https://herdr.dev, open it once, then run this again.")
-    claude, first = not args or bool(args - {"--layout", "--keys"}), False
+    if "--all" in args:
+        args = set(ALL)
+    claude, first, talk = not args or bool(args - {"--layout", "--keys"}), False, sys.stdin.isatty() and sys.stdout.isatty()
     data = settings() if claude else None
     if not args:
         parts = {"--hooks": HOOK, "--board": BOARD, "--cost": COST}
         args = {flag for flag, script in parts.items() if script.name in json.dumps(data)}  # an update: what's there, and nothing you left out
         if not args:
             first = True
-            args = {"--hooks", "--board", "--keys"} if CLAUDE.is_dir() or shutil.which("claude") else {"--keys"}
-            if "--hooks" not in args:
-                print("Claude Code isn't on this Mac yet, so its parts were left out. Run this again once it is.")
+            if CLAUDE.is_dir() or shutil.which("claude"):
+                args = ask() if talk else set(ALL)
+            else:
+                args = {"--keys"}
+                print("Claude Code isn't on this computer yet, so its parts were left out. Run this again once it is.")
+            claude = bool(args - {"--layout", "--keys"})
     had = (APP / "layouts/coffee-bar.json").exists()
     for m in GONE:
         shutil.rmtree(APP / m, ignore_errors=True)
@@ -242,11 +305,16 @@ def main():
     v, number = version(), lambda v: [int(n) for n in re.findall(r"\d+", v)]
     if v and number(v) < number(NEEDS):
         print(f"You have Herdr {v}, and this was made on {NEEDS}. If something is missing or broken, update Herdr first (Settings > Updates).")
-    if first or not had:
-        print(f"Switch to it, with Herdr open:\n  {command()} do layout.switch '{{\"name\":\"coffee-bar\"}}'")
+    if (first or not had) and not (talk and switch()):
+        how = "" if WINDOWS else f", or run:\n  {command()} do layout.switch '{{\"name\":\"coffee-bar\"}}'"  # its quotes don't survive every PowerShell
+        print(f"To see it, open Herdr and choose Coffee Bar in Settings > Look{how}")
 
 
+for out in (sys.stdout, sys.stderr):
+    out.reconfigure(errors="replace")  # an old Windows terminal may not know every letter
 try:
     main()
+except (KeyboardInterrupt, EOFError):
+    sys.exit("\nStopped. Run it again whenever you like.")
 except OSError as e:
     sys.exit(f"Stopped: {e.strerror}: {e.filename}\nOnce that's solved, run the same command again; it picks up from there.")

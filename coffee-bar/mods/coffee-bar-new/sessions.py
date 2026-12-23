@@ -4,7 +4,7 @@
   prs                      the newest session of each pull request, as JSON { link: session }
   close <pid> <session>    ends the program that has a session open, once sure it is that one
 """
-import json, mmap, os, re, signal, subprocess, sys, time
+import glob, json, mmap, os, re, signal, subprocess, sys, time
 
 HOME = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
 MOST = 30
@@ -16,6 +16,38 @@ def ps(pid, *what):
     return " ".join(r.stdout.split())
 
 
+def same(d):
+    """Whether the program that has a session open still runs, and isn't another one with its number."""
+    pid, began = int(d["pid"]), " ".join(str(d.get("procStart")).split())
+    if pid < 2:
+        return False
+    if os.name == "nt":  # no telling since when, so by its name
+        r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True, errors="replace")
+        return bool(re.match(r'"(claude|node|bun)[^"]*","%d"' % pid, r.stdout.strip(), re.I))
+    if ps(pid, "-o", "lstart=") == began:
+        return True
+    try:  # Linux counts it in ticks since it started up
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[19] == began
+    except (OSError, IndexError):
+        return False
+
+
+def terminal(d):
+    """The Herdr terminal a session is in, from its program's environment. Windows doesn't show that, but the café's hook noted it."""
+    if os.name != "nt":
+        term = re.search(r"(?:^| )HC_TERMINAL_ID=(\w+)", ps(d["pid"], "eww", "-o", "command="))
+        return term[1] if term else None
+    for path in glob.glob(os.path.expanduser("~/.local/state/coffee-bar/*.json")):
+        try:
+            with open(path, encoding="utf-8") as f:
+                if json.load(f).get("session") == d["sessionId"]:
+                    return os.path.basename(path).split(".")[0]
+        except (OSError, ValueError, AttributeError):
+            continue
+    return None
+
+
 def running():
     """session id -> what has it open now. A file left by a crash, or a pid used again since, doesn't count."""
     out, folder = {}, os.path.join(HOME, "sessions")
@@ -25,8 +57,7 @@ def running():
         try:
             with open(os.path.join(folder, name)) as f:
                 d = json.load(f)
-            pid = int(d["pid"])
-            if pid > 1 and ps(pid, "-o", "lstart=") == " ".join(str(d["procStart"]).split()):
+            if same(d):
                 out[d["sessionId"]] = d
         except (OSError, ValueError, KeyError, TypeError):
             continue
@@ -63,8 +94,7 @@ def describe(path, log, when, live):
     s = dict(id=sid, when=int(when * 1000), app=(now or {}).get("entrypoint", origin(log)) == "claude-desktop",
              title=last(log, "custom-title", "customTitle") or last(log, "ai-title", "aiTitle") or (now or {}).get("name") or last(log, "last-prompt", "lastPrompt") or "Untitled")
     if now:
-        term = re.search(r"(?:^| )HC_TERMINAL_ID=(\w+)", ps(now["pid"], "eww", "-o", "command="))
-        s.update(pid=now["pid"], busy=now.get("status") == "busy", terminal=term[1] if term else None)
+        s.update(pid=now["pid"], busy=now.get("status") == "busy", terminal=terminal(now))
     return s
 
 
@@ -93,7 +123,7 @@ def home_of(log, name):
     for m in re.finditer(rb'"cwd":("(?:[^"\\]|\\.)*")', log):
         cwd = json.loads(m[1])
         if re.sub(r"[^A-Za-z0-9]", "-", cwd) == name:
-            return cwd if os.path.isdir(cwd) else None
+            return (cwd.replace("\\", "/") if os.name == "nt" else cwd) if os.path.isdir(cwd) else None  # as the café writes folders
     return None
 
 
@@ -146,6 +176,8 @@ def close(pid, sid):
         return "closed"  # it ended by itself
     if d["pid"] != pid:
         return "moved"
+    if os.name == "nt":  # it can't be asked to end there, only cut off
+        return "still open"
     os.kill(pid, signal.SIGTERM)
     for _ in range(80):
         time.sleep(0.1)

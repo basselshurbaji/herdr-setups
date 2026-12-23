@@ -1,8 +1,9 @@
 // The Chalkboard: everyone at work on the left, what the chosen one is doing on the right. The café gathers it all and shares it as "coffee-bar.board"; the lines are the agents' own. `v` is the view of main.js.
 import { div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, hc, shared, run, window, home, readTextFile, terminals } from "herdr";
-import { crowd, says, since, last, ASK, SCRIPT } from "./chalk.js";
+import { hc, shared, run, window, readTextFile, terminals } from "herdr";
+import { exec, home, board } from "./computer.js";
+import { crowd, says, since, last, ask, SCRIPT } from "./chalk.js";
 
 const SHEET = { frames: 34, w: 24, h: 32 }; // a barista's pictures: two for each of 17 poses
 const people = () => { const live = new Set(terminals().map((x) => x.address)); return crowd(Object.fromEntries(Object.entries(shared("coffee-bar.board") ?? {}).filter(([id, a]) => a.demo || live.has(id)))); };
@@ -23,7 +24,7 @@ function pick(v, id, cx) { v.who = id; v.note = ""; v.bad = false; cx.notify(); 
 function ask(v, a, cx) {
   if (v.doing) return; v.doing = true; v.note = ""; v.bad = false; cx.notify();
   cx.spawn(async (cx) => {
-    const r = await hc(["send", a.id, "--", ASK]).catch(() => ({ code: 1, stdout: "", stderr: "" }));
+    const r = await hc(["send", a.id, "--", ask(board())]).catch(() => ({ code: 1, stdout: "", stderr: "" }));
     v.doing = false; v.bad = r.code !== 0; if (!v.bad) v.asked[a.id] = Date.now();
     if (v.who === a.id) v.note = v.bad ? (/"kind":\s*"blocked"/.test(r.stdout + r.stderr) ? "It's asking something now. Answer that first." : "Couldn't send that.") : "";
     cx.notify();

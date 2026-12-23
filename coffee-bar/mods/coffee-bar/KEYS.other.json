@@ -1,0 +1,18 @@
+{
+  "layout:coffee-bar": {
+    "alt-shift-c": "layout.toggle:cafe",
+    "alt-shift-n": "coffee-bar.next",
+    "alt-shift-r": "mod.open:coffee-bar-reply",
+    "alt-shift-p": "coffee-bar.prs",
+    "alt-shift-e": "coffee-bar-work.files",
+    "alt-shift-g": "coffee-bar-work.changes",
+    "alt-shift-o": "coffee-bar-work.find-files",
+    "alt-shift-f": "coffee-bar-work.find-text",
+    "alt-shift-y": "coffee-bar-work.find-recent",
+    "alt-shift-m": "coffee-bar-work.comments",
+    "alt-shift-b": "coffee-bar-work.board"
+  },
+  "mod:coffee-bar-work": {
+    "ctrl-f": "coffee-bar-work.find-here"
+  }
+}

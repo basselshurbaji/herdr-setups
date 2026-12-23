@@ -5,39 +5,44 @@ working, how far along they are, and who needs you.
 
 ![Coffee Bar](preview.png)
 
-Early release: made on macOS with Herdr 0.1.21 and Claude Code, not yet tried on many other setups.
+Early release: made and used on macOS, with Herdr 0.1.21 and Claude Code. Linux works in a test setup. Windows is new and hasn't been tried on a real one yet.
 
 ## Install
 
 You need:
 
-- A Mac with Apple silicon, and [Herdr](https://herdr.dev/download/), opened once.
+- [Herdr](https://herdr.dev/download/), opened once: on a Mac with Apple silicon, on Linux, or on Windows.
 - [Claude Code](https://claude.com/product/claude-code). Other agents show up too, but only as working, idle, needs you or ready.
-- `git` and `python3`, from anywhere. Most developers have them: `git --version && python3 --version` tells. If not, `xcode-select --install` adds both; Xcode itself isn't needed.
+- `git` and Python 3, from anywhere. To see whether you have them: `git --version` and `python3 --version` (on Windows `python --version`).
+  - Mac: `xcode-select --install` adds both. Xcode itself isn't needed.
+  - Linux: they're in your package manager.
+  - Windows: [Git for Windows](https://git-scm.com/download/win), as the café also uses the `sh` that comes with it, and [Python](https://www.python.org/downloads/).
 - For pull requests: [gh](https://cli.github.com), signed in with `gh auth login`. The rest works without it.
 
-**On Linux** it's untested in the app. The installer, hooks and tests pass on Debian, but there's no bringing an agent's browser forward and no count on the Dock icon, and some shortcuts differ: ctrl-shift-c may stay "copy" in a terminal, and ctrl-shift-p opens your pull requests instead of Herdr's list of commands.
-
 ```sh
-git clone https://github.com/basselshurbaji/herdr-setups && cd herdr-setups/coffee-bar
-tools/install.py
-herdr-app do layout.switch '{"name":"coffee-bar"}'
+git clone https://github.com/basselshurbaji/herdr-setups
+cd herdr-setups/coffee-bar
+python3 tools/install.py
 ```
 
-This installs the layout, the Claude Code hook, the Chalkboard and the shortcuts. To choose the parts yourself, name them:
+On Windows the last line is `python tools\install.py`.
 
-- `--layout` is only the layout. Claude Code's settings and your shortcuts stay as they are. Use it for updates too.
-- `--hooks` lets Claude Code sessions started afterwards show their stages. Without it, and for other agents, you get the basic states: working, idle, needs you, ready.
-- `--board` lets them use the [Chalkboard](#the-chalkboard). It adds a few lines to the context of sessions in Herdr, only while Coffee Bar is the layout.
-- `--keys` adds the [shortcuts](#shortcuts). `--cost` adds what each session costs, which the plain command leaves out; turn it on in Settings > Look.
+It asks what you want besides the café, and Enter takes everything, which is what I recommend:
+
+1. **Stations:** Claude Code tells the café what each agent is doing. Without this, and for other agents, you get the basic states: working, idle, needs you, ready.
+2. **Chalkboard:** agents [see what the others are working on](#the-chalkboard). It adds a few lines to the context of sessions in Herdr, only while Coffee Bar is the layout.
+3. **Shortcuts:** [these](#shortcuts). Yours are kept.
+4. **Cost:** what each session costs, noted through Claude Code's status line; one you have keeps working. Turn it on in Settings > Look.
+
+Then it offers to show the café. To skip the questions, say what you want: `--all`, `--layout` for only the café, or any of `--hooks`, `--board`, `--keys` and `--cost`. That's also how you add a part later.
 
 **It works** when a Claude Code session you start with **+ New** has a barista, and its ticket says "Reading" while it reads a file. If not, see [below](#if-something-is-off).
 
-**To update,** run `git pull && tools/install.py`. It updates the parts you have. **To go back,** press ctrl-shift-l in Herdr for the next layout, or choose one in Settings > Look.
+**To update,** run `git pull`, then the same install command. It updates the parts you have, without asking. **To go back,** press cmd-shift-l in Herdr (ctrl-shift-l on Linux and Windows) for the next layout, or choose one in Settings > Look.
 
-**To remove it,** go back first, then run `tools/install.py --remove`. Your own settings, hooks and shortcuts stay, and it lists what it leaves behind.
+**To remove it,** go back first, then run `python3 tools/install.py --remove`. Your own settings, hooks and shortcuts stay, and it lists what it leaves behind.
 
-Added it from Herdr's gallery? Run the commands above too, for the theme and the hook. To look around with made-up agents, run `herdr-app do coffee-bar.demo`, and again to end it.
+Added it from Herdr's gallery? Run the commands above too, for the theme and the rest. To look around with made-up agents, run `herdr-app do coffee-bar.demo`, and again to end it.
 
 ## The café
 
@@ -83,18 +88,22 @@ to see everyone, and for each one what they wrote so far, their pull requests, t
 - **Search** finds files and text in the agent's repo.
 - **Pull requests**, in the footer, lists the ones waiting for your review and your own. Pick up the session that worked on one, or start a new one.
 - **+ New** starts an agent or a terminal on any of your devices, or carries on with an earlier Claude session.
-- **Alerts** reach you in other apps too, with a count on the Dock icon. They come from a small app, also called Coffee Bar, that the café makes on your Mac; macOS may ask you to allow its notifications.
+- **Alerts** reach you in other apps too, with a count on the Dock icon. On a Mac they come from a small app, also called Coffee Bar, that the café makes there; macOS may ask you to allow its notifications. On Linux they use `notify-send`. On Windows they stay inside Herdr.
+- **An agent's browser** can be brought to the front, on a Mac only.
 
 ## Shortcuts
 
-| Key | |
-|---|---|
-| ctrl-shift-n / r | Go to the agent that has waited longest / reply to it |
-| ctrl-shift-e / g / m | Files / changes / pull request |
-| ctrl-shift-b | The Chalkboard |
-| ctrl-shift-p | Your pull requests |
-| ctrl-shift-c | Hide or show the café |
-| cmd-shift-o / cmd-shift-f / cmd-e | Find files / text / recent files (macOS) |
+| Mac | Linux and Windows | |
+|---|---|---|
+| ctrl-shift-n / r | alt-shift-n / r | Go to the agent that has waited longest / reply to it |
+| ctrl-shift-e / g / m | alt-shift-e / g / m | Files / changes / pull request |
+| ctrl-shift-b | alt-shift-b | The Chalkboard |
+| ctrl-shift-p | alt-shift-p | Your pull requests |
+| ctrl-shift-c | alt-shift-c | Hide or show the café |
+| cmd-shift-o / cmd-shift-f / cmd-e | alt-shift-o / f / y | Find files / text / recent files |
+| cmd-f | ctrl-f | Find in the open file |
+
+They differ because Herdr itself uses ctrl-shift on Linux and Windows.
 
 ## Settings
 
@@ -117,16 +126,18 @@ To see whether an Asana task is done or overdue, put a [personal access token](h
 - The hook writes a small file per terminal in `~/.local/state/coffee-bar`, readable only by you: the kind of activity, file name or site, Claude's description of a command or subagent, timings, effort, session id, links, also a task's from your prompt, and where a subagent's log is. Never the rest of a prompt, messages, code or commands.
 - What agents write on the Chalkboard stays in a file like that until their session ends; if it was cut off, until an agent uses the board a day or more later. Every agent here can read it, and what one reads becomes part of its conversation.
 - The café reads the end of an agent's screen, for its question and effort, Claude Code's saved sessions, git, and the list of running programs, to find an agent's browser. It types into an agent only when you press something.
-- While the café is on, what it shows is also in Herdr's `~/.config/herdr-app/shared.json`: Chalkboard lines, an agent's question, titles of sessions and pull requests, and folders. **Other accounts on your Mac may be able to read that file.** It's emptied of those when you switch to another layout. Recent files and folders, your baristas' names and your filters stay, also after `--remove`.
+- While the café is on, what it shows is also in Herdr's `~/.config/herdr-app/shared.json`: Chalkboard lines, an agent's question, titles of sessions and pull requests, and folders. **Other accounts on your computer may be able to read that file.** It's emptied of those when you switch to another layout. Recent files and folders, your baristas' names and your filters stay, also after `--remove`.
 - It goes online only through `gh`, for pull requests and GitHub issues, and to Asana if you gave a token. On your other devices it works through Herdr.
 - Herdr itself sends anonymous usage counts once a day. You can turn that off in Settings > Privacy.
 - Cost is Claude Code's own figure at API prices. On a subscription that isn't what you pay.
 
 ## If something is off
 
-- **`herdr-app` isn't found:** write `~/.local/bin/herdr-app`, or choose Coffee Bar in Settings > Look.
+- **`herdr-app` isn't found:** write `~/.local/bin/herdr-app` (on Windows, open a new terminal), or choose Coffee Bar in Settings > Look.
 - **Only "Working", never a stage:** that session started before the hook. Start a new one; `/hooks` in Claude Code lists the hook.
 - **"No details" on a pull request, or none at all:** hover over it, or open **Pull requests** below the café, for the reason. Mostly it's `gh auth login`.
+- **On Windows, nothing in Changes or Find:** the café looks for `sh` next to `git`, so it needs Git for Windows, not another git. With Herdr set to use WSL, Coffee Bar hasn't been tried.
+- **On Windows, an earlier session won't close from + New:** close it in its own window; there it could only be cut off.
 - **Anything else:** `herdr-app status` lists errors. Ctrl-alt-shift-escape always brings back Herdr's own layout; it sets this one and your shortcuts aside, as files ending in `.reset-` and the time.
 
 ## Working on it
@@ -139,6 +150,7 @@ node --test test/*.mjs                   # the café
 python3 test/test_hook.py                # the hook and the installer
 python3 test/test_board.py               # the Chalkboard
 python3 test/test_sessions.py            # finding and closing sessions
+python test/test_windows.py              # on Windows, instead of those three; GitHub runs it on every push
 herdr-app check "$PWD/mods/coffee-bar"   # load the mod in Herdr
 ```
 

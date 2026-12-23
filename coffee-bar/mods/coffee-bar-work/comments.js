@@ -1,7 +1,8 @@
 // The Pull Request view. Overview: what it says, how it stands, the comments on it as a whole. Review comments: its unresolved review threads. Pick some, hand them to the agent, reply, resolve. Without a pull request, asks the agent to open one. `v` is the view of main.js.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
-import { exec, hc, shared, setShared, settings, window } from "herdr";
+import { hc, shared, setShared, settings, window } from "herdr";
+import { exec } from "./computer.js";
 import { THREADS, RESOLVE, REOPEN, REPLY, COMMENT, threads, spot, handed, brief, code, work, place } from "./threads.js";
 import { diffRows } from "./work.js";
 import { gh as asked, NO_ACCESS } from "./github.js";

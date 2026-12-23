@@ -80,7 +80,7 @@ The café column, top to bottom:
 - **Search** (`coffee-bar-find`): one dialog with Files, Text and Recent, results above a preview, on the JetBrains keys. `coffee-bar-work` opens it and shows the chosen line.
 - **Dialogs:** New agent (device, agent or a plain terminal, folder, earlier Claude sessions; no folder is preselected), Reply (the end of the agent's screen, its choices as buttons, or
   a message), Pull requests (waiting for your review and your own, with filters; each resumes the Claude session that worked on it, or starts one that reads it first), and Going home (close agents idle for a day or whose PR is merged).
-- **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes, ctrl-shift-m the pull request, ctrl-shift-b the Chalkboard. On macOS cmd-shift-o, cmd-shift-f and cmd-e search files, text and recent files.
+- **Keys**, in this layout only: ctrl-shift-c hides the café, ctrl-shift-n goes to whoever waited longest, ctrl-shift-r replies, ctrl-shift-p pull requests, ctrl-shift-e files, ctrl-shift-g changes, ctrl-shift-m the pull request, ctrl-shift-b the Chalkboard. cmd-shift-o, cmd-shift-f and cmd-e search files, text and recent files. These are for macOS (`KEYS.json`). On Linux and Windows ctrl-shift is Herdr's own, so there they are alt-shift with the same letters, and o, f and y to search (`KEYS.other.json`); not alt-shift-h/j/k/l, which are Herdr's, nor ctrl-alt, which types letters on many keyboards.
 - **Outside Herdr:** the Dock icon counts agents that need you, and alerts also become system notifications. One setting turns both off.
 
 ## Built from
@@ -96,7 +96,7 @@ The café column, top to bottom:
 - **Hook** `hooks/coffee-bar-activity.py`, registered in Claude Code's settings by `tools/install.py`, or `--hooks` on its own. A `claude -p` that an agent runs in its terminal is left out. It writes one small JSON per terminal to
   `~/.local/state/coffee-bar/`: kind of activity, file name or site, Claude's description of a command or subagent, kinds of tools, timings, effort, session id, PR and task links, and where each subagent's log is. Never prompts, messages, code or commands.
 - **Board** `hooks/coffee-bar-board.py`, also by `tools/install.py`, or `--board` on its own.
-- **Status line** `hooks/coffee-bar-cost.py`, only with `tools/install.py --cost`: writes the session's running cost to `<terminal>.cost.json` and runs
+- **Status line** `hooks/coffee-bar-cost.py`, also by `tools/install.py`, or `--cost` on its own: writes the session's running cost to `<terminal>.cost.json` and runs
   the status line the person had before, if any. Shown when the layout option `cost` is on; the header adds them up.
 - **Herdr functions:** `agents`, `spaces`, `panes`, `machines`, `terminals`, `exec`, `hc`, `shared`/`setShared`, `layoutOptions`, `openOverlay`, `nextCommand`,
   `setBadge`, `notify`, `readTextFile`. Commands: `agent.focus`, `space.new`, `space.select`, `tab.new`, `terminal.kill`, `layout.resize`, `app.palette`, `app.settings`.
@@ -106,7 +106,8 @@ The café column, top to bottom:
 
 ## Watch out
 
-- Mods can't import from each other, so `screen.js` is copied into two of them and `github.js`, which asks `gh` and says in plain words why it didn't answer, into three; a test keeps the copies equal.
+- Mods can't import from each other, so `computer.js` is copied into six of them, `screen.js` into two and `github.js`, which asks `gh` and says in plain words why it didn't answer, into three; a test keeps the copies equal.
+- **Windows** is dealt with in `computer.js`, copied into six mods: take `exec`, `home`, `appHome`, `panes`, `spaces`, `focused` and `pickFolder` from there, not from Herdr. Folders then always have `/`, `sh` is the one in Git for Windows, and `python3` whichever name works. The commands put in Claude Code's settings have to work in Git Bash and PowerShell alike, so there Python itself checks that the script is there.
 - Bind keys to `coffee-bar.next`, with a dot. With a colon Herdr rejects the whole `keys.json`.
 - Saving any file in a mod's folder reloads that mod. Browser icons are therefore saved in `coffee-bar/browsers/` in the Herdr home, not in the mod.
 - After a reload the old copy of a mod still receives one command. It has to pass that on to the new one.

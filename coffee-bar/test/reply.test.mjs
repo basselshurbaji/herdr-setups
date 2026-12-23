@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
-const names = "agents panes terminals machines exec shared setShared theme run home props readTextFile settings window checking layoutOptions openOverlay closeOverlay nextCommand spaces updates hc setBadge notify appHome".split(" ");
+const names = "agents panes terminals machines exec shared setShared theme run home props readTextFile settings window checking layoutOptions openOverlay closeOverlay nextCommand spaces updates hc setBadge notify appHome focused pickFolder".split(" ");
 const stub = { "gpui-kit": "export class View {} export const div = () => {}, image = div, svg = div;", "gpui-base": "export const v_flex = () => {}, h_flex = v_flex, Input = {}, InputState = { new: () => { let v = \"\"; return { on() {}, focus() {}, value: () => v, set_value: (x) => (v = x) }; } };", herdr: names.map((n) => `export const ${n} = (...a) => globalThis.H.${n}?.(...a);`).join("") };
 register("data:text/javascript," + encodeURIComponent(`const s = ${JSON.stringify(stub)}; export const resolve = (n, c, next) => (s[n] ? { url: "stub:" + n, shortCircuit: true } : next(n, c)); export const load = (u, c, next) => (u.startsWith("stub:") ? { format: "module", source: s[u.slice(5)], shortCircuit: true } : next(u, c));`));
 

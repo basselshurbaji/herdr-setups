@@ -1,6 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
+import { agents, terminals, machines, shared, setShared, theme, run, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, updates, hc, setBadge, notify } from "herdr";
+import { panes, exec, home, spaces, appHome } from "./computer.js";
 import { ROOM, CELL, POSES, ACT, OFF, SPOTS, STATIONS, wanted, settle, post, seat, stationOf, zoneOf, stance, track, project, spread, duration, ago, task, handy, press } from "./logic.js";
 import { carry, FLY, REST } from "./notes.js";
 import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS, CHALK, turns, WRITE } from "./walk.js";

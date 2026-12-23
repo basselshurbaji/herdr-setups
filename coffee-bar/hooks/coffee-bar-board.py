@@ -18,8 +18,25 @@ LONG, MOST = 160, 12  # characters in a line, lines kept
 MINUTE = 60_000
 OLD = 45 * MINUTE     # ms after which a line is asked about, once per that time
 STAGE = ["", "thinking", "reading", "building", "testing", "finishing"]
-os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH") or os.defpath, os.path.expanduser("~/.local/bin"), "/opt/homebrew/bin", "/usr/local/bin"])  # where hc and herdr-app are, also if the shell doesn't know
-ME = "python3 " + shlex.quote(os.path.abspath(__file__))
+os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH") or os.defpath, os.path.expanduser("~/.local/bin"), "/opt/homebrew/bin", "/usr/local/bin",
+    *(os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", p) for p in ("herdr-app", "herdr-core") if os.name == "nt")])  # where hc and herdr-app are, also if the shell doesn't know
+
+
+def called():
+    """How an agent runs this file: in sh, or in Git Bash and PowerShell on Windows, where Python goes by several names."""
+    me = os.path.abspath(__file__)
+    if os.name != "nt":
+        return "python3 " + shlex.quote(me)
+    for name in ("python", "py"):
+        try:
+            if subprocess.run([name, "-c", "print(7)"], capture_output=True, text=True, timeout=5).stdout.strip() == "7":
+                break
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return f'{name} -X utf8 "{me}"'.replace("\\", "/")
+
+
+ME = called()
 ASK = """If another agent is already on the same work, or this belongs with one of them or needs you both, stop before changing anything and ask the user. \
 Name the agent, say what overlaps, and offer: leave it to them, hand over a part, or work together. Only for real overlap, not for just sharing a repo, and not if the user already decided."""
 INTRO = f"""You're in Coffee Bar, where several agents work side by side. They share a Chalkboard, one line each, which the user reads too.
@@ -56,13 +73,24 @@ def file(term):
     return os.path.join(STATE, term + ".board.json")
 
 
+def swap(tmp, path):
+    """Puts a finished file in its place. Windows refuses while somebody reads the old one, so there it tries again."""
+    for n in range(20):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            if os.name != "nt" or n == 19:
+                raise
+            time.sleep(0.02)
+
+
 def save(term, d):
     os.umask(0o077)
     os.makedirs(STATE, mode=0o700, exist_ok=True)
     tmp = f"{file(term)}.{os.getpid()}.tmp"
     with open(tmp, "w") as f:
         json.dump(d, f, ensure_ascii=False)
-    os.replace(tmp, file(term))
+    swap(tmp, file(term))
 
 
 def lines(term):

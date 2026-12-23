@@ -6,7 +6,11 @@ the kind of activity, the name of the file or site in hand, Claude's own one-lin
 counts, timings, the effort level, the session's id, which kinds of tools were used, which session it messaged and when, the links of the session's pull requests, and of its task (Asana, Jira, Linear, a GitHub issue). For each subagent, how far it is, what it was sent for and where Claude Code keeps its log, so you can open it. Never prompts, messages, code, other full paths or commands.
 Outside Herdr it does nothing. No network. Failures are silent, so it can't get in Claude's way.
 """
-import fcntl, glob, json, os, re, sys, time
+import glob, json, os, re, sys, time
+try:
+    import fcntl
+except ImportError:  # Windows
+    import msvcrt
 
 STATE = os.environ.get("COFFEE_BAR_STATE") or os.path.expanduser("~/.local/state/coffee-bar")
 SESSIONS = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "sessions")
@@ -360,6 +364,8 @@ def change(s, ev, now):
             log = re.sub(r"\.jsonl$", "", str(ev.get("transcript_path") or "")) + f"/subagents/agent-{ev['agent_id']}.jsonl"
             h = s.setdefault("helpers", {})[ev["agent_id"]] = {"from": now, "t": now, "what": "", "log": log}
             meet(h)
+            if os.name == "nt":
+                h["log"] = h["log"].replace("\\", "/")  # as the café writes folders
     elif name == "SubagentStop":
         if ev.get("agent_id") in s.get("helpers", {}):
             h = s["helpers"][ev["agent_id"]]
@@ -432,11 +438,31 @@ def change(s, ev, now):
     return s
 
 
+def alone(lock):
+    """Waits until no other hook is writing. It ends when the file is closed."""
+    if os.name != "nt":
+        return fcntl.flock(lock, fcntl.LOCK_EX)
+    msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+
+
+def swap(tmp, path):
+    """Puts a finished file in its place. Windows refuses while somebody reads the old one, so there it tries again."""
+    for n in range(20):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            if os.name != "nt" or n == 19:
+                raise
+            time.sleep(0.02)
+
+
 def main():
     term = os.environ.get("HC_TERMINAL_ID", "")
     if not re.fullmatch(r"[0-9A-Za-z]+", term) or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk"):  # a `claude -p` that an agent runs in its own terminal would take its place
         return
     ev = json.load(sys.stdin)
+    if ev.get("tool_name") == "PowerShell":  # what Claude Code uses on Windows without Git Bash
+        ev["tool_name"] = "Bash"
     if not ev.get("effort") and os.environ.get("CLAUDE_EFFORT"):
         ev["effort"] = {"level": os.environ["CLAUDE_EFFORT"]}
     os.umask(0o077)
@@ -448,7 +474,7 @@ def main():
                 os.remove(p)
         return
     with open(os.path.join(STATE, ".lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        alone(lock)
         try:
             with open(path) as f:
                 s = json.load(f)
@@ -459,7 +485,7 @@ def main():
         s["t"] = now
         with open(path + ".tmp", "w") as f:
             json.dump(s, f)
-        os.replace(path + ".tmp", path)
+        swap(path + ".tmp", path)
 
 
 if __name__ == "__main__":

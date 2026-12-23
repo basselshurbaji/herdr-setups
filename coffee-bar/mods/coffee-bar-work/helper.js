@@ -1,7 +1,8 @@
 // A look at a subagent's session: what it was asked, what it says and does, live. Only for reading. `v` is the view of main.js.
 import { div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, TextView } from "gpui-base";
-import { exec, shared, setShared, settings } from "herdr";
+import { shared, setShared, settings } from "herdr";
+import { exec } from "./computer.js";
 import { READ, parts } from "./transcript.js";
 
 const EVERY = 1500;

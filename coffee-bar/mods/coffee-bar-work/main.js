@@ -3,7 +3,8 @@
 // coffee-bar-work.files, .changes, .comments, .board (everyone's, not only this agent's) and .terminal, to-comments, to-threads (its review comments) and to-helper (stay there when the tab changes too), and find-files, find-text, find-recent and find-here (coffee-bar-find). The layout has nodes "main" (the bar and the terminals), "panel" and in it the stack "panel-body".
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, Editor, EditorState, TextView } from "gpui-base";
-import { spaces, panes, agents, focused, exec, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand, openOverlay, closeOverlay, shared, setShared, layoutOptions } from "herdr";
+import { agents, readTextFile, theme, settings, window, props, layout, run, checking, nextCommand, openOverlay, closeOverlay, shared, setShared, layoutOptions } from "herdr";
+import { spaces, panes, focused, exec } from "./computer.js";
 import { EMPTY, LINES, numstat, changed, grouped, diffRows, freshRows, tree, above, called, prose, linked } from "./work.js";
 import * as comments from "./comments.js";
 import * as helper from "./helper.js";

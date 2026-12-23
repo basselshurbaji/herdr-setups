@@ -4,7 +4,8 @@
 // Finding earlier sessions uses sessions.py of coffee-bar-new. Without that mod every PR gets a new session.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, run, props, closeOverlay, theme, spaces, panes, agents, knownAgents, readTextFile, home, shared, setShared, pickFolder, window, checking, appHome, terminals } from "herdr";
+import { run, props, closeOverlay, theme, agents, knownAgents, readTextFile, shared, setShared, window, checking, terminals } from "herdr";
+import { exec, spaces, panes, home, pickFolder, appHome, full, slashes } from "./computer.js";
 import { gh } from "./github.js";
 import { START, offer, request, answer, says, ago, fill, tabName, folders, slug, sift, tally, short } from "./prs.js";
 
@@ -47,14 +48,14 @@ export default class CoffeeBarPrs extends View {
   async find() {
     const here = new Set(spaces().filter((s) => !s.machine).flatMap((s) => [s.folder, ...s.tabs.flatMap((t) => panes().filter((p) => p.tab === t.id).map((p) => p.cwd))]));
     for (const f of shared("coffee-bar.new")?.[""]?.folders ?? []) here.add(f);
-    const dirs = [...here].filter((d) => d?.startsWith("/"));
+    const dirs = [...here].filter(full);
     if (!dirs.length) return {};
     try { return folders((await exec("sh", ["-c", FIND, "sh", ...dirs], { timeout: 20000 })).stdout); } catch { return {}; }
   }
 
   async folder(p) {
     const key = p.repo.toLowerCase(), own = Object.entries(this.config.folders ?? {}).find(([k]) => k.toLowerCase() === key)?.[1]?.replace(/^~(?=\/|$)/, home());
-    const known = own ?? this.kept.folders?.[key] ?? (await this.found)[key];
+    const known = slashes(own) ?? this.kept.folders?.[key] ?? (await this.found)[key];
     if (known) return known;
     const dir = await pickFolder({ prompt: `Use for ${p.repo}` });
     if (!dir) return null;

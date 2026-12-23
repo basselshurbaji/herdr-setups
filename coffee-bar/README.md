@@ -9,8 +9,14 @@ Early release: made on macOS with Herdr 0.1.21 and Claude Code, not yet tried on
 
 ## Install
 
-You need a Mac with Apple silicon, [Herdr](https://herdr.dev/download/) (open it once first), [Claude Code](https://claude.com/product/claude-code), and `git` and `python3`, which come with `xcode-select --install`.
-For pull requests also [gh](https://cli.github.com), signed in with `gh auth login`.
+You need:
+
+- A Mac with Apple silicon, and [Herdr](https://herdr.dev/download/), opened once.
+- [Claude Code](https://claude.com/product/claude-code). Other agents show up too, but only as working, idle, needs you or ready.
+- `git` and `python3`, from anywhere. Most developers have them: `git --version && python3 --version` tells. If not, `xcode-select --install` adds both; Xcode itself isn't needed.
+- For pull requests: [gh](https://cli.github.com), signed in with `gh auth login`. The rest works without it.
+
+**On Linux** it's untested in the app. The installer, hooks and tests pass on Debian, but there's no bringing an agent's browser forward and no count on the Dock icon, and some shortcuts differ: ctrl-shift-c may stay "copy" in a terminal, and ctrl-shift-p opens your pull requests instead of Herdr's list of commands.
 
 ```sh
 git clone https://github.com/basselshurbaji/herdr-setups && cd herdr-setups/coffee-bar

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gitFacts, prFacts, prSays, asanaSays, chips, money } from "../mods/coffee-bar/facts.js";
+import { gitFacts, prFacts, prSays, asanaSays, chips, tiers, money } from "../mods/coffee-bar/facts.js";
 const pr = (more) => prFacts({ number: 1, state: "OPEN", isDraft: false, reviewDecision: "", mergeable: "MERGEABLE", statusCheckRollup: [], ...more });
 test("git status", () => assert.deepEqual(gitFacts("# branch.oid a\n# branch.head fix\n# branch.ab +2 -1\n1 .M x\n? y\n"), { branch: "fix", ahead: 2, behind: 1, dirty: 2 }));
 test("the most pressing thing about a PR", () => {
@@ -30,3 +30,6 @@ test("someone else's PR is approved once you approved it", () => { const by = (l
 test("a stopped subagent's log ends by saying so", async () => { const { cutOff } = await import("../mods/coffee-bar/facts.js"), row = (content) => JSON.stringify({ type: "user", message: { role: "user", content } });
   assert.ok(cutOff(row([{ type: "text", text: "[Request interrupted by user]" }]))); assert.ok(cutOff(row("[Request interrupted by user for tool use]")));
   for (const x of ["", "{", "null", row([{ type: "tool_result", content: "[Request interrupted by user]" }]), row("It said [Request interrupted by user]")]) assert.ok(!cutOff(x), x); });
+test("numbers are a quiet word, links and warnings stand out", () => { const pr = prFacts({ number: 1, url: "https://github.com/a/koussa/pull/1", state: "OPEN" }), all = (more) => tiers(chips({ prs: [{ ...pr, open: 1 }], git: { dirty: 3, ahead: 1, behind: 2 }, context: 331e3, cost: 16.62, ...more }));
+  assert.deepEqual(all().loud.map((c) => c.id), ["pr", "comments"]); assert.equal(all().quiet, "3 uncommitted · 1 to push · 331k · $16.62"); assert.match(all().tip, /2 behind · Context 331k · Cost \$16\.62/);
+  assert.deepEqual(all({ costWarn: 10 }).loud.map((c) => c.id), ["pr", "comments", "cost"]); assert.equal(tiers([], [4, 5]).quiet, "4 of 5 to-dos"); assert.equal(tiers([], [0, 0]).quiet, ""); assert.deepEqual(tiers([]), { loud: [], quiet: "", tip: "" }); });

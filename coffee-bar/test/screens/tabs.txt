@@ -1,0 +1,13 @@
+⏺ On it.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Size   Toppings   Cup   Submit
+
+  Which size?
+  ❯ 1. Small
+       8 oz
+    2. Large
+       16 oz
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

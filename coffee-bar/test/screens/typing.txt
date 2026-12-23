@@ -1,0 +1,13 @@
+⏺ On it.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Drink
+
+  Tea or coffee?
+    1. Tea
+       Go with tea
+    2. Coffee
+       Go with coffee
+  ❯ 3. Type something else
+
+  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel

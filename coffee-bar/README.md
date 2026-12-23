@@ -38,11 +38,12 @@ Added it from Herdr's gallery? Run the commands above too, for the theme and the
 
 ## The tickets
 
-Each agent has one below the café: what it's doing right now, its five steps, the tools and browser it's using, its pull requests and
-checks, task, uncommitted files, context and cost. Nearly everything on it can be clicked.
+Each agent has one below the café: what it's doing right now, the repo and branch it's in, what it's working on, the tools and browser it's using,
+its pull requests and task, and in small print its to-dos, uncommitted files, context and cost. Hover for the names and the full path. Nearly everything else can be clicked.
 
-- **Reply** answers an agent without leaving your terminal, with its choices as buttons.
-- **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub; choose in Settings > Look) ask the agent to make what's missing. You see the request before it's sent.
+- When an agent asks you something or needs your approval, **its ticket shows the question and a button for each choice**. A click sends it only if that question is still on its screen.
+- **Reply** opens the rest, without leaving your terminal: questions with tick boxes, several questions in a row, plans to read before you approve them, and answers in your own words.
+- **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub; choose in Settings > Look) ask the agent to make what's missing. They show when it stops working, and are always behind the three dots. You see the request before it's sent.
 - **Several pull requests** in one session, such as one per repo, each show with the repo's name, checks and comments. Finished ones are counted as "+2 merged".
 - The three dots have the rest, such as **Go home**, which ends the session.
 

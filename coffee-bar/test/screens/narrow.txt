@@ -1,0 +1,17 @@
+⏺ On it.
+
+──────────────────────────────────────────────────────────────────────
+  Ask · Release
+
+  │ Which of these long things should be done before the release
+  │ goes out to everyone?
+  ❯ 1. [ ] Update the changelog and the migration notes for people
+           on old versions
+           Takes about ten minutes and needs a second pair of eyes
+           before it is merged
+    2. [ ] Run the whole suite
+           Slow
+    3. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel

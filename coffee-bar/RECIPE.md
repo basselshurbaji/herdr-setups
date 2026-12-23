@@ -2,7 +2,7 @@
 
 An illustrated isometric café sits to the right of your terminals, and every coding agent is a barista in it. They move along one counter as
 the work does: Order, Grind, Brew, Taste, Serve. The sign above each station lights up while someone is there, and an agent that needs you
-holds up a ticket. Below the room, each agent's ticket shows the same five steps, with its pull requests, task, tools and browser. It replaces
+holds up a ticket. Below the room, each agent's ticket shows its repo and branch, what it's on, its pull requests, task, tools and browser. It replaces
 the sidebar. The agent's files, changes and pull requests open in the terminal's place.
 
 ![Coffee Bar](preview.png)
@@ -20,9 +20,9 @@ The café column, top to bottom:
    a bell). Each has a small wooden sign (Order, Grind, Brew, Taste, Serve), hanging from a nail and leaning with the wall. The room is dim; a station and its sign light up only while someone is there. In front, a blue corner sofa and
    four stools on a rug, with a way in at both ends of the sofa. Each working barista has a small dark name tag with a cup that fills from station to station.
 3. **Tickets**, one per agent that isn't idle, most urgent first (needs you, ready, working): face, name, state in its colour, what's in hand, how
-   long; session and repo; tool icons, the effort's hat and three dots; the five steps with the current one lit, skipped ones as a thin line, "×2" when it went back to brewing, and the to-do count; small chips for PR, task, uncommitted
-   files, context size, cost and preview; a row per subagent, with the cup of its stage.
-4. **Off duty:** idle agents as one-line rows. **Other spaces:** spaces without an agent.
+   long, the effort's hat and three dots; a folder icon with the repo, the folder if it's called something else ("in …") and the branch, the whole path on hover, tool icons at the right; what it's on; chips for what you can open (PR, comments, task, preview) and a cost over your limit, then to-dos, uncommitted files, commits to push, context and cost
+   as one dim line, named on hover (`tiers()` in `facts.js`); a row per subagent. No steps: those are in the room above, and on the Chalkboard.
+4. **Off duty:** idle agents as one-line rows, with the repo; the branch on hover. **Other spaces:** spaces without an agent.
 5. **Footer**, always visible: a small **+ New** button (agent or terminal) on the left; on the right pull requests with a count, search, devices, settings.
 
 | State | Colour | Pose |
@@ -54,7 +54,7 @@ The café column, top to bottom:
   until Claude Code tells the same. The café types it, not the picker, which may have closed by then. `effort-hats.svg` holds each hat twice: as it is, and on fire.
 - **Names:** each agent gets an old Arabic name and a face, kept until its terminal closes. A setting writes them in Arabic script.
 - **Clicks:** a ticket or row focuses that agent. A chip opens its link. The browser icon, which is the browser app's own icon, brings that window to the
-  front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send. The three
+  front (macOS). **+ Open PR** and **+ Asana task** (or Jira, Linear, GitHub) open the reply dialog with a request ready to send; they show once the agent stops working. The three
   dots hold the same actions and **Go home**, which asks once more and then ends the program.
 - **Files and Changes** take the terminal's place at full size: list on the left, file or diff on the right, a Claude / Files / Changes / Pull Request switch on top. Markdown opens formatted, with a button for its source.
   The same switch is always above the terminal (`work-bar`), so nothing moves when you change. Its first tab is named after the agent. Its last button hides and shows the café. Pane headers show only when a tab is split.
@@ -115,8 +115,10 @@ The café column, top to bottom:
 - Match a PR to the session that opened it, not to the folder's branch: several agents share a folder.
 - Several tools can run at once. An agent is thinking only when none is still open.
 - Before sending a choice, read the screen again and check that the same question is there. Never type a message into a question.
+- In Claude Code's questions a number is a choice only while the cursor is on one. On the row you write in it is written, and on Submit it does nothing. So `step` in `screen.js` gives one key at a time, and the
+  screen is read again after each. Prompts without numbers, such as "Trust this folder?", are answered in the terminal.
 - Never start two programs on one Claude session; close the other first and say so.
-- Limits: 7 tool icons on a ticket, 3 subagents drawn, 4 quick replies. Questions with tick boxes are answered in the terminal.
+- Limits: 7 tool icons on a ticket, 3 subagents drawn, 4 quick replies. A ticket has no choice buttons, only Reply, for a plan, tick boxes, several questions in a row, 6 or more choices, a question of 9 or more lines or over 420 characters, a choice over 240, or while something is being written in the terminal.
 - Agents on other machines show the basic states only. Bringing a browser forward works on macOS only.
 - The cost is what the usage would be at API prices, not a bill. Say so in the tooltip.
 - It assumes `gh` is signed in; without it the PR parts stay empty.
@@ -126,7 +128,7 @@ The café column, top to bottom:
 - `herdr-app check` passes for every mod, and `herdr-app status` lists no errors with the layout on.
 - `herdr-app do coffee-bar.demo` shows seven made-up agents, some working at lit stations, some on the sofa, and three subagents each at a station of their own.
 - With the hook on, a Claude Code session that reads, edits and tests a file is seen Reading, Editing and Testing.
-- An agent that asks for permission turns red, holds up a ticket where it got stuck, and can be answered from Reply.
+- An agent that asks for permission turns red, holds up a ticket where it got stuck, and can be answered from its ticket or from Reply.
 - A session that opened a pull request shows it with its checks, and clicking it opens it. One with open pull requests in three repos shows all three, by repo.
 - With Tasks set to Jira, an agent without a linked task has **+ Jira ticket**; pressing it shows the request and sends nothing until Send.
 - `tools/install.py --remove` leaves no file, hook or shortcut of its own behind.

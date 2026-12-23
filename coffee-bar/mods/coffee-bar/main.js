@@ -1,12 +1,12 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, panes, terminals, machines, exec, shared, setShared, theme, run, home, props, readTextFile, settings, window, checking, layoutOptions, openOverlay, nextCommand, spaces, updates, hc, setBadge, notify, appHome } from "herdr";
-import { ROOM, CELL, POSES, ACT, OFF, SPOTS, STATIONS, wanted, settle, post, seat, stationOf, zoneOf, stance, track, project, spread, duration, ago, task } from "./logic.js";
+import { ROOM, CELL, POSES, ACT, OFF, SPOTS, STATIONS, wanted, settle, post, seat, stationOf, zoneOf, stance, track, project, spread, duration, ago, task, handy, press } from "./logic.js";
 import { carry, FLY, REST } from "./notes.js";
 import { depart, pause, overflow, legOf, whereabouts, behind, standBy, STRIDE, PLANT, STOOLS, CHALK, turns, WRITE } from "./walk.js";
 import { HOBBIES, hobbyOf } from "./hobbies.js";
 import { hire, assist, release, repoName, folderName } from "./names.js";
-import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, finished, sortPrs, called, prSays, AT_API } from "./facts.js";
+import { gitFacts, prFacts, PR_FIELDS, chips, repoOf, previewUrl, DEPLOYS, deployed, OPEN, unresolved, homeward, money, cutOff, finished, sortPrs, called, prSays, tiers, AT_API } from "./facts.js";
 import { TOOLS, using, browsers, FRONT, ICON } from "./tools.js";
 import { parse, waiting, effortOn } from "./screen.js";
 import { told, glimpse, levelOf, shownEffort, choose, openPicks, lift, wordFor, ULTRA, HEAD } from "./effort.js";
@@ -36,6 +36,7 @@ export default class CoffeeBar extends View {
     this.costs = {};     // terminal -> dollars so far, from the status line
     this.shown = {};     // terminal -> { pose, since }
     this.board = null;   // whose turn it is at the Chalkboard (walk.js)
+    this.picks = {};     // terminal -> the answer just given on its ticket: { q, key, busy, sent, error }
     this.mail = null;    // the envelopes under way (notes.js)
     this.homes = {};     // terminal -> its spot at the counter or the sofa, also while it is at the board
     this.places = {};    // terminal -> { pose: station, since }
@@ -157,7 +158,7 @@ export default class CoffeeBar extends View {
   async look() {
     if (this.demo) return;
     await this.ask("settings", EVERY.settings, async () => JSON.parse((await readTextFile(`${home()}/.config/coffee-bar/settings.json`)) ?? "{}"));
-    const asked = agents().filter((a) => a.status === "blocked").map((a) => this.ask(`q:${a.address}:${a.since}`, EVERY.question, async () => { const r = await hc(["read", a.address]); return r.code === 0 ? parse(r.stdout).about : undefined; }));
+    const asked = agents().filter((a) => a.status === "blocked").map((a) => this.ask(`q:${a.address}:${a.since}`, EVERY.question, async () => { const r = await hc(["read", a.address]); return r.code === 0 ? parse(r.stdout) : undefined; }));
     const windows = window()?.platform === "windows" ? null : this.windows();
     const logs = window()?.platform === "windows" ? [] : agents().flatMap((a) => Object.entries(this.act(a)?.helpers ?? {})).filter(([, h]) => !h.end && h.log && Date.now() - h.t < 900e3);
     const cut = logs.length ? this.ask("cut", EVERY.cut, async () => {
@@ -334,7 +335,29 @@ export default class CoffeeBar extends View {
   }
 
   /** The question a blocked agent has on its screen. */
-  question(a) { return a.demo ? a.act?.question ?? "" : this.known[`q:${a.address}:${a.since}`]?.value ?? ""; }
+  /** What it asks, as parse() in screen.js reads it, or null. */
+  asked(a) {
+    if (a.status !== "blocked") return null;
+    if (a.demo) { const about = a.act?.question; return about ? { about, lines: [about], options: (a.act.choices ?? []).map((label, i) => ({ key: String(i + 1), label, more: "" })), id: about, oneKey: true } : null; }
+    return this.known[`q:${a.address}:${a.since}`]?.value ?? null;
+  }
+  question(a) { return this.asked(a)?.about ?? ""; }
+
+  /** Gives an agent its answer from the ticket: only if it still asks exactly what stood there. Otherwise nothing is sent. */
+  pick(a, q, option, cx) {
+    const id = a.address, last = this.picks[id]; if (a.demo || last?.busy || (last?.sent && Date.now() - last.sent < 2000)) return;
+    const mark = this.picks[id] = { q: q.id, key: option.key, busy: true }; cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const r = await hc(["read", id]); if (r.code !== 0) throw new Error(r.stderr);
+        const now = parse(r.stdout), live = agents().find((x) => x.address === id), key = live?.status === "blocked" ? press(q, option, now) : null;
+        if (live) this.known[`q:${id}:${live.since}`] = { value: now, at: Date.now() };
+        if (!key) { mark.q = now.id; mark.error = live?.status === "blocked" ? "Its question has changed. Have another look." : ""; }
+        else if ((await hc(["keys", id, key])).code === 0) mark.sent = Date.now(); else mark.error = "Couldn't send that. Try Reply.";
+      } catch { mark.error = "Couldn't reach it. Try Reply."; }
+      mark.busy = false; cx.notify();
+    });
+  }
 
   /** Off-duty agents that could be closed. */
   home() {
@@ -369,7 +392,7 @@ export default class CoffeeBar extends View {
     return v_flex().w_full().pt(2).gap(1).children(all.map((h) => h_flex().id(`h-${h.id}`).w_full().h(24).px(6).ml(-6).gap(8).items_center().rounded(5).text_size(12).cursor_pointer().tooltip(h.at ? `${STATIONS[h.at - 1].say}. Click to see its session` : "Click to see its session").hover((x) => x.bg(t.raised))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.peek(a, h); })
       .child(this.trainee(this.who(a).look, 1.1).flex_none()).child(div().flex_none().text_color(t.foreground).child(this.aide(h)))
-      .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(h.what || "Subagent")).when(!!h.at, (el) => el.child(image(`${ART}cup-${h.at}.svg`).w(11).h(13.4).flex_none())).child(div().flex_none().text_size(11).text_color(ACT.brew.color).child(ago(now - h.from)))));
+      .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(h.what || "Subagent")).child(div().flex_none().text_size(11).text_color(ACT.brew.color).child(ago(now - h.from)))));
   }
 
   /** Works out poses and places; true when the picture changed. */
@@ -420,7 +443,7 @@ export default class CoffeeBar extends View {
     this.deliver(list, now, cx);
     this.aides = assist(this.aides, list.flatMap((a) => this.helpers(a).map((h) => h.id)), list.map((a) => this.who(a).name));
     const busy = list.some((a) => a.status !== "idle");
-    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.line(a), this.written(a).length, this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what, h.at]), this.act(a)?.steps, this.act(a)?.phase, this.effortOf(a), chips(this.facts(a)), this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && this.question(a)]), this.known.prs?.value, spots, Object.values(stands), Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
+    const key = JSON.stringify([list.map((a) => [a.address, a.status, a.focused, this.label(a), this.line(a), this.written(a).length, this.says(a), ago(now - (a.since ?? now)).replace(/\d+s$/, "s"), this.helpers(a).map((h) => [h.id, h.what, h.at]), this.act(a)?.steps, this.act(a)?.phase, this.effortOf(a), chips(this.facts(a)), this.facts(a).git?.branch, this.where(a).cwd, this.missing(a), this.tools(a), this.browser(a), this.known["icon:" + this.browser(a)?.app]?.value, a.status === "blocked" && [this.question(a), this.asked(a)?.id, handy(this.asked(a))]]), this.known.prs?.value, spots, Object.values(stands), Object.keys(walks), this.sure?.until > now, Object.values(this.leaving).map((l) => [this.rising(l), now - l.at < 5000]), busy && Math.floor(now / 15e3)]);
     const changed = key !== this.key; this.key = key;
     return changed;
   }
@@ -610,12 +633,15 @@ export default class CoffeeBar extends View {
       .child(image(`${ART}barista-${this.who(a).look}.svg`).absolute().left(-(POSES.indexOf("walk") * 2 * CELL.w + 4) * k).top(-1 * k).w(CELL.w * POSES.length * 2 * k).h(CELL.h * k));
   }
 
-  /** "what it's on - repo", in its own words from the Chalkboard, else its session's name. A long one is cut short, the repo never is. */
-  job(a, t) {
-    const { session: title, repo } = this.label(a), session = this.line(a) ?? title, on = a.demo ? null : this.where(a).on;
-    return h_flex().w_full().min_w(0).text_size(12).text_color(t.muted).child(div().min_w(0).truncate().child(session))
-      .when(!!repo, (el) => el.child(div().flex_none().whitespace_nowrap().child(`\u00a0- ${repo}`)))
-      .when(!!on, (el) => el.child(div().flex_none().whitespace_nowrap().text_color(t.dim).child(`\u00a0on ${on}`)));
+  /** What it's on, in its own words from the Chalkboard, else its session's name. */
+  words(a) { return this.line(a) ?? this.label(a).session; }
+  /** Where it works: the repo, the folder if that is called something else, and the branch. All of the path on hover. */
+  whereabouts(a, t, size, brief = false) {
+    const { repo } = this.label(a), { git } = this.facts(a), path = a.demo ? `~/${repo}` : this.folder(a), last = path.split("/").pop(), on = a.demo ? null : this.where(a).on, branch = git?.branch ?? "";
+    return h_flex().id(`w-${a.address}`).min_w(0).gap(6).items_center().text_size(size).tooltip([path, branch, on && `on ${on}`].filter(Boolean).join(" · "))
+      .child(svg("mods/coffee-bar/tools/folder.svg").size(size + 1).flex_none().text_color(t.muted)).child(div().flex_none().max_w(200).truncate().font_medium().text_color(t.foreground).child(repo || last || "No folder"))
+      .when(!!last && last !== "~" && !!repo && last.toLowerCase() !== repo.toLowerCase(), (el) => el.child(div().flex_none().max_w(140).truncate().text_color(t.muted).child(`in ${last}`)))
+      .when(!!on, (el) => el.child(div().flex_none().text_color(t.muted).child(`on ${on}`))).when(!!branch && !brief, (el) => el.child(div().min_w(0).truncate().text_color(t.muted).child(branch)));
   }
 
   /** What this session could still get: a pull request, a task. `sure` leaves out what we can't know, for the buttons. */
@@ -630,14 +656,16 @@ export default class CoffeeBar extends View {
   /** Opens the reply box with the request written, to send or change. */
   request(a, what) { if (a.demo) return; const { prs, task } = this.facts(a); this.reply(a, request(what, { tracker: this.tracker, prs, task }, this.own.ask)); }
 
-  chips(a, t) {
-    const all = chips(this.facts(a)), more = this.shown[a.address].pose === "rest" ? [] : this.missing(a, true);
-    return all.length || more.length ? h_flex().w_full().flex_wrap().gap(5).children(all.map((c) => h_flex().id(`k-${c.id}-${a.address}`).px(7).py(2).gap(5).items_center().rounded(5).bg(t.raised).text_size(11)
+  chips(a, t, brief = false) {
+    // Links and warnings as chips, numbers as a quiet word. What it lacks is offered once it stops; the three dots always have it.
+    const { loud: all, quiet, tip } = tiers(chips(this.facts(a)), this.act(a)?.steps), more = brief || a.status === "working" ? [] : this.missing(a, true);
+    return all.length || more.length || (quiet && !brief) ? h_flex().w_full().flex_wrap().gap(5).items_center().children(all.map((c) => h_flex().id(`k-${c.id}-${a.address}`).px(7).py(2).gap(5).items_center().rounded(5).bg(t.raised).text_size(11)
       .when(!!c.label, (el) => el.child(div().text_color(t.foreground).child(c.label))).child(div().text_color(c.color).child(c.text)).when(!!c.tip, (el) => el.tooltip(c.tip))
       .when(!!c.view && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); setShared("coffee-bar.pr-pick", { terminal: a.address, url: c.view, at: Date.now() }); run("agent.focus", { terminal: a.address }); run("coffee-bar-work.to-threads"); }))
       .when(!!c.url && !a.demo, (el) => el.cursor_pointer().hover((x) => x.bg(t.hover)).on_click((_e, cx) => { cx.stop_propagation(); this.open(c.url); }))))
       .children(more.map(({ what, label }) => h_flex().id(`m-${what}-${a.address}`).px(7).py(1).gap(4).items_center().rounded(5).border(1).border_color(t.input).text_size(11).text_color(t.muted).cursor_pointer().tooltip(`Ask ${this.name(a)} for it`)
-        .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.request(a, what); }).child(div().child("+")).child(div().child(label)))) : null;
+        .hover((x) => x.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.request(a, what); }).child(div().child("+")).child(div().child(label))))
+      .when(!!quiet && !brief, (el) => el.child(div().id(`k-quiet-${a.address}`).text_size(11.5).text_color(t.muted).tooltip(tip).child(quiet))) : null;
   }
 
   open(url) { exec(window()?.platform === "macos" ? "open" : window()?.platform === "windows" ? "explorer" : "xdg-open", [url]).catch(() => {}); }
@@ -719,20 +747,33 @@ export default class CoffeeBar extends View {
       .child(press("yes", "Close", red, (cx) => this.leave(a, cx))).child(press("no", "Stay", plain, (cx) => { this.sure = null; cx.notify(); }));
   }
 
+  /** Its question with the choices to press, when one click can answer it and all of it fits here. */
+  choices(a, t) {
+    const q = this.asked(a); if (!handy(q)) return null;
+    const mark = this.picks[a.address]?.q === q.id ? this.picks[a.address] : null, off = mark?.busy || (mark?.sent && Date.now() - mark.sent < 2000);
+    return v_flex().id(`q-${a.address}`).w_full().gap(5).pt(3)
+      .child(v_flex().w_full().gap(1).text_size(12.5).text_color(t.foreground).children(q.lines.filter((l) => /[^\s─]/.test(l)).map((l) => div().w_full().child(l.trim()))))
+      .children(q.options.map((o) => h_flex().id(`q-${a.address}-${o.key}`).w_full().px(10).py(5).gap(9).items_start().rounded(6).border(1).border_color(mark?.key === o.key && !mark.error ? t.accent : t.input).bg(t.raised).text_size(12.5).opacity(off && mark.key !== o.key ? 0.5 : 1)
+        .cursor_pointer().hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.pick(a, q, o, cx); })
+        .child(div().flex_none().text_color(t.dim).child(o.key)).child(v_flex().flex_1().min_w(0).gap(1).child(div().w_full().text_color(t.foreground).child(o.label)).when(!!o.more, (el) => el.child(div().w_full().text_size(11.5).text_color(t.muted).child(o.more))))))
+      .when(!!mark?.error, (el) => el.child(div().text_size(12).text_color(t.blocked).child(mark.error)));
+  }
+
   ticket(a, t, now) {
-    const { say, color, what } = this.says(a), act = this.act(a), line = this.track(a, t), row = this.chips(a, t), kit = this.kit(a, t), crew = this.crewed(a, t, now);
+    const sure = this.sure?.id === a.address, ask = this.choices(a, t), { say, color, what } = this.says(a), act = this.act(a), row = this.chips(a, t), kit = this.kit(a, t), crew = this.crewed(a, t, now);
     return h_flex().id(`t-${a.address}`).w_full().p(10).gap(12).items_start().rounded(8).cursor_pointer()
       .border(1).border_color(a.status !== "working" ? color : a.focused ? t.accent : t.border)
       .bg(a.focused ? t.selected : t.surface).hover((x) => x.bg(t.hover)).on_click(() => this.go(a))
       .child(this.portrait(a, 2.9, "#4d6b5f"))
-      .child(v_flex().flex_1().min_w(0).gap(4)
-        .child(h_flex().w_full().gap(7).items_center().text_size(15)
+      .child(v_flex().flex_1().min_w(0).gap(5)
+        .child(h_flex().w_full().h(24).gap(7).items_center().text_size(15)
           .child(div().font_semibold().text_color(t.foreground).flex_none().child(this.name(a)))
           .child(div().font_semibold().flex_none().text_color(color).child(say))
-          .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.foreground).child(what))
-          .child(div().text_size(12).text_color(t.muted).flex_none().child(a.since ? ago(now - a.since) : "")))
-        .child(h_flex().w_full().gap(8).items_center().child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!kit, (el) => el.child(kit)).when(a.status !== "working" && this.sure?.id !== a.address, (el) => el.child(this.answer(a, t))).children([this.strength(a, t, true)].filter(Boolean)).child(this.corner(a, t)))
-        .when(!!line, (el) => el.child(line))
+          .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(ask ? "" : what))
+          .when(!sure && !!a.since, (el) => el.child(div().text_size(12).text_color(t.dim).flex_none().child(ago(now - a.since)))).when(a.status !== "working" && !sure, (el) => el.child(this.answer(a, t))).children([this.strength(a, t, false)].filter(Boolean)).child(this.corner(a, t)))
+        .child(h_flex().w_full().gap(8).items_center().child(h_flex().flex_1().min_w(0).child(this.whereabouts(a, t, 13))).when(!!kit, (el) => el.child(kit)))
+        .child(div().id(`j-${a.address}`).w_full().truncate().text_size(12.5).text_color(t.muted).tooltip(this.words(a)).child(this.words(a)))
+        .when(!!ask, (el) => el.child(ask))
         .when(!!row, (el) => el.child(row)).when(!!crew, (el) => el.child(crew)));
   }
 
@@ -748,25 +789,15 @@ export default class CoffeeBar extends View {
       .hover((x) => x.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => { cx.stop_propagation(); this.reply(a); }).child("Reply");
   }
 
-  /** The way along the counter: done steps, the one it's at, and what's ahead. A thin line is a step it didn't need. */
-  track(a, t) {
-    const act = this.act(a), all = track(a.status, act?.phase), steps = act?.steps, color = (ACT[a.status] ?? ACT.brew).color;
-    if (!all) return null;
-    return h_flex().id(`r-${a.address}`).w_full().gap(4).pt(3).items_start()
-      .children(all.map(({ key, say, tip, state, round }) => v_flex().id(`r-${key}-${a.address}`).tooltip(tip + (state === "skipped" ? " (not needed)" : round ? `. Back here after tasting: round ${round}` : "")).flex_1().min_w(0).gap(3).child(h_flex().w_full().h(4).items_center().child(div().w_full().h(state === "skipped" ? 1 : 4).rounded(2).bg(state === "now" ? color : state === "past" ? color + "70" : state === "skipped" ? t.border : t.raised)))
-        .child(div().w_full().truncate().text_size(11).text_color(state === "now" ? t.foreground : state === "past" ? t.muted : t.dim).when(state === "now", (el) => el.font_medium()).child(round ? `${say} ×${round}` : say))))
-      .when(!!steps?.[1], (el) => el.child(div().id(`l-${a.address}`).flex_none().pl(6).text_size(11).text_color(t.muted).tooltip("Its to-do list").child(`${steps[0]} of ${steps[1]}`)));
-  }
-
   offDuty(a, t, now) {
-    const row = this.chips(a, t), own = this.window(a, 18, t), crew = this.crewed(a, t, now);
+    const row = this.chips(a, t, true), own = this.window(a, 18, t), crew = this.crewed(a, t, now);
     return h_flex().id(`o-${a.address}`).w_full().px(10).py(6).gap(10).items_start().rounded(6).cursor_pointer()
       .when(a.focused, (el) => el.bg(t.selected)).hover((x) => x.bg(t.hover)).on_click(() => this.go(a))
       .child(div().flex_none().opacity(0.6).child(this.portrait(a, 1.5, "#4a4a5c")))
       .child(v_flex().flex_1().min_w(0).gap(4)
         .child(h_flex().w_full().gap(8).items_center()
           .child(div().text_size(13).text_color(t.muted).flex_none().child(this.name(a)))
-          .child(div().flex_1().min_w(0).child(this.job(a, t))).when(!!own, (el) => el.child(own))
+          .child(h_flex().flex_none().child(this.whereabouts(a, t, 12, true))).child(div().id(`j-${a.address}`).flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).tooltip(this.words(a)).child(this.words(a))).when(!!own, (el) => el.child(own))
           .child(div().text_size(12).text_color(t.muted).flex_none().child(`${this.hobby(a) || ACT[this.shown[a.address].pose].say.toLowerCase()}${a.since ? ` ${ago(now - a.since)}` : ""}`)).children([this.strength(a, t, false)].filter(Boolean)).child(this.corner(a, t)))
         .when(!!row, (el) => el.child(row)).when(!!crew, (el) => el.child(crew)));
   }

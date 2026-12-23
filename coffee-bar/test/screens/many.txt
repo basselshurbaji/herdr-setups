@@ -1,0 +1,16 @@
+⏺ On it.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Toppings
+
+  Which toppings?
+  ❯ 1. [ ] Milk
+           Adds milk
+    2. [ ] Sugar
+           Adds sugar
+    3. [ ] Cinnamon
+           Adds cinnamon
+    4. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel

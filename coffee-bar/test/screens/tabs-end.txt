@@ -1,0 +1,13 @@
+⏺ On it.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Size ✔   Toppings ✔   Cup ✔   Submit
+
+  Size:      Large
+  Toppings:  Milk
+  Cup:       Yes
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

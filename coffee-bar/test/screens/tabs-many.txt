@@ -1,0 +1,14 @@
+⏺ On it.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Size ✔   Toppings   Cup   Submit
+
+  Which toppings?
+  ❯ 1. [ ] Milk
+           Adds milk
+    2. [ ] Sugar
+           Adds sugar
+    3. [ ] Type something else
+       Next
+
+  ↑/↓ to navigate · ←/→ to switch · space to toggle · esc to cancel

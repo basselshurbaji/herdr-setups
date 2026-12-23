@@ -141,3 +141,13 @@ export function spread(boxes, width, gap = 2) {
   }
   return done;
 }
+
+/** One key answers it. Not while the cursor is where you write an answer yourself: there the key would be typed. */
+const oneKey = (q) => q?.oneKey === true && !!q.id && !(q.typed && q.cursor === q.typed.key);
+/** Whether a question can be answered on the ticket: one key does it, and all of it can be read there. A plan is for reading first. If not, it takes Reply. `q` comes from parse() in screen.js. */
+export function handy(q) {
+  const lines = (q?.lines ?? []).filter((l) => l.trim());
+  return oneKey(q) && q.about !== "Approve its plan?" && q.options.length > 0 && q.options.length < 6 && lines.length > 0 && lines.length < 9 && lines.join("").length <= 420 && q.options.every((o) => o.label.length <= 240);
+}
+/** The choice to press now, or null when the screen no longer shows what was on the ticket. */
+export const press = (shown, option, now) => (oneKey(now) && now.id === shown?.id && now.options.some((o) => o.key === option.key && o.label === option.label) ? option.key : null);

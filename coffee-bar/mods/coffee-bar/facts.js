@@ -76,6 +76,12 @@ export function chips({ git, prs = [], past = [], task, context, previews = [], 
   return out;
 }
 
+/** What stands out under a ticket, and what is only a quiet word: numbers to glance at, unless one is a warning. `steps` is its to-do list: [done, all]. { loud, quiet, tip } */
+export function tiers(all, steps) {
+  const hush = (c) => ["dirty", "ahead", "behind", "context", "cost"].includes(c.id) && c.color !== WAIT, quiet = all.filter(hush), todo = steps?.[1] ? [`${steps[0]} of ${steps[1]} to-dos`] : [];
+  return { loud: all.filter((c) => !hush(c)), quiet: [...todo, ...quiet.filter((c) => c.id !== "behind").map((c) => c.text)].join(" · "), tip: [...todo, ...quiet.map((c) => [c.label, c.text].filter(Boolean).join(" "))].join(" · ") };
+}
+
 /** "owner/repo", lowercase, from a PR's link or any shape of git remote. */
 export function repoOf(link) {
   const s = String(link ?? "").trim(), m = s.match(/^https:\/\/[\w.-]+\/([\w.-]+\/[\w.-]+)\/pull\/\d+/) ?? s.replace(/\/+$/, "").replace(/\.git$/, "").match(/[:/]([\w.-]+\/[\w.-]+)$/);
